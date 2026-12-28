@@ -156,6 +156,13 @@ describe("submitting", () => {
 		expect(asked).toHaveLength(0);
 	});
 
+	it("does not add or show Copilot accounts", async () => {
+		accounts = [{ id: 1, login: "copilot-swe-agent", days: [100] }];
+		expect((await submit("copilot-swe-agent")).status).toBe(404);
+		expect((await get("/api/users")).matches).toBe(0);
+		expect((await send("/api/users/copilot-swe-agent")).status).toBe(404);
+	});
+
 	it("refuses bad names and unknown accounts", async () => {
 		expect((await submit("two words")).status).toBe(400);
 		expect((await send("/api/users", { method: "POST", body: "not json" })).status).toBe(400);
@@ -304,6 +311,27 @@ describe("project badges", () => {
 		contributors = () => Response.json([{ id: 3 }]);
 		await refresh();
 		expect(await roles()).toEqual({ pphatdev: "creator", bob: null, cy: "contributor" });
+	});
+
+	it("does not mark Copilot as a co-contributor", async () => {
+		accounts = [
+			{ id: 65520537, login: "pphatdev" },
+			{ id: 4, login: "copilot-swe-agent", days: [100] },
+			{ id: 3, login: "cy" },
+		];
+		await submit("pphatdev");
+		await submit("copilot-swe-agent");
+		await submit("cy");
+
+		contributors = () => Response.json([
+			{ id: 65520537, login: "pphatdev", type: "User" },
+			{ id: 4, login: "copilot-swe-agent", type: "Bot" },
+			{ id: 3, login: "cy", type: "User" },
+		]);
+		await refresh();
+
+		const roles = Object.fromEntries((await get("/api/users")).users.map((u: any) => [u.login, u.role]));
+		expect(roles).toEqual({ pphatdev: "creator", cy: "contributor" });
 	});
 });
 

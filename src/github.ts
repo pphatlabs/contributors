@@ -26,6 +26,15 @@ export class NotFound extends Error {}
 /** GitHub wants us to stop asking for a while. */
 export class RateLimited extends Error {}
 
+export const isCopilotLogin = (login: string) => {
+	const normalized = login.toLowerCase();
+	return normalized === "copilot"
+		|| normalized === "copilot-swe-agent"
+		|| normalized === "copilot-swe-agent[bot]"
+		|| normalized === "github-copilot"
+		|| normalized === "github-copilot[bot]";
+};
+
 interface Calendar {
 	contributionCalendar: { totalContributions: number };
 }
@@ -86,7 +95,9 @@ export async function fetchContributors(token: string, repo: string): Promise<nu
 		signal: AbortSignal.timeout(20_000),
 	});
 	if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-	return (await res.json<{ id: number }[]>()).map(({ id }) => id);
+	return (await res.json<{ id: number; login?: string; type?: string }[]>())
+		.filter(({ login, type }) => type !== "Bot" && (!login || !isCopilotLogin(login)))
+		.map(({ id }) => id);
 }
 
 /**

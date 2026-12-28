@@ -1,3 +1,5 @@
+import { isCopilotLogin } from "./github";
+
 /** Everyone on the leaderboard, without the parts that only their own page shows. */
 export interface Entry {
 	github_id: number;
@@ -33,8 +35,9 @@ export async function everyone(db: D1Database): Promise<Entry[]> {
 		const { results } = await db
 			.prepare("SELECT github_id, login, name, avatar_url, country, contributor, c_24h, c_7d, c_1m, c_1y, c_total, refreshed_at FROM users")
 			.all<Entry>();
-		kept = { at: now, entries: results };
-		return results;
+		const visible = results.filter((user) => !isCopilotLogin(user.login));
+		kept = { at: now, entries: visible };
+		return visible;
 	} catch (error) {
 		// An old list is better than none, such as when the day's free reads are used up.
 		if (!kept) throw error;

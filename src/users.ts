@@ -1,6 +1,6 @@
 import { everyone, forget, type Entry } from "./board";
 import { countryOf } from "./country";
-import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
+import { fetchContributors, fetchUser, isCopilotLogin, NotFound, RateLimited, type Snapshot } from "./github";
 
 export const PERIODS = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", total: "c_total" } as const;
 export type Period = keyof typeof PERIODS;
@@ -78,8 +78,10 @@ type Row = Omit<Snapshot, "years" | "days"> & { years: string; days: string; ref
 const byLogin = "WHERE login = ? COLLATE NOCASE ORDER BY refreshed_at DESC LIMIT 1";
 
 export async function getUser(db: D1Database, login: string) {
+	if (isCopilotLogin(login)) return null;
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
+	if (isCopilotLogin(row.login)) return null;
 	let all = await everyone(db);
 	if (!all.some((user) => user.github_id === row.github_id)) {
 		// Added since, through another copy of the Worker.
@@ -111,6 +113,7 @@ export async function getUser(db: D1Database, login: string) {
 }
 
 export async function findLogin(db: D1Database, login: string) {
+	if (isCopilotLogin(login)) return null;
 	return (await db.prepare(`SELECT login FROM users ${byLogin}`).bind(login).first<{ login: string }>())?.login ?? null;
 }
 
@@ -120,6 +123,10 @@ const COLUMNS = [
 ] as const satisfies (keyof Snapshot)[];
 
 async function save(db: D1Database, user: Snapshot) {
+	if (isCopilotLogin(user.login)) {
+		await db.prepare("DELETE FROM users WHERE github_id = ?").bind(user.github_id).run();
+		throw new NotFound("Copilot accounts are excluded");
+	}
 	const now = Date.now();
 	const columns = [...COLUMNS, "country", "years", "days", "added_at", "refreshed_at", "checked_at"];
 	await db
