@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "contributors",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-26",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // /users/<username> has no file of its own: index.html draws it.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // No database_id: the first deploy creates the database.
+  "d1_databases": [{ "binding": "DB", "database_name": "contributors", "migrations_dir": "migrations" }],
+  "ratelimits": [{ "name": "SUBMIT_LIMIT", "namespace_id": "7402", "simple": { "limit": 10, "period": 60 } }],
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": {
+    "enabled": true,
+    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  }
+}

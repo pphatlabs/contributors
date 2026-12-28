@@ -1,0 +1,2 @@
+# Copy to .dev.vars. A GitHub token that can read public data; it needs no scopes or permissions.
+GITHUB_TOKEN=
