@@ -40,11 +40,19 @@ Workers Builds deploys `main` to the live site and every other branch to a previ
 - Counts are the ones on a GitHub profile's contribution calendar. They include private contributions only if the user shows them on their profile.
 - GitHub reports contributions per UTC day, not per hour. Each period is today so far plus the days before it, so "24h" covers yesterday and today.
 - "Total" adds up the years GitHub lists for the user. Commits dated before the account existed aren't in it.
-- Every 5 minutes the Worker refreshes the 20 users checked longest ago, which is about 240 users an hour. With more users than that, counts can be over an hour old. `BATCH` in `src/users.ts` sets the number. Each user takes up to two requests, and Cloudflare's free plan allows 50 per run.
+- Every 5 minutes the Worker refreshes up to 20 users, those checked longest ago, and nobody more than about once an hour. That is up to 240 users an hour. With more users than that, counts can be over an hour old. `BATCH` in `src/users.ts` sets the number. Each user takes up to two requests, and Cloudflare's free plan allows 50 per run.
 - The two latest years are read on every refresh. Earlier years are read once and kept, because GitHub refuses to answer for many years at once on very active accounts.
 - A user's country is worked out from their GitHub location by `src/country.ts`. If the text doesn't say, they have none. To teach it a place, add it there; users move at their next refresh.
-- `REPO` and `CREATOR` in `src/users.ts` say who gets the Creator and Contributor badges. The contributors are read from GitHub on every refresh, so a new one gets the badge within minutes.
+- `REPO` and `CREATOR` in `src/users.ts` say who gets the Creator and Contributor badges. The contributors are read from GitHub once an hour, so a new one gets the badge within the hour.
 - A renamed account keeps its entry. A deleted one is removed at its next refresh.
+
+## Staying within D1's free plan
+
+The free plan allows 5 million rows read and 100,000 rows written a day, and D1 refuses to answer beyond that.
+
+- `src/board.ts` reads everyone at once and keeps them in memory for 2 minutes. Lists, searches, ranks and the sitemap come from there, so they cost nothing in between. A new user can take that long to show up in the list for others.
+- If D1 stops answering, the lists keep showing what was read last, for as long as that copy of the Worker lives.
+- To see what is used: `pnpm wrangler d1 info contributors`.
 
 ## API
 
@@ -57,7 +65,8 @@ Workers Builds deploys `main` to the live site and every other branch to a previ
 ## Where things are
 
 - `src/github.ts`: reads a user from GitHub.
-- `src/users.ts`: the database queries, adding and refreshing.
+- `src/board.ts`: everyone on the leaderboard, kept in memory.
+- `src/users.ts`: lists, ranks, adding and refreshing.
 - `src/index.ts`: the routes and the schedule.
 - `src/pages.ts`: what the pages say without JavaScript, for search engines and link previews, and the sitemap.
 - `public/`: the pages. Plain JavaScript modules, no build step.
