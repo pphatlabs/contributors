@@ -2,7 +2,11 @@
 interface Secrets {
 	GITHUB_TOKEN: string;
 }
-interface Env extends Secrets {}
+/** Set under "previews" in wrangler.jsonc, so absent on the live site. */
+interface Previews {
+	PREVIEW?: string;
+}
+interface Env extends Secrets, Previews {}
 declare namespace Cloudflare {
-	interface Env extends Secrets {}
+	interface Env extends Secrets, Previews {}
 }
