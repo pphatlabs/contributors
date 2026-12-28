@@ -370,6 +370,14 @@ describe("pages", () => {
 		expect((await send("/api/nope")).status).toBe(404);
 	});
 
+	it("keeps previews out of search engines, and only previews", async () => {
+		for (const path of ["/", "/users/Ann", "/sitemap.xml"]) {
+			const request = () => new Request(`https://example.com${path}`);
+			expect((await worker.fetch(request(), { ...env, PREVIEW: "true" }, {} as ExecutionContext)).headers.get("X-Robots-Tag")).toBe("noindex");
+			expect((await exports.default.fetch(request())).headers.get("X-Robots-Tag")).toBeNull();
+		}
+	});
+
 	it("escapes what people write", async () => {
 		await env.DB.prepare("UPDATE users SET name = ?1, bio = ?1, company = ?1 WHERE login = 'Ann'").bind(evil).run();
 		for (const path of ["/", "/users/Ann", `/?q=${encodeURIComponent(evil)}`, `/users/${encodeURIComponent(evil)}`]) {

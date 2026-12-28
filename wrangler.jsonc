@@ -4,7 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-26",
   "workers_dev": true,
-  "preview_urls": false,
+  // Gives previews an address. It counts from the next deploy of main.
+  "preview_urls": true,
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
@@ -20,5 +21,14 @@
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },
     "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  // For `wrangler preview`, which Workers Builds runs on every branch but main. Previews share one
+  // database of their own, never the live one, and have no schedule.
+  "previews": {
+    "vars": { "PREVIEW": "true" },
+    "d1_databases": [
+      { "binding": "DB", "database_name": "contributors-preview", "database_id": "75becfd7-9147-489e-b821-77051e372cb8" }
+    ],
+    "ratelimits": [{ "name": "SUBMIT_LIMIT", "namespace_id": "7403", "simple": { "limit": 10, "period": 60 } }]
   }
 }

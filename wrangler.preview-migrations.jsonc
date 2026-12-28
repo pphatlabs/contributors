@@ -1,0 +1,12 @@
+// Only for `pnpm migrate:preview`. The database is the one under "previews" in wrangler.jsonc.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "contributors-preview",
+      "database_id": "75becfd7-9147-489e-b821-77051e372cb8",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

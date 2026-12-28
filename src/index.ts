@@ -8,9 +8,9 @@ import { addUser, findLogin, getUser, isPeriod, listUsers, parseLogin, refreshUs
 const app = new Hono<{ Bindings: Env }>();
 
 // Not robots.txt, which would keep search engines from drawing the pages that ask for it.
-app.use("/api/*", async (c, next) => {
+app.use(async (c, next) => {
 	await next();
-	c.header("X-Robots-Tag", "noindex");
+	if (c.env.PREVIEW || c.req.path.startsWith("/api/")) c.header("X-Robots-Tag", "noindex");
 });
 
 app.get("/api/users", async (c) => {
