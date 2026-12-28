@@ -4,7 +4,6 @@ import { api, avatar, bar, countryName, flag, h, icon, number, roleBadge } from 
 export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1 year", total: "Total" };
 const DEFAULT = "7d";
 export const MEDALS = ["gold", "silver", "bronze"];
-const SPAN = { "24h": "over the past 24h", "7d": "over the past 7 days", "1m": "over the past month", "1y": "over the past year", total: "of all time" };
 
 const address = ({ period, country, q }) => {
   const params = new URLSearchParams();
@@ -144,7 +143,7 @@ export async function leaderboard(params, { go, openAdd }) {
   };
 }
 
-function hero({ tracked, leaders, period }, strip, openAdd) {
+function hero({ tracked, leaders }, strip, openAdd) {
   return h("section", { class: "hero" },
     h("div", { class: "earth", "aria-hidden": "true" }),
     h("a", { class: "badge", href: "https://github.com/pphatlabs/contributors", rel: "noopener", title: "See the project on GitHub" }, h("b", {}, "Open source"), " · Counts from GitHub", icon("arrow")),
@@ -155,6 +154,6 @@ function hero({ tracked, leaders, period }, strip, openAdd) {
       leaders.length > 0 && h("div", { class: "proof" },
         h("ul", {}, leaders.map((user) =>
           h("li", {}, h("a", { href: `/users/${user.login}`, "aria-label": user.name ?? user.login, title: user.name ?? user.login }, avatar(user.avatar_url, 40))))),
-        h("p", {}, h("b", {}, `${number(tracked)} ${tracked === 1 ? "user" : "users"} ranked`), h("span", {}, `${leaders.length > 1 ? `Top ${leaders.length}` : "Leader"} ${SPAN[period]}`)))),
+        h("p", {}, h("b", {}, `${number(tracked)} ${tracked === 1 ? "user" : "users"} ranked`), h("span", {}, `${leaders.length > 1 ? `Top ${leaders.length}` : "Leader"} over the past 7 days`)))),
     strip);
 }

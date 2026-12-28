@@ -49,7 +49,7 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 			)
 			.bind(country, search, PAGE_SIZE, (page - 1) * PAGE_SIZE),
 		db.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${among} AND ${match}`).bind(country, search),
-		db.prepare(`SELECT ${person} FROM users WHERE ${column} > 0 ORDER BY ${column} DESC, login COLLATE NOCASE LIMIT ?`).bind(LEADERS),
+		db.prepare(`SELECT ${person} FROM users WHERE ${PERIODS["7d"]} > 0 ORDER BY ${PERIODS["7d"]} DESC, login COLLATE NOCASE LIMIT ?`).bind(LEADERS),
 		db.prepare(`SELECT country, COUNT(*) AS users, SUM(${column}) AS count FROM users GROUP BY country ORDER BY count DESC, users DESC, country`),
 	]);
 	const found = rows!.results as (Person & { github_id: number; contributor: number; count: number; rank: number; top: number })[];
@@ -65,6 +65,7 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 		users: found.map(({ top: _, github_id, contributor, ...user }) => ({ ...user, role: roleOf({ github_id, contributor }) })),
 		// The rest is about everyone, whatever the country, search or page.
 		tracked: groups.reduce((sum, group) => sum + group.users, 0),
+		/** Of the past 7 days, whatever the period, so that the headline stays the same. */
 		leaders: leaders!.results as unknown as Person[],
 		countries: groups.filter((group) => group.country),
 		/** Users whose location is empty or doesn't say which country. */
