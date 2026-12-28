@@ -178,13 +178,14 @@ describe("leaderboard", () => {
 		expect((await send(`/api/users?q=${"x".repeat(300)}`)).status).toBe(200);
 	});
 
-	it("names the leaders of the period, whatever the search or page", async () => {
+	it("names the leaders of the past 7 days, whatever the period, country, search or page", async () => {
 		const names = async (query: string) => (await get(`/api/users?${query}`)).leaders.map((u: any) => u.login);
 		expect(await names("period=7d&q=dee")).toEqual(["bob", "Cy", "dee", "ann"]);
-		expect(await names("period=total&page=5")).toEqual(["Cy", "ann", "bob", "dee"]);
-		// Nobody leads a period without contributions.
-		await env.DB.prepare("UPDATE users SET c_24h = 0 WHERE login <> 'bob'").run();
-		expect(await names("period=24h")).toEqual(["bob"]);
+		expect(await names("period=total&page=5")).toEqual(["bob", "Cy", "dee", "ann"]);
+		expect(await names("period=24h&country=KH")).toEqual(["bob", "Cy", "dee", "ann"]);
+		// Nobody leads without contributions.
+		await env.DB.prepare("UPDATE users SET c_7d = 0 WHERE login <> 'bob'").run();
+		expect(await names("period=total")).toEqual(["bob"]);
 		expect(await get("/api/users?q=dee")).toMatchObject({ matches: 1, tracked: 4 });
 	});
 
