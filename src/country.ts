@@ -21,14 +21,14 @@ const CITIES: Record<string, string> = {
 	BR: "sao paulo|rio de janeiro|belo horizonte|curitiba|porto alegre|brasilia|florianopolis", BY: "minsk", CA: "toronto|vancouver|montreal|ottawa|calgary|edmonton", CH: "zurich|geneva|basel|bern|lausanne",
 	CL: "santiago", CN: "beijing|shanghai|shenzhen|hangzhou|guangzhou|chengdu|nanjing|wuhan|xi an|suzhou|北京|上海|深圳|杭州|广州|成都", CO: "bogota|medellin", CZ: "prague|praha|brno",
 	DE: "berlin|munich|münchen|hamburg|cologne|köln|frankfurt|stuttgart|dusseldorf|leipzig|karlsruhe|dresden", DK: "copenhagen|aarhus", EE: "tallinn", EG: "cairo", ES: "madrid|barcelona|valencia|seville", FI: "helsinki",
-	FR: "paris|lyon|toulouse|nantes|bordeaux|lille|marseille|grenoble", GB: "london|manchester|edinburgh|bristol|cambridge|oxford|glasgow|leeds", GE: "tbilisi", GH: "accra", GR: "athens|thessaloniki", HR: "zagreb", HU: "budapest",
+	FR: "paris|lyon|toulouse|nantes|bordeaux|lille|marseille|grenoble", GB: "london|manchester|edinburgh|bristol|cambridge|oxford|glasgow|leeds|oxfordshire", GE: "tbilisi", GH: "accra", GR: "athens|thessaloniki", HR: "zagreb", HU: "budapest",
 	ID: "jakarta|bandung|yogyakarta|surabaya|bali", IE: "dublin", IL: "tel aviv|jerusalem|haifa", IN: "bangalore|bengaluru|mumbai|delhi|new delhi|hyderabad|chennai|pune|kolkata|ahmedabad|noida|gurgaon|gurugram|jaipur|kochi",
 	IR: "tehran", IT: "milan|milano|rome|roma|turin|bologna|naples", JP: "tokyo|osaka|kyoto|fukuoka|nagoya|yokohama|東京|東京都|大阪", KE: "nairobi", KH: "phnom penh|siem reap|battambang|sihanoukville|kampong cham|kampot|ភ្នំពេញ",
 	KR: "seoul|busan|서울", KZ: "almaty|astana", LA: "vientiane", LK: "colombo", LT: "vilnius|kaunas", LV: "riga", MA: "casablanca|rabat", MM: "yangon", MX: "mexico city|guadalajara|monterrey", MY: "kuala lumpur|penang",
 	NG: "lagos|abuja", NL: "amsterdam|rotterdam|utrecht|eindhoven|the hague|delft", NO: "oslo|bergen|trondheim", NP: "kathmandu", NZ: "auckland|wellington|christchurch", PE: "lima", PH: "manila|cebu", PK: "karachi|lahore|islamabad",
 	PL: "warsaw|warszawa|krakow|wroclaw|gdansk|poznan", PT: "lisbon|lisboa|porto", RO: "bucharest|cluj|cluj napoca", RS: "belgrade|novi sad", RU: "moscow|saint petersburg|st petersburg|novosibirsk|москва", SA: "riyadh|jeddah",
 	SE: "stockholm|gothenburg|malmo", SI: "ljubljana", SK: "bratislava", TH: "bangkok|chiang mai", TN: "tunis", TR: "istanbul|ankara|izmir", TW: "taipei|hsinchu|taichung|kaohsiung|台北", UA: "kyiv|kiev|lviv|kharkiv|odesa",
-	US: "san francisco|sf|new york city|nyc|brooklyn|los angeles|seattle|boston|chicago|austin|atlanta|denver|houston|dallas|philadelphia|pittsburgh|san diego|san jose|palo alto|mountain view|oakland|berkeley|miami|detroit|minneapolis|phoenix|las vegas|salt lake city",
+	US: "san francisco|sf|new york city|nyc|brooklyn|los angeles|seattle|boston|chicago|austin|atlanta|denver|houston|dallas|philadelphia|pittsburgh|san diego|san jose|palo alto|stanford|mountain view|oakland|berkeley|miami|detroit|minneapolis|phoenix|las vegas|salt lake city",
 	UY: "montevideo", VN: "ho chi minh|ho chi minh city|saigon|hanoi|ha noi|da nang|hà nội", ZA: "cape town|johannesburg|pretoria",
 };
 
