@@ -2,6 +2,7 @@ import { api, avatar, bar, h, icon, number } from "./dom.js";
 
 export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1 year", total: "Total" };
 const DEFAULT = "7d";
+const MEDALS = ["gold", "silver", "bronze"];
 const SPAN = { "24h": "over the past 24h", "7d": "over the past 7 days", "1m": "over the past month", "1y": "over the past year", total: "of all time" };
 
 const address = ({ period, q, page }) => {
@@ -29,15 +30,17 @@ export async function leaderboard(params, { go, openAdd }) {
     }, 250);
   };
 
-  const row = (user) =>
-    h("tr", {},
-      h("td", { class: "rank" }, h("span", { class: user.rank <= 3 && "podium" }, number(user.rank))),
+  const row = (user) => {
+    const medal = user.count > 0 && MEDALS[user.rank - 1];
+    return h("tr", { class: medal && `medal ${medal}` },
+      h("td", { class: "rank" }, h("span", {}, number(user.rank))),
       h("td", { class: "who" },
         h("a", { href: `/users/${user.login}` },
-          avatar(user.avatar_url, 38),
+          medal ? h("i", { class: "ring" }, avatar(user.avatar_url, 38), user.rank === 1 && icon("crown")) : avatar(user.avatar_url, 38),
           h("span", {}, h("b", {}, user.name ?? user.login), h("small", {}, `@${user.login}`)))),
       h("td", { class: "count" }, number(user.count), bar(user.count / (list.top || 1))),
       h("td", { class: "go", "aria-hidden": "true" }, icon("arrow")));
+  };
 
   return {
     title: "Contributors leaderboard",
