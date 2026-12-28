@@ -1,5 +1,5 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, bar, day, h, icon, number, plural } from "./dom.js";
+import { api, avatar, bar, day, h, icon, number, plural, roleBadge } from "./dom.js";
 import { PERIODS } from "./leaderboard.js";
 
 export async function profile(login, openAdd) {
@@ -44,7 +44,7 @@ export async function profile(login, openAdd) {
           h("div", { class: "person" },
             avatar(user.avatar_url, 64),
             h("div", {},
-              h("h1", {}, user.name ?? user.login),
+              h("div", { class: "name" }, h("h1", {}, user.name ?? user.login), roleBadge(user.role)),
               h("p", {}, `@${user.login}`),
               h("p", { class: "active" }, active > 0 && h("i", { class: "live-dot", "aria-hidden": "true" }), `Active ${active} of the last ${counts.length} days (${Math.round((active / (counts.length || 1)) * 100)}%)`))),
           h("p", { class: "actions" },

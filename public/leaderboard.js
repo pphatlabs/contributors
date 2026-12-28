@@ -1,4 +1,4 @@
-import { api, avatar, bar, countryName, flag, h, icon, number } from "./dom.js";
+import { api, avatar, bar, countryName, flag, h, icon, number, roleBadge } from "./dom.js";
 
 export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1 year", total: "Total" };
 const DEFAULT = "7d";
@@ -41,7 +41,7 @@ export async function leaderboard(params, { go, openAdd }) {
       h("td", { class: "who" },
         h("a", { href: `/users/${user.login}` },
           medal ? h("i", { class: "ring" }, avatar(user.avatar_url, 38), user.rank === 1 && icon("crown")) : avatar(user.avatar_url, 38),
-          h("span", {}, h("b", {}, user.name ?? user.login), h("small", {}, `@${user.login}`, user.country && !country && flag(user.country, { role: "img", "aria-label": countryName(user.country), title: countryName(user.country) }))))),
+          h("span", {}, h("span", { class: "name" }, h("b", {}, user.name ?? user.login), roleBadge(user.role)), h("small", {}, `@${user.login}`, user.country && !country && flag(user.country, { role: "img", "aria-label": countryName(user.country), title: countryName(user.country) }))))),
       h("td", { class: "count" }, number(user.count), bar(user.count / (list.top || 1))),
       h("td", { class: "go", "aria-hidden": "true" }, icon("arrow")));
   };

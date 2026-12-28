@@ -29,6 +29,7 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 - Every 5 minutes the Worker refreshes the 20 users checked longest ago, which is about 240 users an hour. With more users than that, counts can be over an hour old. `BATCH` in `src/users.ts` sets the number. Each user takes up to two requests, and Cloudflare's free plan allows 50 per run.
 - The two latest years are read on every refresh. Earlier years are read once and kept, because GitHub refuses to answer for many years at once on very active accounts.
 - A user's country is worked out from their GitHub location by `src/country.ts`. If the text doesn't say, they have none. To teach it a place, add it there; users move at their next refresh.
+- `REPO` and `CREATOR` in `src/users.ts` say who gets the Creator and Contributor badges. The contributors are read from GitHub on every refresh, so a new one gets the badge within minutes.
 - A renamed account keeps its entry. A deleted one is removed at its next refresh.
 
 ## API

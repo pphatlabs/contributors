@@ -1,5 +1,5 @@
 import { countryOf } from "./country";
-import { fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
+import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
 
 export const PERIODS = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", total: "c_total" } as const;
 export type Period = keyof typeof PERIODS;
@@ -7,6 +7,12 @@ export const isPeriod = (value: string): value is Period => Object.hasOwn(PERIOD
 
 export const PAGE_SIZE = 25;
 const LEADERS = 4;
+
+/** This project's own repository, and the account id of who made it (@pphatdev). */
+const REPO = "pphatlabs/contributors";
+const CREATOR = 65520537;
+
+const roleOf = (user: { github_id: number; contributor: number }) => (user.github_id === CREATOR ? "creator" : user.contributor ? "contributor" : null);
 
 /** Takes a username, "@username" or a link to a GitHub profile. */
 export function parseLogin(input: unknown): string | null {
@@ -33,11 +39,12 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 	// instr, not LIKE: D1 refuses LIKE patterns over 50 bytes, and % and _ would need escaping.
 	const match = "(?2 = '' OR instr(lower(login), lower(?2)) OR instr(lower(name), lower(?2)))";
 	// Ranked within the country but before searching, so a search result keeps its place.
+	const role = "github_id, contributor";
 	const [rows, count, leaders, countries] = await db.batch([
 		db
 			.prepare(
-				`SELECT ${person}, count, rank, top FROM (
-					SELECT ${person}, ${column} AS count, RANK() OVER (ORDER BY ${column} DESC) AS rank, MAX(${column}) OVER () AS top FROM users WHERE ${among}
+				`SELECT ${person}, ${role}, count, rank, top FROM (
+					SELECT ${person}, ${role}, ${column} AS count, RANK() OVER (ORDER BY ${column} DESC) AS rank, MAX(${column}) OVER () AS top FROM users WHERE ${among}
 				) WHERE ${match} ORDER BY rank, login COLLATE NOCASE LIMIT ?3 OFFSET ?4`,
 			)
 			.bind(country, search, PAGE_SIZE, (page - 1) * PAGE_SIZE),
@@ -45,7 +52,7 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 		db.prepare(`SELECT ${person} FROM users WHERE ${column} > 0 ORDER BY ${column} DESC, login COLLATE NOCASE LIMIT ?`).bind(LEADERS),
 		db.prepare(`SELECT country, COUNT(*) AS users, SUM(${column}) AS count FROM users GROUP BY country ORDER BY count DESC, users DESC, country`),
 	]);
-	const found = rows!.results as (Person & { count: number; rank: number; top: number })[];
+	const found = rows!.results as (Person & { github_id: number; contributor: number; count: number; rank: number; top: number })[];
 	const groups = countries!.results as { country: string | null; users: number; count: number }[];
 	return {
 		period,
@@ -55,7 +62,7 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 		matches: (count!.results[0] as { n: number }).n,
 		/** The highest count in the country, whatever the search or page. */
 		top: found[0]?.top ?? 0,
-		users: found.map(({ top: _, ...user }) => user),
+		users: found.map(({ top: _, github_id, contributor, ...user }) => ({ ...user, role: roleOf({ github_id, contributor }) })),
 		// The rest is about everyone, whatever the country, search or page.
 		tracked: groups.reduce((sum, group) => sum + group.users, 0),
 		leaders: leaders!.results as unknown as Person[],
@@ -75,11 +82,12 @@ export async function getUser(db: D1Database, login: string) {
 	const row = await db
 		.prepare(`SELECT u.*, json_object(${ranks.join(", ")}) AS ranks, (SELECT COUNT(*) FROM users) AS tracked FROM users u ${byLogin}`)
 		.bind(login)
-		.first<Row & { ranks: string; tracked: number }>();
+		.first<Row & { contributor: number; ranks: string; tracked: number }>();
 	if (!row) return null;
 	const ranked = JSON.parse(row.ranks) as Record<Period, number>;
 	return {
 		login: row.login,
+		role: roleOf(row),
 		name: row.name,
 		avatar_url: row.avatar_url,
 		bio: row.bio,
@@ -129,7 +137,7 @@ export async function addUser(env: Env, login: string) {
 	return user.login;
 }
 
-// The free plan allows 50 subrequests per run, and a refresh takes at most two.
+// The free plan allows 50 subrequests per run. A refresh takes at most two, and the contributors one.
 const BATCH = 20;
 const PARALLEL = 5;
 
@@ -161,5 +169,13 @@ export async function refreshUsers(env: Env) {
 	};
 
 	for (let i = 0; i < results.length && !limited; i += PARALLEL) await Promise.all(results.slice(i, i + PARALLEL).map(refresh));
+	if (!limited) {
+		try {
+			const ids = JSON.stringify(await fetchContributors(env.GITHUB_TOKEN, REPO));
+			await env.DB.prepare("UPDATE users SET contributor = NOT contributor WHERE contributor <> (github_id IN (SELECT value FROM json_each(?)))").bind(ids).run();
+		} catch (error) {
+			console.error(JSON.stringify({ message: "contributors not read", error: String(error) }));
+		}
+	}
 	console.log(JSON.stringify({ message: "refresh done", ...tally, limited }));
 }

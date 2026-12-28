@@ -79,6 +79,16 @@ async function query<T>(token: string, text: string, variables: Record<string, s
 	return data;
 }
 
+/** The account ids of everyone with commits in a public repository, up to the first hundred. */
+export async function fetchContributors(token: string, repo: string): Promise<number[]> {
+	const res = await fetch(`https://api.github.com/repos/${repo}/contributors?per_page=100`, {
+		headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": "contributors-leaderboard" },
+		signal: AbortSignal.timeout(20_000),
+	});
+	if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+	return (await res.json<{ id: number }[]>()).map(({ id }) => id);
+}
+
 /**
  * Reads a user's profile and contributions.
  *

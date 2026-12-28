@@ -18,10 +18,12 @@ const YEAR = new Date().getUTCFullYear();
 let accounts: Account[] = [];
 /** Lets a test make GitHub fail: return a response to answer with that instead. */
 let intercept: (request: { query: string; key: string }) => Response | undefined = () => undefined;
+let contributors: () => Response = () => Response.json([]);
 let asked: { query: string; key: string }[] = [];
 
 /** Stands in for GitHub's GraphQL API. */
-function github(_url: RequestInfo | URL, init?: RequestInit) {
+function github(url: RequestInfo | URL, init?: RequestInit) {
+	if (String(url).includes("/repos/pphatlabs/contributors/contributors")) return Promise.resolve(contributors());
 	const { query, variables } = JSON.parse(init!.body as string);
 	const request = { query, key: variables.key as string };
 	asked.push(request);
@@ -71,6 +73,7 @@ beforeEach(async () => {
 	accounts = [];
 	asked = [];
 	intercept = () => undefined;
+	contributors = () => Response.json([]);
 	vi.spyOn(globalThis, "fetch").mockImplementation(github);
 });
 afterEach(() => vi.restoreAllMocks());
@@ -186,7 +189,7 @@ describe("leaderboard", () => {
 	});
 
 	it("pages through everyone", async () => {
-		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country FROM users WHERE github_id = 1").bind(i).run();
+		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0 FROM users WHERE github_id = 1").bind(i).run();
 		const [first, second, past] = [await get("/api/users?page=1"), await get("/api/users?page=2"), await get("/api/users?page=9")];
 		expect(first.matches).toBe(29);
 		expect(new Set([...logins(first), ...logins(second)]).size).toBe(29);
@@ -230,6 +233,29 @@ describe("countries", () => {
 		accounts[0]!.location = "Tokyo, Japan";
 		await refresh();
 		expect(logins(await get("/api/users?country=JP"))).toEqual(["ann"]);
+	});
+});
+
+describe("project badges", () => {
+	it("marks the creator, and contributors for as long as they are listed", async () => {
+		accounts = [{ id: 65520537, login: "pphatdev" }, { id: 2, login: "bob" }, { id: 3, login: "cy" }];
+		for (const { login } of accounts) await submit(login);
+		const roles = async () => Object.fromEntries((await get("/api/users")).users.map((u: any) => [u.login, u.role]));
+		expect(await roles()).toEqual({ pphatdev: "creator", bob: null, cy: null });
+
+		contributors = () => Response.json([{ id: 65520537 }, { id: 2 }]);
+		await refresh();
+		expect(await roles()).toEqual({ pphatdev: "creator", bob: "contributor", cy: null });
+		expect((await get("/api/users/bob")).role).toBe("contributor");
+
+		// Badges stay when GitHub doesn't answer.
+		contributors = () => new Response("", { status: 502 });
+		await refresh();
+		expect((await roles()).bob).toBe("contributor");
+
+		contributors = () => Response.json([{ id: 3 }]);
+		await refresh();
+		expect(await roles()).toEqual({ pphatdev: "creator", bob: null, cy: "contributor" });
 	});
 });
 
