@@ -67,6 +67,8 @@ async function go(url, { replace = false, top = true } = {}) {
   const leaving = top && !(document.activeElement?.id && main.contains(document.activeElement));
   await render();
   if (top) scrollTo(0, 0);
+  // A new choice from further down the list starts at its top.
+  else if (document.getElementById("board")?.getBoundingClientRect().top < 0) document.getElementById("board").scrollIntoView();
   if (leaving) main.focus({ preventScroll: true });
 }
 

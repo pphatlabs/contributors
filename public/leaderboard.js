@@ -1,3 +1,4 @@
+import { countries } from "./countries.js";
 import { api, avatar, bar, countryName, flag, h, icon, number, roleBadge } from "./dom.js";
 
 export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1 year", total: "Total" };
@@ -22,6 +23,7 @@ export async function leaderboard(params, { go, openAdd }) {
   // Coming back to a list that was scrolled through brings back as much of it as there was.
   let page = history.state?.pages ?? 1;
   const [list, ...earlier] = await Promise.all(Array.from({ length: page }, (_, i) => load(i + 1)));
+  const strip = countries(list, (code) => address({ period, country: code, q }));
   const place = country && ` in ${countryName(country)}`;
 
   let timer;
@@ -59,7 +61,7 @@ export async function leaderboard(params, { go, openAdd }) {
   const step = (user) =>
     h("li", { class: `step ${medalOf(user)}` },
       h("a", { href: `/users/${user.login}` },
-        picture(user, 72),
+        picture(user, 96),
         h("span", { class: "spot" }, h("span", { class: "sr" }, "Rank "), number(user.rank)),
         h("b", { class: "title" }, user.name ?? user.login),
         handle(user),
@@ -75,7 +77,7 @@ export async function leaderboard(params, { go, openAdd }) {
     // Ranks can shift between two loads, which would show someone twice.
     body.append(...users.filter(({ login }) => !shown.has(login) && shown.add(login)).map(row));
     const done = page * pageSize >= matches;
-    status.replaceChildren(h("b", {}, number(done ? shown.size : Math.min(shown.size, matches))), done ? "" : ` of ${number(matches)}`, ` ${matches === 1 ? "user" : "users"}${place}${q ? ` matching “${q}”` : ""}`);
+    status.replaceChildren(...[h("b", {}, number(done ? shown.size : Math.min(shown.size, matches))), done ? "" : ` of ${number(matches)}`, ` ${matches === 1 ? "user" : "users"}${place}${q ? ` matching “${q}”` : ""}`, !country && !q && list.unplaced > 0 && ` · ${number(list.unplaced)} without a country`].filter(Boolean));
     more.hidden = done;
   };
   for (const answer of [list, ...earlier]) append(answer);
@@ -114,37 +116,35 @@ export async function leaderboard(params, { go, openAdd }) {
       // Loaded after the list, which doesn't need it.
       const earth = document.querySelector(".earth");
       import("./globe.js").then(({ showGlobe }) => earth.isConnected && showGlobe(earth, list.countries, country), () => {});
-      // Keep the chosen country in view in its own list, without moving the page.
-      const chosen = document.querySelector(".countries [aria-current]");
-      const box = chosen.closest("ul");
-      box.scrollTo(chosen.offsetLeft - box.offsetLeft - 60, chosen.offsetTop - box.offsetTop - 60);
+      strip.ready();
     },
     nodes: [
-      hero(list, openAdd),
-      h("div", { class: "layout" },
-      countries(list, (code) => address({ period, country: code, q })),
-      h("section", { id: "board", class: "panel", "aria-label": "Leaderboard" },
-        h("div", { class: "controls" },
-          h("nav", { class: "pills", "aria-label": "Period" },
-            Object.entries(PERIODS).map(([key, label]) =>
-              h("a", { id: `period-${key}`, href: address({ period: key, country, q }), "data-stay": true, "aria-current": key === period && "true" }, label))),
-          h("div", { class: "find" }, icon("search"), h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", oninput: search }))),
+      hero(list, strip.node, openAdd),
+      // It stays at the top of the screen while the list scrolls under it.
+      h("div", { class: "toolbar" },
+        h("nav", { class: "pills", "aria-label": "Period" },
+          Object.entries(PERIODS).map(([key, label]) =>
+            h("a", { id: `period-${key}`, href: address({ period: key, country, q }), "data-stay": true, "aria-current": key === period && "true" }, label))),
+        country && h("a", { class: "chosen", href: address({ period, q }), "data-stay": true, "aria-label": `Show all countries, not only ${countryName(country)}` }, flag(country), h("span", {}, countryName(country)), icon("close")),
+        h("div", { class: "find" }, icon("search"), h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", oninput: search }))),
+      h("section", { id: "board", "aria-label": "Leaderboard" },
         podium.length > 0 && h("ol", { class: "podium", "aria-label": "Top three" }, podium.map(step)),
-        list.users.length > podium.length
-          ? h("table", { class: "board" },
-              h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "rank" }, "Rank"), h("th", { scope: "col", class: "who" }, "User"), h("th", { scope: "col", class: "count" }, "Contributions"), h("td", { class: "go" }))),
-              body)
-          : !podium.length && h("div", { class: "empty" },
-              h("i", { class: "sign", "aria-hidden": "true" }, icon(q ? "search" : "people")),
-              h("p", {}, q ? `Nobody${place || " on the leaderboard"} matches. They may not be added yet.` : `Nobody${place} is on the leaderboard yet.`),
-              h("button", { type: "button", class: "btn", onclick: () => openAdd(q) }, "Add a user")),
-        h("div", { class: "panel-foot" },
-          status, problem, more))),
+        h("div", { class: "panel" },
+          list.users.length > podium.length
+            ? h("table", { class: "board" },
+                h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "rank" }, "Rank"), h("th", { scope: "col", class: "who" }, "User"), h("th", { scope: "col", class: "count" }, "Contributions"), h("td", { class: "go" }))),
+                body)
+            : !podium.length && h("div", { class: "empty" },
+                h("i", { class: "sign", "aria-hidden": "true" }, icon(q ? "search" : "people")),
+                h("p", {}, q ? `Nobody${place || " on the leaderboard"} matches. They may not be added yet.` : `Nobody${place} is on the leaderboard yet.`),
+                h("button", { type: "button", class: "btn", onclick: () => openAdd(q) }, "Add a user")),
+          h("div", { class: "panel-foot" },
+            status, problem, more))),
     ],
   };
 }
 
-function hero({ tracked, leaders, period }, openAdd) {
+function hero({ tracked, leaders, period }, strip, openAdd) {
   return h("section", { class: "hero" },
     h("div", { class: "earth", "aria-hidden": "true" }),
     h("p", { class: "badge" }, h("b", {}, "Open source"), " · Counts from GitHub"),
@@ -155,22 +155,6 @@ function hero({ tracked, leaders, period }, openAdd) {
       leaders.length > 0 && h("div", { class: "proof" },
         h("ul", {}, leaders.map((user) =>
           h("li", {}, h("a", { href: `/users/${user.login}`, "aria-label": user.name ?? user.login, title: user.name ?? user.login }, avatar(user.avatar_url, 40))))),
-        h("p", {}, h("b", {}, `${number(tracked)} ${tracked === 1 ? "user" : "users"} ranked`), h("span", {}, `${leaders.length > 1 ? `Top ${leaders.length}` : "Leader"} ${SPAN[period]}`)))));
-}
-
-/** The card that filters by country. */
-function countries({ countries: groups, country, period, tracked, unplaced }, href) {
-  const row = (code, badge, name, users, count) =>
-    h("li", {}, h("a", { id: `country-${code || "all"}`, href: href(code), "data-stay": true, "aria-current": code === (country ?? "") && "true" },
-      badge,
-      h("span", { class: "country" }, h("b", {}, name), h("small", {}, `${number(users)} ${users === 1 ? "user" : "users"}`)),
-      count !== undefined && h("span", { class: "count", title: `Contributions ${SPAN[period]}` }, number(count))));
-  // A shared link can name a country nobody is from.
-  const shown = country && !groups.some((group) => group.country === country) ? [...groups, { country, users: 0, count: 0 }] : groups;
-  return h("nav", { class: "card countries", "aria-labelledby": "countries-title" },
-    h("h2", { id: "countries-title" }, "Countries"),
-    h("ul", {},
-      row("", h("i", { class: "globe", "aria-hidden": "true" }, icon("globe")), "All countries", tracked),
-      shown.map((group) => row(group.country, flag(group.country), countryName(group.country), group.users, group.count))),
-    unplaced > 0 && h("p", { class: "note" }, `${number(unplaced)} ${unplaced === 1 ? "user has" : "users have"} no country in their GitHub location.`));
+        h("p", {}, h("b", {}, `${number(tracked)} ${tracked === 1 ? "user" : "users"} ranked`), h("span", {}, `${leaders.length > 1 ? `Top ${leaders.length}` : "Leader"} ${SPAN[period]}`)))),
+    strip);
 }
