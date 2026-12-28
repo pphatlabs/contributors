@@ -63,7 +63,7 @@ export const icon = (name) =>
 
 const ROLES = { creator: ["Creator", "Created this leaderboard"], contributor: ["Contributor", "Contributed to this leaderboard's code"] };
 /** Marks the people who build this project. Nothing for everyone else. */
-export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, icon(role), h("span", {}, ROLES[role][0]));
+export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, h("i", {}, icon(role)), h("span", {}, ROLES[role][0]));
 
 /** A bar for a count, next to the highest one. The number is always beside it, so it's hidden from screen readers. */
 export function bar(share) {
