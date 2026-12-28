@@ -1,0 +1,24 @@
+{
+  "name": "contributors",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A leaderboard of GitHub users, ranked by their contributions",
+  "packageManager": "pnpm@10.11.1",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "migrate": "wrangler d1 migrations apply DB --remote",
+    "typecheck": "wrangler types && tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "hono": "^4.13.28"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

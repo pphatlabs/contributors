@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contributors leaderboard</title>
+  <meta name="description" content="GitHub users ranked by their contributions over 24 hours, 7 days, 1 month, 1 year and all time.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#121212">
+  <link rel="icon" href="/icons/favicon.svg">
+  <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <main id="main" tabindex="-1">
+    <noscript><p class="empty">This page needs JavaScript to load the leaderboard.</p></noscript>
+  </main>
+
+  <footer>
+    <p>Counts come from GitHub, which reports them per UTC day. Each period is today so far plus the days before it, so 24h covers yesterday and today.</p>
+  </footer>
+
+  <dialog id="add" aria-labelledby="add-title">
+    <form method="dialog">
+      <h2 id="add-title">Add a user</h2>
+      <label for="username">GitHub username or profile link</label>
+      <input id="username" name="username" required maxlength="200" placeholder="octocat" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="add-error">
+      <p id="add-error" class="error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button class="btn primary">Add user</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

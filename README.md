@@ -1,3 +1,51 @@
 # contributors
 
-A leaderboard of GitHub users, ranked by their contributions.
+A leaderboard of GitHub users, ranked by their contributions over 24 hours, 7 days, 1 month, 1 year and all time. Anyone can add a user. One Cloudflare Worker serves the pages and the API, with a D1 database behind it.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Migrate the local database and start the dev server |
+| `pnpm typecheck` | Generate the binding types, then run TypeScript |
+| `pnpm test` | Tests, in the Workers runtime, with GitHub replaced by a stand-in |
+| `pnpm run deploy` | Deploy to Cloudflare |
+| `pnpm migrate` | Migrate the deployed database |
+
+For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKEN`. To run the scheduled refresh by hand, open `http://localhost:8787/cdn-cgi/handler/scheduled`.
+
+## First deploy
+
+1. Make a GitHub token. It only reads public data, so a fine-grained token with no extra permissions is enough.
+2. `pnpm run deploy`. This creates the database.
+3. `pnpm migrate`
+4. `pnpm wrangler secret put GITHUB_TOKEN`
+
+## How counting works
+
+- Counts are the ones on a GitHub profile's contribution calendar. They include private contributions only if the user shows them on their profile.
+- GitHub reports contributions per UTC day, not per hour. Each period is today so far plus the days before it, so "24h" covers yesterday and today.
+- "Total" adds up the years GitHub lists for the user. Commits dated before the account existed aren't in it.
+- Every 5 minutes the Worker refreshes the 20 users checked longest ago, which is about 240 users an hour. With more users than that, counts can be over an hour old. `BATCH` in `src/users.ts` sets the number. Each user takes up to two requests, and Cloudflare's free plan allows 50 per run.
+- The two latest years are read on every refresh. Earlier years are read once and kept, because GitHub refuses to answer for many years at once on very active accounts.
+- A user's country is worked out from their GitHub location by `src/country.ts`. If the text doesn't say, they have none. To teach it a place, add it there; users move at their next refresh.
+- A renamed account keeps its entry. A deleted one is removed at its next refresh.
+
+## API
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/users?period=7d&country=KH&q=&page=1` | 25 users per page, and the list of countries. `period` is `24h`, `7d`, `1m`, `1y` or `total`. With `country`, ranks are within it |
+| `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year |
+| `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed. 10 lookups a minute per IP address |
+
+## Where things are
+
+- `src/github.ts`: reads a user from GitHub.
+- `src/users.ts`: the database queries, adding and refreshing.
+- `src/index.ts`: the routes and the schedule.
+- `public/`: the pages. Plain JavaScript modules, no build step.
+
+## Credits
+
+Flags are from [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0), as a font made by [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill). The other fonts are Inter, Instrument Serif and Kantumruy Pro (SIL Open Font License).
