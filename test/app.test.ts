@@ -1,6 +1,7 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { forget } from "../src/board";
 import worker from "../src/index";
 import { parseLogin } from "../src/users";
 
@@ -57,12 +58,21 @@ function github(url: RequestInfo | URL, init?: RequestInit) {
 }
 
 let visitor = 0;
-const send = (path: string, init?: RequestInit) => exports.default.fetch(new Request(`https://example.com${path}`, init));
+const ask = (path: string, init?: RequestInit) => exports.default.fetch(new Request(`https://example.com${path}`, init));
+/** As the tests change the database directly, each request reads it anew. `ask` uses what the Worker kept. */
+const send = (path: string, init?: RequestInit) => {
+	forget();
+	return ask(path, init);
+};
 const get = async (path: string): Promise<any> => (await send(path)).json();
 // A new address each time, so the limit on submissions isn't part of every test.
 const submit = (username: unknown, ip = `192.0.2.${++visitor}`) =>
 	send("/api/users", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip }, body: JSON.stringify({ username }) });
-const refresh = () => worker.scheduled({} as ScheduledController, env);
+/** An hour later, on the hour or `minute` minutes past it. */
+const refresh = async (minute = 0) => {
+	await env.DB.prepare("UPDATE users SET checked_at = checked_at - 3600000").run();
+	await worker.scheduled({ scheduledTime: minute * 60_000 } as ScheduledController, env);
+};
 const logins = (list: { users: { login: string }[] }) => list.users.map((u) => u.login);
 
 beforeAll(async () => {
@@ -85,6 +95,43 @@ describe("usernames", () => {
 	});
 	it("refuses anything else", () => {
 		for (const input of ["", "@", "two words", "-dash", "a".repeat(40), "https://gitlab.com/octocat", 'x"){id}', null, 7]) expect(parseLogin(input)).toBeNull();
+	});
+});
+
+describe("saving database reads", () => {
+	it("reads everyone once for many lists, and shows a new user right away", async () => {
+		accounts = [{ id: 1, login: "ann", days: [1] }, { id: 2, login: "bob", days: [2] }];
+		await submit("ann");
+		expect(logins(await get("/api/users"))).toEqual(["ann"]);
+		const prepare = vi.spyOn(Object.getPrototypeOf(env.DB), "prepare");
+		for (const path of ["/api/users?period=1y", "/api/users?q=a", "/", "/sitemap.xml"]) expect((await ask(path)).status).toBe(200);
+		expect(prepare).not.toHaveBeenCalled();
+		await submit("bob");
+		expect(logins(await (await ask("/api/users")).json())).toEqual(["bob", "ann"]);
+	});
+
+	it("finds someone added through another copy of the Worker", async () => {
+		accounts = [{ id: 1, login: "ann", days: [1] }];
+		await submit("ann");
+		await get("/api/users");
+		await env.DB.prepare("INSERT INTO users SELECT 2, 'n2', 'bob', name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0 FROM users").run();
+		const user: any = await (await ask("/api/users/bob")).json();
+		expect([user.tracked, user.periods[0].rank]).toEqual([2, 2]);
+	});
+
+	it("shows the last list when the database stops answering", async () => {
+		accounts = [{ id: 1, login: "ann", days: [1] }];
+		await submit("ann");
+		await get("/api/users");
+		const now = Date.now();
+		vi.spyOn(Date, "now").mockReturnValue(now + 3_600_000);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		await env.DB.prepare("ALTER TABLE users RENAME TO away").run();
+		try {
+			expect(logins(await (await ask("/api/users")).json())).toEqual(["ann"]);
+		} finally {
+			await env.DB.prepare("ALTER TABLE away RENAME TO users").run();
+		}
 	});
 });
 
@@ -270,6 +317,22 @@ describe("refreshing", () => {
 		expect(list.users).toMatchObject([{ login: "anna", count: 4 }]);
 		expect(list.matches).toBe(1);
 		expect((await send("/api/users/ann")).status).toBe(404);
+	});
+
+	it("leaves alone who was checked within the hour", async () => {
+		accounts = [{ id: 1, login: "ann" }];
+		await submit("ann");
+		asked = [];
+		await worker.scheduled({ scheduledTime: 0 } as ScheduledController, env);
+		expect(asked).toHaveLength(0);
+	});
+
+	it("reads the contributors once an hour", async () => {
+		contributors = vi.fn(() => Response.json([]));
+		await refresh(5);
+		expect(contributors).not.toHaveBeenCalled();
+		await refresh(0);
+		expect(contributors).toHaveBeenCalledTimes(1);
 	});
 
 	it("carries on when one user fails", async () => {
