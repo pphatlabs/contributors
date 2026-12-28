@@ -61,7 +61,8 @@ export async function leaderboard(params, { go, openAdd }) {
   for (const answer of [list, ...earlier]) append(answer);
 
   // The button is pressed by scrolling near it. It is there for the keyboard, and for trying again.
-  const nearEnd = new IntersectionObserver(([entry]) => entry.isIntersecting && next(), { rootMargin: "600px" });
+  // Fast scrolling delivers several entries at once, and only the last says where the button is now.
+  const nearEnd = new IntersectionObserver((entries) => entries.at(-1).isIntersecting && next(), { rootMargin: "600px" });
   const watch = () => (nearEnd.unobserve(more), nearEnd.observe(more));
   const next = async () => {
     if (more.disabled || more.hidden) return;
