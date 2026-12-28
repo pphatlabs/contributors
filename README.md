@@ -11,6 +11,8 @@ A leaderboard of GitHub users, ranked by their contributions over 24 hours, 7 da
 | `pnpm test` | Tests, in the Workers runtime, with GitHub replaced by a stand-in |
 | `pnpm run deploy` | Deploy to Cloudflare |
 | `pnpm migrate` | Migrate the deployed database |
+| `pnpm preview` | Deploy the current branch to its own preview address |
+| `pnpm migrate:preview` | Migrate the database the previews share |
 
 For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKEN`. To run the scheduled refresh by hand, open `http://localhost:8787/cdn-cgi/handler/scheduled`.
 
@@ -22,6 +24,16 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 4. `pnpm wrangler secret put GITHUB_TOKEN`
 
 Canonical links and the sitemap use the address a page was asked for at. With a domain of your own, set `workers_dev` to `false` in `wrangler.jsonc`, so that search engines don't find the site twice. Then give them `/sitemap.xml`.
+
+## Previews
+
+Workers Builds deploys `main` to the live site and every other branch to a preview, and posts the preview's address on the pull request. The settings are under `previews` in `wrangler.jsonc`.
+
+- All previews share one database, `contributors-preview`. What you add there never reaches the live site.
+- The build doesn't migrate it. If your branch adds a migration, run `pnpm migrate:preview` before you push.
+- Previews have no schedule, so their counts stay as they are.
+- Adding a user needs a token: `pnpm wrangler preview base-config secret put GITHUB_TOKEN`. Only previews created after that get it. For an existing one, use `pnpm wrangler preview secret put GITHUB_TOKEN --name <preview>`.
+- Anyone with the address can open a preview. Search engines are told not to list them.
 
 ## How counting works
 

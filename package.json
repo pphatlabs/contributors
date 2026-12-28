@@ -9,6 +9,8 @@
     "dev": "wrangler d1 migrations apply DB --local && wrangler dev --test-scheduled",
     "deploy": "wrangler deploy",
     "migrate": "wrangler d1 migrations apply DB --remote",
+    "preview": "wrangler preview",
+    "migrate:preview": "wrangler d1 migrations apply DB --remote --config wrangler.preview-migrations.jsonc",
     "typecheck": "wrangler types && tsc --noEmit",
     "test": "vitest run"
   },
