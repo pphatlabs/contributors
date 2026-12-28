@@ -46,7 +46,8 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 - `src/users.ts`: the database queries, adding and refreshing.
 - `src/index.ts`: the routes and the schedule.
 - `public/`: the pages. Plain JavaScript modules, no build step.
+- `public/globe.js`: the globe behind the headline. Its dots are in `public/land.js`, made by `scripts/make-land.mjs`.
 
 ## Credits
 
-Flags are from [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0), as a font made by [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill). The other fonts are Inter, Instrument Serif and Kantumruy Pro (SIL Open Font License).
+Flags are from [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0), as a font made by [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill). The other fonts are Inter, Instrument Serif and Kantumruy Pro (SIL Open Font License). The globe's land is from [Natural Earth](https://www.naturalearthdata.com) (public domain).

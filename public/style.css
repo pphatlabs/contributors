@@ -47,20 +47,12 @@ input { min-height: var(--target); padding: 0 14px; border: 0; border-radius: 26
 input::placeholder { color: var(--faint); opacity: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* After pphat.dev's hero: a glow and a dot grid behind the title, both fading out before the edges. */
 .hero { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: clamp(520px, 82svh, 860px); margin: -56px 0 24px; padding-block: 56px; text-align: center; }
-.hero::before, .hero::after { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; translate: -50% -50%; pointer-events: none; }
-.hero::before {
-  width: min(1300px, 100vw); height: 110%;
-  background:
-    radial-gradient(40% 46% at 38% 45%, rgb(85 207 255 / 0.12), transparent 70%),
-    radial-gradient(38% 44% at 64% 50%, rgb(183 156 255 / 0.11), transparent 70%);
-}
-.hero::after {
-  width: min(1400px, 100vw); height: 100%;
-  background: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1.2px) 0 0 / 24px 24px;
-  mask-image: radial-gradient(50% 50% at 50% 50%, #000 20%, transparent 75%);
-}
+/* The globe, drawn by globe.js across the whole width, and a shade that keeps the text in front of it readable. */
+.earth { position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); pointer-events: none; }
+.earth canvas { display: block; opacity: 0.5; width: 100%; height: 100%; mask-image: linear-gradient(transparent, #000 8%, #000 80%, transparent); animation: appear 900ms ease both; }
+.earth::after { content: ""; position: absolute; inset: 14% max(0px, 50% - 380px); background: radial-gradient(closest-side, rgb(18 21 27 / 0.58) 62%, transparent); }
+@keyframes appear { from { opacity: 0; } }
 .badge { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px rgb(196 196 196 / 0.08); color: #a0a0a0; font-size: 13px; }
 .badge b { color: var(--text); }
 .hero h1 { margin-top: 22px; font-size: clamp(33px, 9.4vw, 60px); line-height: 1.07; letter-spacing: -0.025em; }
