@@ -38,7 +38,7 @@ export async function profile(login, openAdd) {
   const github = `https://github.com/${user.login}`;
 
   return {
-    title: `${user.name ?? user.login} · Contributors leaderboard`,
+    title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub contributions and rank`,
     ready: year.ready,
     nodes: [
       h("p", { class: "back" }, h("a", { href: "/", "data-back": true }, icon("left"), "Leaderboard")),

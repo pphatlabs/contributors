@@ -363,4 +363,6 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .who .name b { max-width: 100%; }
   .who .role { font-size: 9.5px; line-height: 16px; }
 }
+/* Adding needs the scripts; the rest can be read without. */
+@media (scripting: none) { .slide { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }

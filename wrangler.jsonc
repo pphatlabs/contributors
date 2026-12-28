@@ -8,9 +8,9 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    // /users/<username> has no file of its own: index.html draws it.
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // The Worker answers for everything that isn't a file, and fills in index.html itself.
+    "not_found_handling": "none",
+    "run_worker_first": ["/", "/api/*"]
   },
   // No database_id: the first deploy creates the database.
   "d1_databases": [{ "binding": "DB", "database_name": "contributors", "migrations_dir": "migrations" }],

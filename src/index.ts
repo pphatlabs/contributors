@@ -2,9 +2,16 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { isCountry } from "./country";
 import { NotFound, RateLimited } from "./github";
+import { listPage, notFound, originOf, send, sitemap, userPage } from "./pages";
 import { addUser, findLogin, getUser, isPeriod, listUsers, parseLogin, refreshUsers } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
+
+// Not robots.txt, which would keep search engines from drawing the pages that ask for it.
+app.use("/api/*", async (c, next) => {
+	await next();
+	c.header("X-Robots-Tag", "noindex");
+});
 
 app.get("/api/users", async (c) => {
 	const period = c.req.query("period") ?? "7d";
@@ -45,12 +52,18 @@ app.post("/api/users", bodyLimit({ maxSize: 1024 }), async (c) => {
 
 app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
-// Pages asked for by something other than a browser's navigation, which the assets don't answer by themselves.
-app.get("*", (c) => c.env.ASSETS.fetch(c.req.raw));
+app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB, new URL(c.req.url).searchParams)));
+app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
+app.get("/robots.txt", (c) => c.text(`User-agent: *\nAllow: /\n\nSitemap: ${originOf(c.req.url)}/sitemap.xml\n`));
+app.get("/sitemap.xml", async (c) => c.body(await sitemap(c.env.DB, originOf(c.req.url)), 200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" }));
+app.get("*", (c) => send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 
-app.onError((error, c) => {
+app.onError(async (error, c) => {
 	console.error(JSON.stringify({ message: "request failed", path: c.req.path, error: error.message }));
-	return c.json({ error: "Something went wrong. Try again." }, 500);
+	if (c.req.path.startsWith("/api/")) return c.json({ error: "Something went wrong. Try again." }, 500);
+	// The empty page: its scripts ask again, and say so if that fails too.
+	const frame = await c.env.ASSETS.fetch(new Request(new URL("/", c.req.url)));
+	return new Response(frame.body, { status: 500, headers: { ...Object.fromEntries(frame.headers), "Cache-Control": "no-store" } });
 });
 
 export default {
