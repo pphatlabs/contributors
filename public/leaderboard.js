@@ -1,4 +1,4 @@
-import { api, avatar, h, number, plural } from "./dom.js";
+import { api, avatar, bar, h, icon, number } from "./dom.js";
 
 export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1 year", total: "Total" };
 const DEFAULT = "7d";
@@ -30,42 +30,41 @@ export async function leaderboard(params, { go, openAdd }) {
 
   const row = (user) =>
     h("tr", {},
-      h("td", { class: "rank" }, number(user.rank)),
+      h("td", { class: "rank" }, h("span", { class: user.rank <= 3 && "podium" }, number(user.rank))),
       h("td", { class: "who" },
         h("a", { href: `/users/${user.login}` },
-          avatar(user.avatar_url, 40),
-          h("span", {}, h("strong", {}, user.name ?? user.login), h("small", {}, `@${user.login}`)))),
-      h("td", { class: "count" }, number(user.count), bar(user.count / (list.top || 1))));
+          avatar(user.avatar_url, 38),
+          h("span", {}, h("b", {}, user.name ?? user.login), h("small", {}, `@${user.login}`)))),
+      h("td", { class: "count" }, number(user.count), bar(user.count / (list.top || 1))),
+      h("td", { class: "go", "aria-hidden": "true" }, icon("arrow")));
 
   return {
     title: "Contributors leaderboard",
     nodes: [
-      h("h1", {}, "GitHub users by contributions"),
-      h("div", { class: "controls" },
-        h("nav", { class: "periods", "aria-label": "Period" },
-          Object.entries(PERIODS).map(([key, label]) =>
-            h("a", { id: `period-${key}`, href: address({ period: key, q, page: 1 }), "data-stay": true, "aria-current": key === period && "true" }, label))),
-        h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", oninput: search })),
-      h("p", { class: "summary", role: "status" }, q ? `${plural(list.matches, "user")} matching “${q}”` : plural(list.matches, "user")),
-      list.users.length
-        ? h("table", { class: "board" },
-            h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "rank" }, "Rank"), h("th", { scope: "col" }, "User"), h("th", { scope: "col", class: "count" }, "Contributions"))),
-            h("tbody", {}, list.users.map(row)))
-        : h("div", { class: "empty" },
-            h("p", {}, list.matches ? "There is nobody on this page." : q ? "Nobody on the leaderboard matches. They may not be added yet." : "Nobody is on the leaderboard yet."),
-            list.matches ? h("a", { class: "button", href: address({ period, q, page: 1 }) }, "Go to page 1") : h("button", { type: "button", onclick: () => openAdd(q) }, "Add a user")),
-      pages > 1 && list.users.length > 0 &&
-        h("nav", { class: "pages", "aria-label": "Pages" },
-          page > 1 ? h("a", { class: "button", href: address({ period, q, page: page - 1 }), rel: "prev" }, "Previous") : h("span"),
-          h("span", {}, `Page ${number(page)} of ${number(pages)}`),
-          page < pages ? h("a", { class: "button", href: address({ period, q, page: page + 1 }), rel: "next" }, "Next") : h("span")),
-    ].filter(Boolean),
+      h("div", { class: "section-head" },
+        h("span", { class: "section-badge" }, "Open source"),
+        h("h1", {}, "GitHub contributors"),
+        h("p", {}, "Everyone on the leaderboard, ranked by their GitHub contributions.")),
+      h("section", { class: "panel", "aria-label": "Leaderboard" },
+        h("div", { class: "controls" },
+          h("nav", { class: "pills", "aria-label": "Period" },
+            Object.entries(PERIODS).map(([key, label]) =>
+              h("a", { id: `period-${key}`, href: address({ period: key, q, page: 1 }), "data-stay": true, "aria-current": key === period && "true" }, label))),
+          h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", oninput: search })),
+        list.users.length
+          ? h("table", { class: "board" },
+              h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "rank" }, "Rank"), h("th", { scope: "col", class: "who" }, "User"), h("th", { scope: "col", class: "count" }, "Contributions"), h("td", { class: "go" }))),
+              h("tbody", {}, list.users.map(row)))
+          : h("div", { class: "empty" },
+              h("p", {}, list.matches ? "There is nobody on this page." : q ? "Nobody on the leaderboard matches. They may not be added yet." : "Nobody is on the leaderboard yet."),
+              list.matches ? h("a", { class: "btn", href: address({ period, q, page: 1 }) }, "Go to page 1") : h("button", { type: "button", class: "btn", onclick: () => openAdd(q) }, "Add a user")),
+        h("div", { class: "panel-foot" },
+          h("p", { role: "status" }, h("b", {}, number(list.matches)), ` ${list.matches === 1 ? "user" : "users"}${q ? ` matching “${q}”` : ""}`),
+          pages > 1 && list.users.length > 0 &&
+            h("nav", { class: "pages", "aria-label": "Pages" },
+              page > 1 && h("a", { class: "btn", href: address({ period, q, page: page - 1 }), rel: "prev" }, "Previous"),
+              h("span", {}, `Page ${number(page)} of ${number(pages)}`),
+              page < pages && h("a", { class: "btn", href: address({ period, q, page: page + 1 }), rel: "next" }, "Next")))),
+    ],
   };
-}
-
-/** The count next to the highest of all. The number is right above it, so it's hidden from screen readers. */
-function bar(share) {
-  const fill = h("i");
-  fill.style.width = `${share * 100}%`;
-  return h("span", { class: "bar", "aria-hidden": "true" }, fill);
 }

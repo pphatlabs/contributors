@@ -41,3 +41,18 @@ export const avatar = (url, size) => {
   src.searchParams.set("s", size * 2);
   return h("img", { class: "avatar", src: src.href, alt: "", width: size, height: size, loading: "lazy" });
 };
+
+const PATHS = {
+  arrow: "M7 7h10v10M7 17 17 7",
+  flame: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
+};
+export const icon = (name) =>
+  s("svg", { class: `icon ${name}`, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, s("path", { d: PATHS[name] }));
+
+/** A bar for a count, next to the highest one. The number is always beside it, so it's hidden from screen readers. */
+export function bar(share) {
+  const fill = h("i");
+  // Not a style attribute: the page's Content-Security-Policy blocks those.
+  fill.style.width = `${share * 100}%`;
+  return h("span", { class: "bar", "aria-hidden": "true" }, fill);
+}

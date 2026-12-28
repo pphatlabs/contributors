@@ -5,31 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Contributors leaderboard</title>
   <meta name="description" content="GitHub users ranked by their contributions over 24 hours, 7 days, 1 month, 1 year and all time.">
-  <meta name="color-scheme" content="light dark">
-  <link rel="icon" href="/icons/logo-light.svg" media="(prefers-color-scheme: light)">
-  <link rel="icon" href="/icons/logo-dark.svg" media="(prefers-color-scheme: dark)">
-  <link rel="preload" href="/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#121212">
+  <link rel="icon" href="/icons/favicon.svg">
+  <link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header>
-    <div class="wrap">
-      <a class="brand" href="/">
-        <picture><source srcset="/icons/logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="/icons/logo-light.svg" alt="" height="26"></picture>
-        Contributors
-      </a>
-      <button type="button" class="primary" data-add>Add a user</button>
-    </div>
+    <a class="brand" href="/">
+      <span class="brand-badge"><svg viewBox="4 7 24 18" width="17" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" aria-hidden="true"><path d="M10 11l-4 5 4 5M22 11l4 5-4 5M18 9l-4 14"/></svg></span>
+      Contributors
+    </a>
+    <button type="button" class="btn primary" data-add>Add a user</button>
   </header>
 
-  <main id="main" class="wrap" tabindex="-1">
+  <main id="main" tabindex="-1">
     <noscript><p class="empty">This page needs JavaScript to load the leaderboard.</p></noscript>
   </main>
 
   <footer>
-    <p class="wrap">Counts come from GitHub, which reports them per UTC day. Each period is today so far plus the days before it, so 24h covers yesterday and today.</p>
+    <p>Counts come from GitHub, which reports them per UTC day. Each period is today so far plus the days before it, so 24h covers yesterday and today.</p>
   </footer>
 
   <dialog id="add" aria-labelledby="add-title">
@@ -39,11 +37,10 @@
       <input id="username" name="username" required maxlength="200" placeholder="octocat" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="add-error">
       <p id="add-error" class="error" role="alert"></p>
       <div class="actions">
-        <button type="button" data-close>Cancel</button>
-        <button class="primary">Add user</button>
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button class="btn primary">Add user</button>
       </div>
     </form>
   </dialog>
-  <div id="tip" hidden></div>
 </body>
 </html>

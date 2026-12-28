@@ -1,5 +1,5 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, day, h, number, plural } from "./dom.js";
+import { api, avatar, bar, day, h, icon, number, plural } from "./dom.js";
 import { PERIODS } from "./leaderboard.js";
 
 export async function profile(login, openAdd) {
@@ -11,15 +11,18 @@ export async function profile(login, openAdd) {
     const name = decodeURIComponent(login);
     return {
       title: "User not found",
-      nodes: [
+      nodes: [h("div", { class: "empty" },
         h("h1", {}, `${name} isn’t on the leaderboard`),
         h("p", {}, "If this is a GitHub user, you can add them."),
-        h("p", { class: "actions start" }, h("button", { type: "button", class: "primary", onclick: () => openAdd(name) }, "Add this user"), h("a", { class: "button", href: "/" }, "Back to the leaderboard")),
+        h("p", { class: "actions" }, h("button", { type: "button", class: "btn primary", onclick: () => openAdd(name) }, "Add this user"), h("a", { class: "btn", href: "/" }, "Back to the leaderboard"))),
       ],
     };
   }
 
+  const { counts } = user.days;
   const year = calendar(user.days);
+  const active = counts.filter(Boolean).length;
+  const streak = currentStreak(counts);
   const years = Object.entries(user.years).filter(([, count]) => count > 0).reverse();
   const facts = [
     user.company,
@@ -29,38 +32,64 @@ export async function profile(login, openAdd) {
     `Joined ${day(user.joined_at, { month: "short", year: "numeric" })}`,
   ].filter(Boolean);
   const website = link(user.website);
+  const github = `https://github.com/${user.login}`;
 
   return {
     title: `${user.name ?? user.login} · Contributors leaderboard`,
     ready: year.ready,
     nodes: [
       h("p", { class: "back" }, h("a", { href: "/" }, "← Leaderboard")),
-      h("section", { class: "person" },
-        avatar(user.avatar_url, 96),
-        h("div", {},
-          h("h1", {}, user.name ?? user.login),
-          h("p", { class: "muted" }, `@${user.login}`),
-          user.bio && h("p", { class: "bio" }, user.bio),
-          h("ul", { class: "facts" }, facts.map((fact) => h("li", {}, fact))),
-          h("p", { class: "actions start" },
-            h("a", { class: "button", href: `https://github.com/${user.login}`, rel: "noopener" }, "View on GitHub"),
-            website && h("a", { class: "button", href: website, rel: "noopener nofollow ugc" }, "Website")))),
-      h("section", {},
-        h("h2", {}, "Contributions"),
-        h("dl", { class: "stats" }, user.periods.map(({ period, count, rank }) =>
-          h("div", {},
-            h("dt", {}, PERIODS[period]),
-            h("dd", {}, h("strong", {}, number(count)), h("a", { href: `/?period=${period}` }, `Rank ${number(rank)} of ${number(user.tracked)}`))))),
-        user.missing_years > 0 && h("p", { class: "muted" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`)),
-      h("section", {}, h("h2", {}, "Past year"), year.node),
-      years.length > 0 && h("section", {},
-        h("h2", {}, "By year"),
-        h("table", { class: "years" },
-          h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Year"), h("th", { scope: "col", class: "count" }, "Contributions"))),
-          h("tbody", {}, years.map(([y, count]) => h("tr", {}, h("td", {}, y), h("td", { class: "count" }, number(count))))))),
-      h("p", { class: "muted" }, `Updated ${new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`),
-    ].filter(Boolean),
+      h("section", { class: "panel", "aria-label": "Contributions" },
+        h("div", { class: "panel-top" },
+          h("div", { class: "person" },
+            avatar(user.avatar_url, 64),
+            h("div", {},
+              h("h1", {}, user.name ?? user.login),
+              h("p", {}, `@${user.login}`),
+              h("p", { class: "active" }, active > 0 && h("i", { class: "live-dot", "aria-hidden": "true" }), `Active ${active} of the last ${counts.length} days (${Math.round((active / (counts.length || 1)) * 100)}%)`))),
+          h("p", { class: "actions" },
+            website && h("a", { class: "btn", href: website, rel: "noopener nofollow ugc" }, "Website", icon("arrow")),
+            h("a", { class: "btn", href: github, rel: "noopener" }, "View on GitHub", icon("arrow")))),
+        user.bio && h("p", { class: "bio" }, user.bio),
+        h("ul", { class: "facts" }, facts.map((fact) => h("li", {}, fact))),
+        h("dl", { class: "kpis" },
+          user.periods.map(({ period, count, rank }) =>
+            h("div", { class: "kpi" },
+              h("dt", {}, PERIODS[period]),
+              h("dd", {}, number(count)),
+              h("dd", { class: "note" }, h("a", { href: `/?period=${period}` }, `Rank ${number(rank)} of ${number(user.tracked)}`)))),
+          h("div", { class: "kpi accent" },
+            h("dt", {}, "Current streak"),
+            h("dd", {}, plural(streak, "day"), streak > 0 && icon("flame")),
+            h("dd", { class: "note" }, "Days in a row with a contribution"))),
+        user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
+        year.node),
+      h("div", { class: "columns" },
+        card("By year", years),
+        card("By month", year.months)),
+      h("p", { class: "updated" }, `Updated ${new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`),
+    ],
   };
+}
+
+/** Counts back from today, which doesn't break the streak while it's still empty. */
+function currentStreak(counts) {
+  let end = counts.length;
+  if (!counts[end - 1]) end--;
+  let start = end;
+  while (start > 0 && counts[start - 1]) start--;
+  return end - start;
+}
+
+function card(title, rows) {
+  const top = Math.max(1, ...rows.map(([, count]) => count));
+  return h("section", { class: "card" },
+    h("h2", {}, title),
+    rows.length
+      ? h("table", {},
+          h("thead", { class: "sr" }, h("tr", {}, h("th", { scope: "col" }, title.replace("By ", "")), h("th", { scope: "col" }, "Contributions"))),
+          h("tbody", {}, rows.map(([label, count]) => h("tr", {}, h("td", {}, label), h("td", { class: "count" }, number(count), bar(count / top))))))
+      : h("p", { class: "note" }, "No contributions yet."));
 }
 
 /** People type anything into this field, so only web addresses become links. */
