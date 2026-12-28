@@ -23,6 +23,8 @@ const canvas = document.createElement("canvas");
 const pen = canvas.getContext("2d");
 let width = 0;
 let height = 0;
+let top = 0;
+let radius = 0;
 let turn = -100 * RAD;
 let tilt = TILT;
 let target = null; // the chosen country's middle
@@ -37,7 +39,12 @@ new ResizeObserver(([{ contentRect }]) => {
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   pen.setTransform(scale, 0, 0, scale, 0, 0);
-  if (width) draw(last);
+  if (!width) return;
+  // Its edge passes above the text. Its top half shows, at least as wide as the page's container.
+  const hero = canvas.closest(".hero");
+  top = Math.max(16, hero.querySelector(".badge").offsetTop - 40);
+  radius = Math.max(hero.clientWidth / 2, height - top);
+  draw(last);
 }).observe(canvas);
 new IntersectionObserver((entries) => {
   seen = entries.at(-1).isIntersecting;
@@ -88,11 +95,8 @@ function step(now) {
 
 function draw(now) {
   if (!width) return;
-  // Its top half, as wide as the page's container. On small screens it is wider, so its edge passes above the text.
-  const half = canvas.closest(".hero").clientWidth / 2;
-  const radius = Math.min(height * 0.9, half < 480 ? height * 0.84 : half);
   const cx = width / 2;
-  const cy = height;
+  const cy = top + radius;
   pen.clearRect(0, 0, width, height);
 
   // The air around it, the ball, and the light on its edge.
