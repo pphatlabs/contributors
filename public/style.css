@@ -48,18 +48,18 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* After pphat.dev's hero: a glow and a dot grid behind the title, both fading out before the edges. */
-.hero { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; margin-bottom: 56px; padding-top: 24px; text-align: center; }
-.hero::before, .hero::after { content: ""; position: absolute; z-index: -1; left: 50%; translate: -50% 0; pointer-events: none; }
+.hero { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: clamp(520px, 82svh, 860px); margin: -56px 0 24px; padding-block: 56px; text-align: center; }
+.hero::before, .hero::after { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; translate: -50% -50%; pointer-events: none; }
 .hero::before {
-  top: -110px; width: min(1100px, 100vw); height: 600px;
+  width: min(1300px, 100vw); height: 110%;
   background:
     radial-gradient(40% 46% at 38% 45%, rgb(85 207 255 / 0.12), transparent 70%),
     radial-gradient(38% 44% at 64% 50%, rgb(183 156 255 / 0.11), transparent 70%);
 }
 .hero::after {
-  top: -60px; width: min(1240px, 100vw); height: 520px;
+  width: min(1400px, 100vw); height: 100%;
   background: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1.2px) 0 0 / 24px 24px;
-  mask-image: radial-gradient(52% 60% at 50% 45%, #000 20%, transparent 75%);
+  mask-image: radial-gradient(50% 50% at 50% 50%, #000 20%, transparent 75%);
 }
 .badge { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px rgb(196 196 196 / 0.08); color: #a0a0a0; font-size: 13px; }
 .badge b { color: var(--text); }
@@ -259,7 +259,7 @@ dialog .actions { justify-content: flex-end; }
 @media (width < 640px) {
   body { padding-inline: 12px; }
   main { margin-top: 40px; }
-  .hero { margin-bottom: 40px; padding-top: 8px; }
+  .hero { margin: -40px 0 16px; padding-block: 40px; }
   .subtitle { font-size: 16px; line-height: 25px; }
   .panel, .card { padding: 20px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
