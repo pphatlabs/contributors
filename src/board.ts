@@ -1,0 +1,44 @@
+/** Everyone on the leaderboard, without the parts that only their own page shows. */
+export interface Entry {
+	github_id: number;
+	login: string;
+	name: string | null;
+	avatar_url: string;
+	country: string | null;
+	contributor: number;
+	c_24h: number;
+	c_7d: number;
+	c_1m: number;
+	c_1y: number;
+	c_total: number;
+	refreshed_at: number;
+}
+
+/**
+ * D1 bills every row a query reads, and ranking has to read them all. So the Worker reads everyone once,
+ * keeps them for this long, and works out the lists, searches and ranks itself.
+ */
+const KEEP = 2 * 60_000;
+let kept: { at: number; entries: Entry[] } | undefined;
+
+/** Makes the next page read the database again. Only this copy of the Worker forgets; others wait. */
+export function forget() {
+	kept = undefined;
+}
+
+export async function everyone(db: D1Database): Promise<Entry[]> {
+	const now = Date.now();
+	if (kept && now - kept.at < KEEP) return kept.entries;
+	try {
+		const { results } = await db
+			.prepare("SELECT github_id, login, name, avatar_url, country, contributor, c_24h, c_7d, c_1m, c_1y, c_total, refreshed_at FROM users")
+			.all<Entry>();
+		kept = { at: now, entries: results };
+		return results;
+	} catch (error) {
+		// An old list is better than none, such as when the day's free reads are used up.
+		if (!kept) throw error;
+		console.error(JSON.stringify({ message: "showing the last list", error: String(error) }));
+		return kept.entries;
+	}
+}

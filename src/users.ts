@@ -1,3 +1,4 @@
+import { everyone, forget, type Entry } from "./board";
 import { countryOf } from "./country";
 import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
 
@@ -25,51 +26,49 @@ export function parseLogin(input: unknown): string | null {
 	return /^[a-z\d][a-z\d_-]{0,38}$/i.test(login) ? login : null;
 }
 
-interface Person {
-	login: string;
-	name: string | null;
-	avatar_url: string;
-	country: string | null;
-}
+/** By name for a steady order among equals, whatever the letter case. */
+const byName = (a: Entry, b: Entry) => {
+	const [x, y] = [a.login.toLowerCase(), b.login.toLowerCase()];
+	return x < y ? -1 : x > y ? 1 : 0;
+};
+const person = ({ login, name, avatar_url, country }: Entry) => ({ login, name, avatar_url, country });
 
 export async function listUsers(db: D1Database, { period, search, page, country }: { period: Period; search: string; page: number; country: string }) {
 	const column = PERIODS[period];
-	const person = "login, name, avatar_url, country";
-	const among = "(?1 = '' OR country = ?1)";
-	// instr, not LIKE: D1 refuses LIKE patterns over 50 bytes, and % and _ would need escaping.
-	const match = "(?2 = '' OR instr(lower(login), lower(?2)) OR instr(lower(name), lower(?2)))";
-	// Ranked within the country but before searching, so a search result keeps its place.
-	const role = "github_id, contributor";
-	const [rows, count, leaders, countries] = await db.batch([
-		db
-			.prepare(
-				`SELECT ${person}, ${role}, count, rank, top FROM (
-					SELECT ${person}, ${role}, ${column} AS count, RANK() OVER (ORDER BY ${column} DESC) AS rank, MAX(${column}) OVER () AS top FROM users WHERE ${among}
-				) WHERE ${match} ORDER BY rank, login COLLATE NOCASE LIMIT ?3 OFFSET ?4`,
-			)
-			.bind(country, search, PAGE_SIZE, (page - 1) * PAGE_SIZE),
-		db.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${among} AND ${match}`).bind(country, search),
-		db.prepare(`SELECT ${person} FROM users WHERE ${PERIODS["7d"]} > 0 ORDER BY ${PERIODS["7d"]} DESC, login COLLATE NOCASE LIMIT ?`).bind(LEADERS),
-		db.prepare(`SELECT country, COUNT(*) AS users, SUM(${column}) AS count FROM users GROUP BY country ORDER BY count DESC, users DESC, country`),
-	]);
-	const found = rows!.results as (Person & { github_id: number; contributor: number; count: number; rank: number; top: number })[];
-	const groups = countries!.results as { country: string | null; users: number; count: number }[];
+	const all = await everyone(db);
+
+	// Ranked within the country but before searching, so a search result keeps its place. Ties share a rank.
+	const sorted = all.filter((user) => !country || user.country === country).sort((a, b) => b[column] - a[column] || byName(a, b));
+	let rank = 0;
+	const ranked = sorted.map((user, i) => ({ user, rank: i && sorted[i - 1]![column] === user[column] ? rank : (rank = i + 1) }));
+	const text = search.toLowerCase();
+	const found = text ? ranked.filter(({ user }) => user.login.toLowerCase().includes(text) || user.name?.toLowerCase().includes(text)) : ranked;
+
+	const groups = new Map<string, { country: string; users: number; count: number }>();
+	for (const user of all) {
+		if (!user.country) continue;
+		const group = groups.get(user.country) ?? { country: user.country, users: 0, count: 0 };
+		group.users++;
+		group.count += user[column];
+		groups.set(user.country, group);
+	}
+	const countries = [...groups.values()].sort((a, b) => b.count - a.count || b.users - a.users || (a.country < b.country ? -1 : 1));
 	return {
 		period,
 		page,
 		country: country || null,
 		pageSize: PAGE_SIZE,
-		matches: (count!.results[0] as { n: number }).n,
+		matches: found.length,
 		/** The highest count in the country, whatever the search or page. */
-		top: found[0]?.top ?? 0,
-		users: found.map(({ top: _, github_id, contributor, ...user }) => ({ ...user, role: roleOf({ github_id, contributor }) })),
+		top: sorted[0]?.[column] ?? 0,
+		users: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ user, rank }) => ({ ...person(user), count: user[column], rank, role: roleOf(user) })),
 		// The rest is about everyone, whatever the country, search or page.
-		tracked: groups.reduce((sum, group) => sum + group.users, 0),
+		tracked: all.length,
 		/** Of the past 7 days, whatever the period, so that the headline stays the same. */
-		leaders: leaders!.results as unknown as Person[],
-		countries: groups.filter((group) => group.country),
+		leaders: all.filter((user) => user.c_7d > 0).sort((a, b) => b.c_7d - a.c_7d || byName(a, b)).slice(0, LEADERS).map(person),
+		countries,
 		/** Users whose location is empty or doesn't say which country. */
-		unplaced: groups.find((group) => !group.country)?.users ?? 0,
+		unplaced: all.length - countries.reduce((sum, group) => sum + group.users, 0),
 	};
 }
 
@@ -79,13 +78,14 @@ type Row = Omit<Snapshot, "years" | "days"> & { years: string; days: string; ref
 const byLogin = "WHERE login = ? COLLATE NOCASE ORDER BY refreshed_at DESC LIMIT 1";
 
 export async function getUser(db: D1Database, login: string) {
-	const ranks = Object.entries(PERIODS).map(([period, column]) => `'${period}', (SELECT COUNT(*) + 1 FROM users o WHERE o.${column} > u.${column})`);
-	const row = await db
-		.prepare(`SELECT u.*, json_object(${ranks.join(", ")}) AS ranks, (SELECT COUNT(*) FROM users) AS tracked FROM users u ${byLogin}`)
-		.bind(login)
-		.first<Row & { contributor: number; ranks: string; tracked: number }>();
+	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
-	const ranked = JSON.parse(row.ranks) as Record<Period, number>;
+	let all = await everyone(db);
+	if (!all.some((user) => user.github_id === row.github_id)) {
+		// Added since, through another copy of the Worker.
+		forget();
+		all = await everyone(db);
+	}
 	return {
 		login: row.login,
 		role: roleOf(row),
@@ -99,8 +99,11 @@ export async function getUser(db: D1Database, login: string) {
 		repos: row.repos,
 		joined_at: row.joined_at,
 		refreshed_at: row.refreshed_at,
-		tracked: row.tracked,
-		periods: (Object.keys(PERIODS) as Period[]).map((period) => ({ period, count: row[PERIODS[period]], rank: ranked[period] })),
+		tracked: all.length,
+		periods: (Object.keys(PERIODS) as Period[]).map((period) => {
+			const column = PERIODS[period];
+			return { period, count: row[column], rank: all.filter((user) => user.github_id !== row.github_id && user[column] > row[column]).length + 1 };
+		}),
 		years: JSON.parse(row.years) as Snapshot["years"],
 		missing_years: row.missing_years,
 		days: JSON.parse(row.days) as Snapshot["days"],
@@ -135,17 +138,20 @@ async function save(db: D1Database, user: Snapshot) {
 export async function addUser(env: Env, login: string) {
 	const user = await fetchUser(env.GITHUB_TOKEN, { login });
 	await save(env.DB, user);
+	forget();
 	return user.login;
 }
 
 // The free plan allows 50 subrequests per run. A refresh takes at most two, and the contributors one.
 const BATCH = 20;
 const PARALLEL = 5;
+/** GitHub counts per day, so checking anyone more often only uses up database writes. */
+const REST = 55 * 60_000;
 
-/** Refreshes the users checked longest ago. */
-export async function refreshUsers(env: Env) {
-	const { results } = await env.DB.prepare("SELECT github_id, node_id, login, years FROM users ORDER BY checked_at LIMIT ?")
-		.bind(BATCH)
+/** Refreshes the users checked longest ago. The contributors are read too if `contributors` is set. */
+export async function refreshUsers(env: Env, contributors: boolean) {
+	const { results } = await env.DB.prepare("SELECT github_id, node_id, login, years FROM users WHERE checked_at <= ? ORDER BY checked_at LIMIT ?")
+		.bind(Date.now() - REST, BATCH)
 		.all<{ github_id: number; node_id: string; login: string; years: string }>();
 	const tally = { refreshed: 0, removed: 0, failed: 0 };
 	let limited = false;
@@ -170,7 +176,7 @@ export async function refreshUsers(env: Env) {
 	};
 
 	for (let i = 0; i < results.length && !limited; i += PARALLEL) await Promise.all(results.slice(i, i + PARALLEL).map(refresh));
-	if (!limited) {
+	if (contributors && !limited) {
 		try {
 			const ids = JSON.stringify(await fetchContributors(env.GITHUB_TOKEN, REPO));
 			await env.DB.prepare("UPDATE users SET contributor = NOT contributor WHERE contributor <> (github_id IN (SELECT value FROM json_each(?)))").bind(ids).run();

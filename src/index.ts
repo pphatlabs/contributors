@@ -68,7 +68,8 @@ app.onError(async (error, c) => {
 
 export default {
 	fetch: app.fetch,
-	async scheduled(_event, env) {
-		await refreshUsers(env);
+	async scheduled(event, env) {
+		// The contributors rarely change, and matching them reads every row, so only the first run of each hour does.
+		await refreshUsers(env, new Date(event.scheduledTime).getUTCMinutes() < 5);
 	},
 } satisfies ExportedHandler<Env>;

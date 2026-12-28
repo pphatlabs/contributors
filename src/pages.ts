@@ -1,4 +1,5 @@
 import { html, raw } from "hono/html";
+import { everyone } from "./board";
 import { isCountry } from "./country";
 import { getUser, isPeriod, listUsers, type Period } from "./users";
 
@@ -192,15 +193,13 @@ ${page.path && page.about && html`<script type="application/ld+json">${json(page
 const SITEMAP_USERS = 49_000;
 
 export async function sitemap(db: D1Database, origin: string) {
-	const [users, countries] = await db.batch([
-		db.prepare("SELECT login, refreshed_at FROM users ORDER BY c_total DESC, login LIMIT ?").bind(SITEMAP_USERS),
-		db.prepare("SELECT country, MAX(refreshed_at) AS refreshed_at FROM users GROUP BY country ORDER BY country"),
-	]);
-	const groups = countries!.results as { country: string | null; refreshed_at: number }[];
+	const users = [...(await everyone(db))].sort((a, b) => b.c_total - a.c_total || (a.login < b.login ? -1 : 1)).slice(0, SITEMAP_USERS);
+	const countries = new Map<string, number>();
+	for (const { country, refreshed_at } of users) if (country) countries.set(country, Math.max(refreshed_at, countries.get(country) ?? 0));
 	const entries = [
-		...(groups.length ? [{ path: "/", at: Math.max(...groups.map((group) => group.refreshed_at)) }] : []),
-		...groups.filter((group) => group.country).map((group) => ({ path: `/?country=${group.country}`, at: group.refreshed_at })),
-		...(users!.results as { login: string; refreshed_at: number }[]).map((user) => ({ path: userPath(user.login), at: user.refreshed_at })),
+		...(users.length ? [{ path: "/", at: users.reduce((latest, user) => Math.max(latest, user.refreshed_at), 0) }] : []),
+		...[...countries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([country, at]) => ({ path: `/?country=${country}`, at })),
+		...users.map((user) => ({ path: userPath(user.login), at: user.refreshed_at })),
 	];
 	return String(await html`${raw('<?xml version="1.0" encoding="UTF-8"?>')}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
