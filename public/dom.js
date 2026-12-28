@@ -54,8 +54,6 @@ const PATHS = {
   arrow: "M7 7h10v10M7 17 17 7",
   crown: "M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z",
   globe: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20",
-  creator: "m16 18 6-6-6-6M8 6l-6 6 6 6",
-  contributor: "M18 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6M6 21V9a9 9 0 0 0 9 9",
   flame: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
 };
 export const icon = (name) =>
@@ -63,7 +61,7 @@ export const icon = (name) =>
 
 const ROLES = { creator: ["Creator", "Created this leaderboard"], contributor: ["Contributor", "Contributed to this leaderboard's code"] };
 /** Marks the people who build this project. Nothing for everyone else. */
-export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, h("i", {}, icon(role)), h("span", {}, ROLES[role][0]));
+export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, ROLES[role][0]);
 
 /** A bar for a count, next to the highest one. The number is always beside it, so it's hidden from screen readers. */
 export function bar(share) {
