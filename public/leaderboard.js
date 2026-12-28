@@ -2,7 +2,7 @@ import { api, avatar, bar, countryName, flag, h, icon, number, roleBadge } from 
 
 export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1 year", total: "Total" };
 const DEFAULT = "7d";
-const MEDALS = ["gold", "silver", "bronze"];
+export const MEDALS = ["gold", "silver", "bronze"];
 const SPAN = { "24h": "over the past 24h", "7d": "over the past 7 days", "1m": "over the past month", "1y": "over the past year", total: "of all time" };
 
 const address = ({ period, country, q }) => {
@@ -34,20 +34,40 @@ export async function leaderboard(params, { go, openAdd }) {
     }, 250);
   };
 
+  const medalOf = (user) => user.count > 0 && MEDALS[user.rank - 1];
+  const picture = (user, size) => {
+    const image = avatar(user.avatar_url, size);
+    return medalOf(user) ? h("i", { class: "ring" }, image, user.rank === 1 && icon("crown")) : image;
+  };
+  const handle = (user) => h("small", {}, `@${user.login}`, user.country && !country && flag(user.country, { role: "img", "aria-label": countryName(user.country), title: countryName(user.country) }));
+
   const row = (user) => {
-    const medal = user.count > 0 && MEDALS[user.rank - 1];
+    const medal = medalOf(user);
     return h("tr", { class: medal && `medal ${medal}` },
       h("td", { class: "rank" }, h("span", {}, number(user.rank))),
       h("td", { class: "who" },
         h("a", { href: `/users/${user.login}` },
-          medal ? h("i", { class: "ring" }, avatar(user.avatar_url, 38), user.rank === 1 && icon("crown")) : avatar(user.avatar_url, 38),
-          h("span", {}, h("span", { class: "name" }, h("b", {}, user.name ?? user.login), roleBadge(user.role)), h("small", {}, `@${user.login}`, user.country && !country && flag(user.country, { role: "img", "aria-label": countryName(user.country), title: countryName(user.country) }))))),
-      h("td", { class: "count" }, number(user.count), bar(user.count / (list.top || 1))),
+          picture(user, 38),
+          h("span", {}, h("span", { class: "name" }, h("b", {}, user.name ?? user.login), roleBadge(user.role)), handle(user)))),
+      h("td", { class: "count" }, h("span", { class: "score" }, bar(user.count / (list.top || 1)), h("b", {}, number(user.count)))),
       h("td", { class: "go", "aria-hidden": "true" }, icon("arrow")));
   };
 
+  // The first three stand above the list, unless it shows search results or has nobody else with a medal.
+  const leaders = list.users.slice(0, 3);
+  const podium = !q && leaders.length === 3 && leaders.every(medalOf) ? leaders : [];
+  const step = (user) =>
+    h("li", { class: `step ${medalOf(user)}` },
+      h("a", { href: `/users/${user.login}` },
+        picture(user, 72),
+        h("span", { class: "spot" }, h("span", { class: "sr" }, "Rank "), number(user.rank)),
+        h("b", { class: "title" }, user.name ?? user.login),
+        handle(user),
+        h("span", { class: "total" }, h("b", {}, number(user.count)), h("small", {}, user.count === 1 ? "contribution" : "contributions")),
+        roleBadge(user.role)));
+
   const body = h("tbody");
-  const shown = new Set();
+  const shown = new Set(podium.map(({ login }) => login));
   const status = h("p", { role: "status" });
   const more = h("button", { type: "button", class: "btn", onclick: () => next() }, "Show more");
   const problem = h("p", { class: "error", role: "alert" });
@@ -108,12 +128,14 @@ export async function leaderboard(params, { go, openAdd }) {
           h("nav", { class: "pills", "aria-label": "Period" },
             Object.entries(PERIODS).map(([key, label]) =>
               h("a", { id: `period-${key}`, href: address({ period: key, country, q }), "data-stay": true, "aria-current": key === period && "true" }, label))),
-          h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", oninput: search })),
-        list.users.length
+          h("div", { class: "find" }, icon("search"), h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", oninput: search }))),
+        podium.length > 0 && h("ol", { class: "podium", "aria-label": "Top three" }, podium.map(step)),
+        list.users.length > podium.length
           ? h("table", { class: "board" },
               h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "rank" }, "Rank"), h("th", { scope: "col", class: "who" }, "User"), h("th", { scope: "col", class: "count" }, "Contributions"), h("td", { class: "go" }))),
               body)
-          : h("div", { class: "empty" },
+          : !podium.length && h("div", { class: "empty" },
+              h("i", { class: "sign", "aria-hidden": "true" }, icon(q ? "search" : "people")),
               h("p", {}, q ? `Nobody${place || " on the leaderboard"} matches. They may not be added yet.` : `Nobody${place} is on the leaderboard yet.`),
               h("button", { type: "button", class: "btn", onclick: () => openAdd(q) }, "Add a user")),
         h("div", { class: "panel-foot" },
@@ -138,12 +160,11 @@ function hero({ tracked, leaders, period }, openAdd) {
 
 /** The card that filters by country. */
 function countries({ countries: groups, country, period, tracked, unplaced }, href) {
-  const top = Math.max(1, ...groups.map((group) => group.count));
   const row = (code, badge, name, users, count) =>
     h("li", {}, h("a", { id: `country-${code || "all"}`, href: href(code), "data-stay": true, "aria-current": code === (country ?? "") && "true" },
       badge,
       h("span", { class: "country" }, h("b", {}, name), h("small", {}, `${number(users)} ${users === 1 ? "user" : "users"}`)),
-      count !== undefined && h("span", { class: "count", title: `Contributions ${SPAN[period]}` }, number(count), bar(count / top))));
+      count !== undefined && h("span", { class: "count", title: `Contributions ${SPAN[period]}` }, number(count))));
   // A shared link can name a country nobody is from.
   const shown = country && !groups.some((group) => group.country === country) ? [...groups, { country, users: 0, count: 0 }] : groups;
   return h("nav", { class: "card countries", "aria-labelledby": "countries-title" },

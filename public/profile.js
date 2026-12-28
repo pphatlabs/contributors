@@ -1,6 +1,6 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, bar, day, h, icon, number, plural, roleBadge } from "./dom.js";
-import { PERIODS } from "./leaderboard.js";
+import { api, avatar, day, h, icon, number, plural, roleBadge } from "./dom.js";
+import { MEDALS, PERIODS } from "./leaderboard.js";
 
 export async function profile(login, openAdd) {
   let user;
@@ -11,7 +11,8 @@ export async function profile(login, openAdd) {
     const name = decodeURIComponent(login);
     return {
       title: "User not found",
-      nodes: [h("div", { class: "empty" },
+      nodes: [h("div", { class: "empty page" },
+        h("i", { class: "sign", "aria-hidden": "true" }, icon("people")),
         h("h1", {}, `${name} isn’t on the leaderboard`),
         h("p", {}, "If this is a GitHub user, you can add them."),
         h("p", { class: "actions" }, h("button", { type: "button", class: "btn primary", onclick: () => openAdd(name) }, "Add this user"), h("a", { class: "btn", href: "/" }, "Back to the leaderboard"))),
@@ -23,14 +24,16 @@ export async function profile(login, openAdd) {
   const year = calendar(user.days);
   const active = counts.filter(Boolean).length;
   const streak = currentStreak(counts);
-  const years = Object.entries(user.years).filter(([, count]) => count > 0).reverse();
+  // From the first year with a contribution. Later years without any stay, so that gaps show.
+  const all = Object.entries(user.years);
+  const years = all.slice(all.findIndex(([, count]) => count > 0)).map(([label, count]) => ({ label, name: label, count }));
   const facts = [
-    user.company,
-    user.location,
-    plural(user.followers, "follower"),
-    plural(user.repos, "public repository", "public repositories"),
-    `Joined ${day(user.joined_at, { month: "short", year: "numeric" })}`,
-  ].filter(Boolean);
+    ["company", user.company],
+    ["pin", user.location],
+    ["people", plural(user.followers, "follower")],
+    ["repos", plural(user.repos, "public repository", "public repositories")],
+    ["joined", `Joined ${day(user.joined_at, { month: "short", year: "numeric" })}`],
+  ].filter(([, text]) => text);
   const website = link(user.website);
   const github = `https://github.com/${user.login}`;
 
@@ -38,11 +41,11 @@ export async function profile(login, openAdd) {
     title: `${user.name ?? user.login} · Contributors leaderboard`,
     ready: year.ready,
     nodes: [
-      h("p", { class: "back" }, h("a", { href: "/", "data-back": true }, "← Leaderboard")),
+      h("p", { class: "back" }, h("a", { href: "/", "data-back": true }, icon("left"), "Leaderboard")),
       h("section", { class: "panel", "aria-label": "Contributions" },
         h("div", { class: "panel-top" },
           h("div", { class: "person" },
-            avatar(user.avatar_url, 64),
+            avatar(user.avatar_url, 88),
             h("div", {},
               h("div", { class: "name" }, h("h1", {}, user.name ?? user.login), roleBadge(user.role)),
               h("p", {}, `@${user.login}`),
@@ -51,22 +54,22 @@ export async function profile(login, openAdd) {
             website && h("a", { class: "btn", href: website, rel: "noopener nofollow ugc" }, "Website", icon("arrow")),
             h("a", { class: "btn", href: github, rel: "noopener" }, "View on GitHub", icon("arrow")))),
         user.bio && h("p", { class: "bio" }, user.bio),
-        h("ul", { class: "facts" }, facts.map((fact) => h("li", {}, fact))),
+        h("ul", { class: "facts" }, facts.map((fact) => h("li", {}, icon(fact[0]), fact[1]))),
         h("dl", { class: "kpis" },
           user.periods.map(({ period, count, rank }) =>
             h("div", { class: "kpi" },
               h("dt", {}, PERIODS[period]),
               h("dd", {}, number(count)),
-              h("dd", { class: "note" }, h("a", { href: `/?period=${period}` }, `Rank ${number(rank)} of ${number(user.tracked)}`)))),
-          h("div", { class: "kpi accent" },
+              h("dd", { class: "note" }, h("a", { class: count > 0 && MEDALS[rank - 1], href: `/?period=${period}` }, `Rank ${number(rank)} of ${number(user.tracked)}`)))),
+          h("div", { class: `kpi${streak ? " accent" : ""}` },
             h("dt", {}, "Current streak"),
             h("dd", {}, plural(streak, "day"), streak > 0 && icon("flame")),
-            h("dd", { class: "note" }, "Days in a row with a contribution"))),
+            h("dd", { class: "note" }, "Days in a row"))),
         user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
         year.node),
       h("div", { class: "columns" },
-        card("By year", years),
-        card("By month", year.months)),
+        chart("By year", years),
+        chart("By month", year.months)),
       h("p", { class: "updated" }, `Updated ${new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`),
     ],
   };
@@ -81,15 +84,28 @@ function currentStreak(counts) {
   return end - start;
 }
 
-function card(title, rows) {
-  const top = Math.max(1, ...rows.map(([, count]) => count));
+/** A column for each year or month, oldest first. Pointing at one shows its count; the table is for screen readers. */
+function chart(title, rows) {
+  const most = Math.max(0, ...rows.map(({ count }) => count));
+  if (!most) return h("section", { class: "card" }, h("h2", {}, title), h("p", { class: "note" }, "No contributions yet."));
+  const readout = h("p", { class: "note" });
+  const show = ({ name, count }, before = "") => readout.replaceChildren(`${before}${name} `, h("b", {}, number(count)));
+  const best = rows.find(({ count }) => count === most);
+  const rest = () => show(best, "Most in ");
+  rest();
+  const columns = rows.map((row, i) => {
+    const fill = h("i");
+    fill.style.height = `${(row.count / most) * 100}%`;
+    // Every other label goes where they don't all fit, counted from the latest.
+    return h("div", { class: `column${row === best ? " best" : ""}${(rows.length - 1 - i) % 2 ? " odd" : ""}`, onpointerover: () => show(row) }, h("span", {}, fill), h("small", {}, row.label));
+  });
   return h("section", { class: "card" },
-    h("h2", {}, title),
-    rows.length
-      ? h("table", {},
-          h("thead", { class: "sr" }, h("tr", {}, h("th", { scope: "col" }, title.replace("By ", "")), h("th", { scope: "col" }, "Contributions"))),
-          h("tbody", {}, rows.map(([label, count]) => h("tr", {}, h("td", {}, label), h("td", { class: "count" }, number(count), bar(count / top))))))
-      : h("p", { class: "note" }, "No contributions yet."));
+    h("div", { class: "card-top" }, h("h2", {}, title), readout),
+    h("div", { class: "chart", "aria-hidden": "true", onpointerleave: rest }, columns),
+    h("table", { class: "sr" },
+      h("caption", {}, title),
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, title.replace("By ", "")), h("th", { scope: "col" }, "Contributions"))),
+      h("tbody", {}, rows.map(({ name, count }) => h("tr", {}, h("td", {}, name), h("td", {}, number(count)))))));
 }
 
 /** People type anything into this field, so only web addresses become links. */
