@@ -2,6 +2,7 @@ import { api, avatar, bar, h, icon, number } from "./dom.js";
 
 export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1 year", total: "Total" };
 const DEFAULT = "7d";
+const SPAN = { "24h": "over the past 24h", "7d": "over the past 7 days", "1m": "over the past month", "1y": "over the past year", total: "of all time" };
 
 const address = ({ period, q, page }) => {
   const params = new URLSearchParams();
@@ -41,11 +42,8 @@ export async function leaderboard(params, { go, openAdd }) {
   return {
     title: "Contributors leaderboard",
     nodes: [
-      h("div", { class: "section-head" },
-        h("span", { class: "section-badge" }, "Open source"),
-        h("h1", {}, "GitHub contributors"),
-        h("p", {}, "Everyone on the leaderboard, ranked by their GitHub contributions.")),
-      h("section", { class: "panel", "aria-label": "Leaderboard" },
+      hero(list, openAdd),
+      h("section", { id: "board", class: "panel", "aria-label": "Leaderboard" },
         h("div", { class: "controls" },
           h("nav", { class: "pills", "aria-label": "Period" },
             Object.entries(PERIODS).map(([key, label]) =>
@@ -62,9 +60,22 @@ export async function leaderboard(params, { go, openAdd }) {
           h("p", { role: "status" }, h("b", {}, number(list.matches)), ` ${list.matches === 1 ? "user" : "users"}${q ? ` matching “${q}”` : ""}`),
           pages > 1 && list.users.length > 0 &&
             h("nav", { class: "pages", "aria-label": "Pages" },
-              page > 1 && h("a", { class: "btn", href: address({ period, q, page: page - 1 }), rel: "prev" }, "Previous"),
+              page > 1 && h("a", { class: "btn", href: address({ period, q, page: page - 1 }), "data-to": "board", rel: "prev" }, "Previous"),
               h("span", {}, `Page ${number(page)} of ${number(pages)}`),
-              page < pages && h("a", { class: "btn", href: address({ period, q, page: page + 1 }), rel: "next" }, "Next")))),
+              page < pages && h("a", { class: "btn", href: address({ period, q, page: page + 1 }), "data-to": "board", rel: "next" }, "Next")))),
     ],
   };
+}
+
+function hero({ tracked, leaders, period }, openAdd) {
+  return h("section", { class: "hero" },
+    h("p", { class: "badge" }, h("b", {}, "Open source"), " · Counts from GitHub"),
+    h("h1", {}, "GitHub contributors, ", h("em", {}, "ranked by their work.")),
+    h("p", { class: "subtitle" }, "See who contributes the most in a day, a week, a month, a year or all time. Anyone can be added."),
+    h("div", { class: "hero-actions" },
+      h("button", { type: "button", class: "slide", onclick: () => openAdd() }, h("span", {}, "Add a user"), h("i", { "aria-hidden": "true" }, icon("arrow"))),
+      leaders.length > 0 && h("div", { class: "proof" },
+        h("ul", {}, leaders.map((user) =>
+          h("li", {}, h("a", { href: `/users/${user.login}`, "aria-label": user.name ?? user.login, title: user.name ?? user.login }, avatar(user.avatar_url, 40))))),
+        h("p", {}, h("b", {}, `${number(tracked)} ${tracked === 1 ? "user" : "users"} ranked`), h("span", {}, `${leaders.length > 1 ? `Top ${leaders.length}` : "Leader"} ${SPAN[period]}`)))));
 }

@@ -174,6 +174,16 @@ describe("leaderboard", () => {
 		expect((await send(`/api/users?q=${"x".repeat(300)}`)).status).toBe(200);
 	});
 
+	it("names the leaders of the period, whatever the search or page", async () => {
+		const names = async (query: string) => (await get(`/api/users?${query}`)).leaders.map((u: any) => u.login);
+		expect(await names("period=7d&q=dee")).toEqual(["bob", "Cy", "dee", "ann"]);
+		expect(await names("period=total&page=5")).toEqual(["Cy", "ann", "bob", "dee"]);
+		// Nobody leads a period without contributions.
+		await env.DB.prepare("UPDATE users SET c_24h = 0 WHERE login <> 'bob'").run();
+		expect(await names("period=24h")).toEqual(["bob"]);
+		expect(await get("/api/users?q=dee")).toMatchObject({ matches: 1, tracked: 4 });
+	});
+
 	it("pages through everyone", async () => {
 		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0 FROM users WHERE github_id = 1").bind(i).run();
 		const [first, second, past] = [await get("/api/users?page=1"), await get("/api/users?page=2"), await get("/api/users?page=9")];

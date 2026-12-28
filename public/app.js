@@ -41,11 +41,12 @@ async function render() {
 }
 
 /** Goes to another address without loading the document again. */
-async function go(url, { replace = false, top = true } = {}) {
+async function go(url, { replace = false, top = true, to } = {}) {
   history[replace ? "replaceState" : "pushState"](null, "", url);
   const leaving = top && !(document.activeElement?.id && main.contains(document.activeElement));
   await render();
-  if (top) scrollTo(0, 0);
+  if (to) document.getElementById(to)?.scrollIntoView();
+  else if (top) scrollTo(0, 0);
   if (leaving) main.focus({ preventScroll: true });
 }
 
@@ -61,7 +62,7 @@ document.addEventListener("click", (event) => {
   const link = event.target.closest("a[href]");
   if (!link || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  go(link.href, { top: !link.hasAttribute("data-stay") });
+  go(link.href, { top: !link.hasAttribute("data-stay"), to: link.dataset.to });
 });
 addEventListener("popstate", render);
 

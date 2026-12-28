@@ -5,6 +5,7 @@ export type Period = keyof typeof PERIODS;
 export const isPeriod = (value: string): value is Period => Object.hasOwn(PERIODS, value);
 
 export const PAGE_SIZE = 25;
+const LEADERS = 4;
 
 /** Takes a username, "@username" or a link to a GitHub profile. */
 export function parseLogin(input: unknown): string | null {
@@ -22,7 +23,7 @@ export async function listUsers(db: D1Database, period: Period, search: string, 
 	// instr, not LIKE: D1 refuses LIKE patterns over 50 bytes, and % and _ would need escaping.
 	const match = "(?1 = '' OR instr(lower(login), lower(?1)) OR instr(lower(name), lower(?1)))";
 	// Ranked before searching, so a result keeps its place among everyone.
-	const [rows, count] = await db.batch([
+	const [rows, count, tracked, leaders] = await db.batch([
 		db
 			.prepare(
 				`SELECT login, name, avatar_url, count, rank, top FROM (
@@ -31,6 +32,8 @@ export async function listUsers(db: D1Database, period: Period, search: string, 
 			)
 			.bind(search, PAGE_SIZE, (page - 1) * PAGE_SIZE),
 		db.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${match}`).bind(search),
+		db.prepare("SELECT COUNT(*) AS n FROM users"),
+		db.prepare(`SELECT login, name, avatar_url FROM users WHERE ${column} > 0 ORDER BY ${column} DESC, login COLLATE NOCASE LIMIT ?`).bind(LEADERS),
 	]);
 	const found = rows!.results as { login: string; name: string | null; avatar_url: string; count: number; rank: number; top: number }[];
 	return {
@@ -38,6 +41,9 @@ export async function listUsers(db: D1Database, period: Period, search: string, 
 		page,
 		pageSize: PAGE_SIZE,
 		matches: (count!.results[0] as { n: number }).n,
+		/** Everyone on the leaderboard, and the first few of them, whatever the search or page. */
+		tracked: (tracked!.results[0] as { n: number }).n,
+		leaders: leaders!.results as { login: string; name: string | null; avatar_url: string }[],
 		/** The highest count of all, whatever the search or page. */
 		top: found[0]?.top ?? 0,
 		users: found.map(({ top: _, ...user }) => user),
