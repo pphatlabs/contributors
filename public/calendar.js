@@ -18,7 +18,8 @@ export function calendar({ start, counts }) {
   const labels = [];
   days.forEach(({ date, count }, i) => {
     const month = day(date, { month: "long", year: "numeric" });
-    byMonth.set(month, (byMonth.get(month) ?? 0) + count);
+    if (!byMonth.has(month)) byMonth.set(month, { label: day(date, { month: "short" }), name: month, count: 0 });
+    byMonth.get(month).count += count;
     const column = Math.ceil((i + offset) / 7) + 1;
     if (new Date(date).getUTCDate() === 1 && column < weeks - 1) {
       const label = h("span", {}, day(date, { month: "short" }));
@@ -51,11 +52,12 @@ export function calendar({ start, counts }) {
 
   return {
     node: h("div", {},
+      h("h2", { class: "year" }, `${number(total)} ${total === 1 ? "contribution" : "contributions"} in the past year`),
       scroller,
       h("div", { class: "panel-foot" },
         readout,
         h("div", { class: "legend", "aria-hidden": "true" }, "Less", [0, 1, 2, 3, 4].map((l) => h("i", { class: `cell l${l}` })), "More"))),
-    months: [...byMonth].reverse(),
+    months: [...byMonth.values()],
     // On a narrow screen, start at today.
     ready: () => (scroller.scrollLeft = scroller.scrollWidth),
   };

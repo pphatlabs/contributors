@@ -18,9 +18,9 @@ async function render() {
   try {
     if (user) page = await profile(user[1], openAdd);
     else if (pathname === "/") page = await leaderboard(new URLSearchParams(location.search), { go, openAdd });
-    else page = { title: "Page not found", nodes: [h("div", { class: "empty" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Go to the leaderboard"))] };
+    else page = { title: "Page not found", nodes: [h("div", { class: "empty page" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Go to the leaderboard"))] };
   } catch (err) {
-    page = { title: "Something went wrong", nodes: [h("div", { class: "empty" }, h("p", {}, err.message), h("button", { type: "button", class: "btn", onclick: render }, "Try again"))] };
+    page = { title: "Something went wrong", nodes: [h("div", { class: "empty page" }, h("p", {}, err.message), h("button", { type: "button", class: "btn", onclick: render }, "Try again"))] };
   }
   // A newer visit started while this one was loading.
   if (mine !== visit) return;
@@ -67,6 +67,8 @@ async function go(url, { replace = false, top = true } = {}) {
   const leaving = top && !(document.activeElement?.id && main.contains(document.activeElement));
   await render();
   if (top) scrollTo(0, 0);
+  // A new choice from further down the list starts at its top.
+  else if (document.getElementById("board")?.getBoundingClientRect().top < 0) document.getElementById("board").scrollIntoView();
   if (leaving) main.focus({ preventScroll: true });
 }
 

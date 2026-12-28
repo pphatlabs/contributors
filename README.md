@@ -46,6 +46,7 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 - `src/users.ts`: the database queries, adding and refreshing.
 - `src/index.ts`: the routes and the schedule.
 - `public/`: the pages. Plain JavaScript modules, no build step.
+- `public/countries.js`: the strip of countries that glides under the headline and filters the list.
 - `public/globe.js`: the globe behind the headline. Its dots are in `public/land.js`, made by `scripts/make-land.mjs`.
 
 ## Credits
