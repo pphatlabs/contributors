@@ -293,11 +293,117 @@ describe("refreshing", () => {
 });
 
 describe("pages", () => {
-	it("serves the app for a user's address, and JSON for unknown API paths", async () => {
-		const page = await send("/users/octocat");
+	const read = async (path: string) => {
+		const response = await send(path);
+		const html = await response.text();
+		const find = (pattern: RegExp) => html.match(pattern)?.[1];
+		return {
+			status: response.status, headers: response.headers, html,
+			title: find(/<title>(.*?)<\/title>/),
+			description: find(/<meta name="description" content="(.*?)">/),
+			canonical: find(/<link rel="canonical" href="(.*?)">/),
+			main: find(/<main[^>]*>([\s\S]*?)<\/main>/)!,
+			about: JSON.parse(find(/<script type="application\/ld\+json">(.*?)<\/script>/) ?? "null"),
+			data: JSON.parse(find(/<script type="application\/json" id="data">(.*?)<\/script>/) ?? "null"),
+			hidden: html.includes('<meta name="robots" content="noindex">'),
+		};
+	};
+	const evil = `</script><script>alert(1)</script>"><img src=x onerror=alert(1)>&`;
+
+	beforeEach(async () => {
+		accounts = [
+			{ id: 1, login: "Ann", name: "Ann Lee", days: [5, 0, 7], years: { [YEAR]: 12 }, location: "Phnom Penh, Cambodia" },
+			{ id: 2, login: "bob", days: [1], years: { [YEAR]: 1 }, location: "Tokyo, Japan" },
+		];
+		for (const { login } of accounts) await submit(login);
+	});
+
+	it("tells about a user without JavaScript", async () => {
+		const page = await read("/users/ann");
 		expect(page.status).toBe(200);
 		expect(page.headers.get("Content-Type")).toContain("text/html");
 		expect(page.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+		expect(page.headers.get("ETag")).toBeNull();
+		expect(page.title).toBe("Ann Lee (@Ann) · GitHub contributions and rank");
+		expect(page.description).toContain("Ann Lee made 12 contributions on GitHub in the past year, rank 1 of 2");
+		// The same address for every spelling.
+		expect(page.canonical).toBe("https://example.com/users/Ann");
+		expect((await read("/users/ANN/")).canonical).toBe("https://example.com/users/Ann");
+		expect(page.main).toContain("<h1>Ann Lee</h1>");
+		expect(page.main).toContain("Rank 1 of 2");
+		expect(page.html).toContain('<meta property="og:image" content="https://avatars.githubusercontent.com/u/1">');
+		expect(page.about).toMatchObject({ "@type": "ProfilePage", mainEntity: { "@type": "Person", alternateName: "Ann" } });
+		expect(page.hidden).toBe(false);
+		expect((await read("/users/bob")).title).toBe("@bob · GitHub contributions and rank");
+	});
+
+	it("tells about the list and each country", async () => {
+		const home = await read("/");
+		expect(home).toMatchObject({ status: 200, title: "GitHub contributors leaderboard", canonical: "https://example.com/", hidden: false });
+		expect(home.main).toContain('href="/users/Ann"');
+		expect(home.main).toContain('href="/?country=KH"');
+		expect(home.html).toContain('<meta property="og:image" content="https://example.com/preview.png">');
+		expect(home.about["@graph"][1].itemListElement).toMatchObject([{ position: 1, url: "https://example.com/users/Ann" }, { position: 2 }]);
+
+		const country = await read("/?country=kh&period=1y");
+		expect(country).toMatchObject({ status: 200, title: "Cambodia: top GitHub contributors", canonical: "https://example.com/?country=KH", hidden: false });
+		expect(country.main).not.toContain('href="/users/bob"');
+		expect((await read("/?period=total")).canonical).toBe("https://example.com/");
+	});
+
+	it("sends the answer the scripts would ask for first", async () => {
+		const home = await read("/?country=KH&q=ann");
+		expect(home.data.path).toBe("/users?period=7d&country=KH&q=ann&page=1");
+		expect(home.data.json).toEqual(await get(`/api${home.data.path}`));
+		const user = await read("/users/ann");
+		expect(user.data).toEqual({ path: "/users/ann", json: await get("/api/users/ann") });
+	});
+
+	it("keeps out of search engines what isn't a page", async () => {
+		expect(await read("/users/nobody")).toMatchObject({ status: 404, title: "User not found", canonical: undefined, hidden: true });
+		expect(await read("/nope")).toMatchObject({ status: 404, title: "Page not found", hidden: true });
+		expect(await read("/?country=ZZ")).toMatchObject({ status: 404, hidden: true });
+		expect(await read("/?q=ann")).toMatchObject({ status: 200, canonical: undefined, hidden: true });
+		// A country nobody is from.
+		expect(await read("/?country=FR")).toMatchObject({ status: 200, hidden: true });
+		expect((await send("/api/users")).headers.get("X-Robots-Tag")).toBe("noindex");
 		expect((await send("/api/nope")).status).toBe(404);
+	});
+
+	it("escapes what people write", async () => {
+		await env.DB.prepare("UPDATE users SET name = ?1, bio = ?1, company = ?1 WHERE login = 'Ann'").bind(evil).run();
+		for (const path of ["/", "/users/Ann", `/?q=${encodeURIComponent(evil)}`, `/users/${encodeURIComponent(evil)}`]) {
+			const page = await read(path);
+			expect(page.html).not.toContain("<script>alert");
+			expect(page.html).not.toContain("<img src=x");
+		}
+		expect((await read("/users/Ann")).data.json.bio).toBe(evil);
+		expect((await read("/users/Ann")).about.mainEntity.name).toBe(evil);
+	});
+
+	it("lists every page in the sitemap, and names it in robots.txt", async () => {
+		expect(await (await send("/robots.txt")).text()).toBe("User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n");
+		const response = await send("/sitemap.xml");
+		expect(response.headers.get("Content-Type")).toContain("application/xml");
+		const xml = await response.text();
+		expect(xml.startsWith("<?xml")).toBe(true);
+		expect([...xml.matchAll(/<loc>(.*?)<\/loc><lastmod>\d{4}-\d\d-\d\dT[\d:.]+Z<\/lastmod>/g)].map((match) => match[1])).toEqual(
+			["/", "/?country=JP", "/?country=KH", "/users/Ann", "/users/bob"].map((path) => `https://example.com${path}`),
+		);
+		await env.DB.prepare("DELETE FROM users").run();
+		expect(await (await send("/sitemap.xml")).text()).not.toContain("<url>");
+		expect((await read("/")).status).toBe(200);
+	});
+
+	it("still sends the page when the database fails", async () => {
+		await env.DB.prepare("ALTER TABLE users RENAME TO away").run();
+		try {
+			const page = await read("/");
+			expect(page.status).toBe(500);
+			expect(page.html).toContain('src="/app.js"');
+			expect((await send("/api/users")).headers.get("Content-Type")).toContain("application/json");
+		} finally {
+			await env.DB.prepare("ALTER TABLE away RENAME TO users").run();
+		}
 	});
 });

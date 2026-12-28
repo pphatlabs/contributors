@@ -21,6 +21,8 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 3. `pnpm migrate`
 4. `pnpm wrangler secret put GITHUB_TOKEN`
 
+Canonical links and the sitemap use the address a page was asked for at. With a domain of your own, set `workers_dev` to `false` in `wrangler.jsonc`, so that search engines don't find the site twice. Then give them `/sitemap.xml`.
+
 ## How counting works
 
 - Counts are the ones on a GitHub profile's contribution calendar. They include private contributions only if the user shows them on their profile.
@@ -45,6 +47,7 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 - `src/github.ts`: reads a user from GitHub.
 - `src/users.ts`: the database queries, adding and refreshing.
 - `src/index.ts`: the routes and the schedule.
+- `src/pages.ts`: what the pages say without JavaScript, for search engines and link previews, and the sitemap.
 - `public/`: the pages. Plain JavaScript modules, no build step.
 - `public/countries.js`: the strip of countries that glides under the headline and filters the list.
 - `public/globe.js`: the globe behind the headline. Its dots are in `public/land.js`, made by `scripts/make-land.mjs`.

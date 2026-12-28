@@ -109,7 +109,8 @@ export async function leaderboard(params, { go, openAdd }) {
   };
 
   return {
-    title: "Contributors leaderboard",
+    // The titles are the same as in src/pages.ts.
+    title: country ? `${countryName(country)}: top GitHub contributors` : "GitHub contributors leaderboard",
     ready() {
       watch();
       // Loaded after the list, which doesn't need it.

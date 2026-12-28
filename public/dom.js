@@ -18,7 +18,13 @@ function fill(el, props, children) {
   return el;
 }
 
+// The Worker sends the first answer along with the page.
+let sent = JSON.parse(document.getElementById("data")?.textContent ?? "null");
+
 export async function api(path, data) {
+  const first = sent;
+  sent = null;
+  if (!data && first?.path === path) return first.json;
   let res;
   try {
     res = await fetch(`/api${path}`, data
