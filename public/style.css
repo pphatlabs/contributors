@@ -58,6 +58,18 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .earth canvas { display: block; opacity: 0.5; width: 100%; height: 100%; mask-image: linear-gradient(transparent, #000 8%, #000 80%, transparent); animation: appear 900ms ease both; }
 .earth::after { content: ""; position: absolute; inset: 14% max(0px, 50% - 380px); background: radial-gradient(closest-side, rgb(18 21 27 / 0.58) 62%, transparent); }
 @keyframes appear { from { opacity: 0; } }
+/* The opening, once per visit to the front page: the text rises in while globe.js draws the globe. */
+.intro .earth canvas { animation: shine 3200ms ease both; }
+@keyframes shine { 0% { opacity: 0; } 10%, 55% { opacity: 1; } }
+.intro > :is(.badge, h1, .subtitle, .hero-actions), .intro em { animation: rise 800ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.intro > .badge { animation-delay: 100ms; }
+.intro > h1 { animation-delay: 220ms; }
+.intro em { animation-delay: 420ms; }
+.intro > .subtitle { animation-delay: 640ms; }
+.intro > .hero-actions { animation-delay: 800ms; }
+.intro > .countries { animation: arrive 900ms 1100ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes rise { from { opacity: 0; translate: 0 22px; filter: blur(8px); } }
+@keyframes arrive { from { opacity: 0; translate: 80px 0; } }
 .badge { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px rgb(196 196 196 / 0.08); color: #a0a0a0; font-size: 13px; transition: background-color 150ms ease; }
 .badge b { color: var(--text); }
 .hero h1 { margin-top: 22px; font-size: clamp(33px, 9.4vw, 60px); line-height: 1.07; letter-spacing: -0.025em; }
@@ -78,7 +90,8 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .proof a:focus-visible { z-index: 1; }
 .proof .avatar { display: block; box-shadow: 0 0 0 2px var(--bg); }
 .proof b, .proof span { display: block; line-height: 20px; }
-.proof span { color: var(--muted); font-size: 13px; }
+.proof b span { display: inline; color: inherit; font: inherit; font-variant-numeric: tabular-nums; }
+.proof p > span { color: var(--muted); font-size: 13px; }
 
 .panel, .card { border-radius: 24px; background: var(--card); box-shadow: var(--ring); }
 .panel {
