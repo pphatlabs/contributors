@@ -38,7 +38,7 @@ export async function profile(login, openAdd) {
     title: `${user.name ?? user.login} · Contributors leaderboard`,
     ready: year.ready,
     nodes: [
-      h("p", { class: "back" }, h("a", { href: "/" }, "← Leaderboard")),
+      h("p", { class: "back" }, h("a", { href: "/", "data-back": true }, "← Leaderboard")),
       h("section", { class: "panel", "aria-label": "Contributions" },
         h("div", { class: "panel-top" },
           h("div", { class: "person" },

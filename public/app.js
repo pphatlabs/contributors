@@ -40,13 +40,33 @@ async function render() {
   }
 }
 
+// The browser can't restore the place itself, as the page is still empty when it tries.
+history.scrollRestoration = "manual";
+let scrolled;
+function keepPlace() {
+  clearTimeout(scrolled);
+  history.replaceState({ ...history.state, y: scrollY }, "");
+}
+addEventListener("scroll", () => {
+  clearTimeout(scrolled);
+  scrolled = setTimeout(keepPlace, 150);
+}, { passive: true });
+
+async function restore() {
+  clearTimeout(scrolled);
+  const y = history.state?.y ?? 0;
+  await render();
+  scrollTo(0, y);
+}
+
 /** Goes to another address without loading the document again. */
-async function go(url, { replace = false, top = true, to } = {}) {
-  history[replace ? "replaceState" : "pushState"](null, "", url);
+async function go(url, { replace = false, top = true } = {}) {
+  keepPlace();
+  // "fromList" lets the link on a user's page go back to the list as it was.
+  history[replace ? "replaceState" : "pushState"]({ fromList: location.pathname === "/" }, "", url);
   const leaving = top && !(document.activeElement?.id && main.contains(document.activeElement));
   await render();
-  if (to) document.getElementById(to)?.scrollIntoView();
-  else if (top) scrollTo(0, 0);
+  if (top) scrollTo(0, 0);
   if (leaving) main.focus({ preventScroll: true });
 }
 
@@ -61,9 +81,10 @@ document.addEventListener("click", (event) => {
   const link = event.target.closest("a[href]");
   if (!link || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  go(link.href, { top: !link.hasAttribute("data-stay"), to: link.dataset.to });
+  if (link.hasAttribute("data-back") && history.state?.fromList) return history.back();
+  go(link.href, { top: !link.hasAttribute("data-stay") });
 });
-addEventListener("popstate", render);
+addEventListener("popstate", restore);
 
 dialog.querySelector("form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -85,4 +106,4 @@ dialog.querySelector("form").addEventListener("submit", async (event) => {
   }
 });
 
-render();
+restore();
