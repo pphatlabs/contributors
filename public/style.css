@@ -50,7 +50,7 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .hero { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: clamp(520px, 82svh, 860px); margin: -56px 0 24px; padding-block: 56px; text-align: center; }
 /* The globe, drawn by globe.js across the whole width, and a shade that keeps the text in front of it readable. */
 .earth { position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); pointer-events: none; }
-.earth canvas { display: block; width: 100%; height: 100%; mask-image: linear-gradient(transparent, #000 8%, #000 80%, transparent); animation: appear 900ms ease both; }
+.earth canvas { display: block; opacity: 0.5; width: 100%; height: 100%; mask-image: linear-gradient(transparent, #000 8%, #000 80%, transparent); animation: appear 900ms ease both; }
 .earth::after { content: ""; position: absolute; inset: 14% max(0px, 50% - 380px); background: radial-gradient(closest-side, rgb(18 21 27 / 0.58) 62%, transparent); }
 @keyframes appear { from { opacity: 0; } }
 .badge { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px rgb(196 196 196 / 0.08); color: #a0a0a0; font-size: 13px; }
