@@ -7,7 +7,7 @@ const { feature } = require("topojson-client");
 const { geoBounds, geoContains } = await import(require.resolve("d3-geo"));
 const countries = require("world-countries");
 
-const STEP = 2.1;
+const STEP = 1.5;
 const codes = new Map(countries.map((c) => [c.ccn3, c.cca2]));
 const world = require("world-atlas/countries-50m.json");
 const shapes = feature(world, world.objects.countries).features

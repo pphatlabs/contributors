@@ -1,7 +1,8 @@
 import land from "./land.js";
 
 const RAD = Math.PI / 180;
-const TILT = 16 * RAD;
+const TILT = -18 * RAD; // Only the top half shows, so the north leans away and the tropics come into view.
+const LIFT = 30 * RAD; // how far above the middle a chosen country is held
 const SPEED = 5 * RAD; // per second
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -58,7 +59,7 @@ export function showGlobe(box, groups, chosen) {
   play();
 }
 
-const facing = ([x, y, z]) => ({ turn: -Math.atan2(x, z), tilt: Math.max(-0.7, Math.min(0.7, Math.asin(y))) });
+const facing = ([x, y, z]) => ({ turn: -Math.atan2(x, z), tilt: Math.asin(y) - LIFT });
 
 function play() {
   cancelAnimationFrame(frame);
@@ -87,13 +88,15 @@ function step(now) {
 
 function draw(now) {
   if (!width) return;
-  const radius = Math.min(height * 0.45, width * 0.6);
+  // Its top half, as wide as the page's container. On small screens it is wider, so its edge passes above the text.
+  const half = canvas.closest(".hero").clientWidth / 2;
+  const radius = Math.min(height * 0.9, half < 480 ? height * 0.84 : half);
   const cx = width / 2;
-  const cy = height * 0.5;
+  const cy = height;
   pen.clearRect(0, 0, width, height);
 
   // The air around it, the ball, and the light on its edge.
-  const air = pen.createRadialGradient(cx, cy, radius * 0.92, cx, cy, radius * 1.28);
+  const air = pen.createRadialGradient(cx, cy, radius * 0.92, cx, cy, radius * 1.16);
   air.addColorStop(0, "rgb(85 170 255 / 0.20)");
   air.addColorStop(0.35, "rgb(110 140 255 / 0.07)");
   air.addColorStop(1, "rgb(110 140 255 / 0)");
@@ -120,7 +123,7 @@ function draw(now) {
     const away = z * cosTurn - x * sinTurn;
     return [cx + across * radius, cy - (y * cosTilt - away * sinTilt) * radius, y * sinTilt + away * cosTilt];
   };
-  const size = Math.max(0.9, radius / 260);
+  const size = Math.max(0.9, radius / 430);
 
   for (const [code, { dots }] of countries) {
     const bright = lit.get(code);
