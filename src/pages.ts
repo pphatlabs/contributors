@@ -78,7 +78,7 @@ export async function listPage(db: D1Database, query: URLSearchParams): Promise<
 			],
 		}),
 		data: { path: `/users?${new URLSearchParams({ period, country, q, page: "1" })}`, json: list },
-		main: html`<section class="hero">
+		main: html`<section class="hero${!asked && !q && !country && " intro"}">
 <a class="badge" href="https://github.com/pphatlabs/contributors" rel="noopener"><b>Open source</b> · Counts from GitHub</a>
 <h1>GitHub contributors, <em>ranked by their work.</em></h1>
 <p class="subtitle">See who contributes the most in a day, a week, a month, a year or all time. Anyone can be added.</p>

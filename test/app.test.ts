@@ -351,6 +351,11 @@ describe("pages", () => {
 		expect((await read("/?period=total")).canonical).toBe("https://example.com/");
 	});
 
+	it("plays the opening on the front page only", async () => {
+		expect(await (await send("/")).text()).toContain('class="hero intro"');
+		for (const path of ["/?country=KH", "/?period=1m", "/?q=ann", "/users/Ann"]) expect(await (await send(path)).text()).not.toContain("hero intro");
+	});
+
 	it("sends the answer the scripts would ask for first", async () => {
 		const home = await read("/?country=KH&q=ann");
 		expect(home.data.path).toBe("/users?period=7d&country=KH&q=ann&page=1");

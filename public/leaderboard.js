@@ -5,6 +5,10 @@ export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1
 const DEFAULT = "7d";
 export const MEDALS = ["gold", "silver", "bronze"];
 
+// The Worker marks the front page for the opening. It plays once, however often the list is redrawn.
+let opening = document.querySelector(".hero.intro");
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+
 const address = ({ period, country, q }) => {
   const params = new URLSearchParams();
   if (period !== DEFAULT) params.set("period", period);
@@ -108,18 +112,23 @@ export async function leaderboard(params, { go, openAdd }) {
     }
   };
 
+  const intro = opening;
+  opening = null;
+  const started = intro?.getAnimations({ subtree: true })[0]?.startTime ?? undefined;
+
   return {
     // The titles are the same as in src/pages.ts.
     title: country ? `${countryName(country)}: top GitHub contributors` : "GitHub contributors leaderboard",
     ready() {
+      if (intro) open(document.querySelector(".hero"), started, list.tracked);
       watch();
       // Loaded after the list, which doesn't need it.
       const earth = document.querySelector(".earth");
-      import("./globe.js").then(({ showGlobe }) => earth.isConnected && showGlobe(earth, list.countries, country), () => {});
+      import("./globe.js").then(({ showGlobe }) => earth.isConnected && showGlobe(earth, list.countries, country, Boolean(intro)), () => {});
       strip.ready();
     },
     nodes: [
-      hero(list, strip.node, openAdd),
+      hero(list, strip.node, openAdd, intro),
       // It stays at the top of the screen while the list scrolls under it.
       h("div", { class: "toolbar" },
         h("nav", { class: "pills", "aria-label": "Period" },
@@ -144,8 +153,22 @@ export async function leaderboard(params, { go, openAdd }) {
   };
 }
 
-function hero({ tracked, leaders }, strip, openAdd) {
-  return h("section", { class: "hero" },
+/** Goes on with the opening where the Worker's version of the hero, which this one replaced, had got to. */
+function open(hero, started, tracked) {
+  if (started !== undefined) for (const animation of hero.getAnimations({ subtree: true })) if (animation.effect.target.closest(".earth") === null) animation.startTime = started;
+  const count = hero.querySelector(".proof b span");
+  if (!count || still.matches) return;
+  const from = (started ?? document.timeline.currentTime) + 900;
+  const step = (now) => {
+    const done = Math.min(1, Math.max(0, (now - from) / 1000));
+    count.textContent = number(Math.round(tracked * (1 - (1 - done) ** 3)));
+    if (done < 1 && count.isConnected) requestAnimationFrame(step);
+  };
+  step(document.timeline.currentTime);
+}
+
+function hero({ tracked, leaders }, strip, openAdd, intro) {
+  return h("section", { class: intro ? "hero intro" : "hero" },
     h("div", { class: "earth", "aria-hidden": "true" }),
     h("a", { class: "badge", href: "https://github.com/pphatlabs/contributors", rel: "noopener", title: "See the project on GitHub" }, h("b", {}, "Open source"), " · Counts from GitHub", icon("arrow")),
     h("h1", {}, "GitHub contributors, ", h("em", {}, "ranked by their work.")),
@@ -155,6 +178,6 @@ function hero({ tracked, leaders }, strip, openAdd) {
       leaders.length > 0 && h("div", { class: "proof" },
         h("ul", {}, leaders.map((user) =>
           h("li", {}, h("a", { href: `/users/${user.login}`, "aria-label": user.name ?? user.login, title: user.name ?? user.login }, avatar(user.avatar_url, 40))))),
-        h("p", {}, h("b", {}, `${number(tracked)} ${tracked === 1 ? "user" : "users"} ranked`), h("span", {}, `${leaders.length > 1 ? `Top ${leaders.length}` : "Leader"} over the past 7 days`)))),
+        h("p", {}, h("b", {}, h("span", {}, number(tracked)), ` ${tracked === 1 ? "user" : "users"} ranked`), h("span", {}, `${leaders.length > 1 ? `Top ${leaders.length}` : "Leader"} over the past 7 days`)))),
     strip);
 }

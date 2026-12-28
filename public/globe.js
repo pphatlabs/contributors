@@ -32,6 +32,11 @@ let lit = new Map(); // country code: how bright, from 0 to 1
 let frame = 0;
 let last = 0;
 let seen = false;
+// The opening: the globe spins up and is drawn from its top edge down, then the countries light up.
+const DRAWN = 1700;
+const LIGHTING = 1000; // from the first country to the last
+let opened = -Infinity;
+const slowing = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
 new ResizeObserver(([{ contentRect }]) => {
   const scale = Math.min(devicePixelRatio, 2);
@@ -52,8 +57,8 @@ new IntersectionObserver((entries) => {
 }).observe(canvas);
 still.addEventListener("change", play);
 
-/** Puts the globe in the hero. `groups` are the countries with users, and `chosen` the one the list shows. */
-export function showGlobe(box, groups, chosen) {
+/** Puts the globe in the hero. `groups` are the countries with users, and `chosen` the one the list shows. `opening` plays the opening. */
+export function showGlobe(box, groups, chosen, opening) {
   const most = Math.max(1, ...groups.map((group) => group.users));
   lit = new Map(groups.map(({ country, users }) => [country, 0.55 + 0.45 * (Math.log1p(users) / Math.log1p(most))]));
   // It starts out facing the country with the most users.
@@ -61,6 +66,7 @@ export function showGlobe(box, groups, chosen) {
   if (first && countries.has(first)) turn = facing(countries.get(first).middle).turn;
   target = (chosen && countries.get(chosen)?.middle) || null;
   if (target && still.matches) ({ turn, tilt } = facing(target));
+  if (opening && !still.matches) opened = last = performance.now();
   if (canvas.parentNode !== box) box.append(canvas);
   draw(last);
   play();
@@ -121,7 +127,16 @@ function draw(now) {
   pen.lineWidth = 1.2;
   pen.stroke();
 
-  const [sinTurn, cosTurn, sinTilt, cosTilt] = [Math.sin(turn), Math.cos(turn), Math.sin(tilt), Math.cos(tilt)];
+  const age = still.matches ? Infinity : now - opened;
+  const part = Math.min(1, age / DRAWN);
+  const drawn = part * part * (3 - 2 * part);
+  const boost = 1 + 1.6 * (1 - Math.min(1, age / 3600)); // brighter at first
+  const front = age < DRAWN ? top + (height - top) * 1.1 * drawn : Infinity; // drawn down to here
+  const spun = turn - (1 - slowing(age / (DRAWN + LIGHTING))) * 70 * RAD;
+  /** How far a country has lit up, by its place in the list. */
+  const lighting = (index) => slowing((age - DRAWN * 0.5 - (index / lit.size) * LIGHTING) / 500);
+
+  const [sinTurn, cosTurn, sinTilt, cosTilt] = [Math.sin(spun), Math.cos(spun), Math.sin(tilt), Math.cos(tilt)];
   const place = ([x, y, z]) => {
     const across = x * cosTurn + z * sinTurn;
     const away = z * cosTurn - x * sinTurn;
@@ -129,22 +144,43 @@ function draw(now) {
   };
   const size = Math.max(0.9, radius / 430);
 
+  const band = []; // the dots being drawn right now, which shine
+  const order = new Map([...lit.keys()].map((code, index) => [code, index]));
   for (const [code, { dots }] of countries) {
-    const bright = lit.get(code);
+    const glow = lit.has(code) ? lighting(order.get(code)) : 0;
+    const bright = glow && 0.34 + (lit.get(code) - 0.34) * glow;
     // Dots fade towards the edge, in four steps, so each step can be drawn at once.
     const steps = [[], [], [], []];
     for (const dot of dots) {
       const at = place(dot);
-      if (at[2] > 0.02) steps[Math.min(3, Math.floor(at[2] * 4))].push(at);
+      if (at[2] <= 0.02 || at[1] > front) continue;
+      if (front - at[1] < 90) band.push(at);
+      else steps[Math.min(3, Math.floor(at[2] * 4))].push(at);
     }
     const color = bright ? "85 207 255" : "150 170 205";
     steps.forEach((step, i) => {
       if (!step.length) return;
-      pen.fillStyle = `rgb(${color} / ${(bright ?? 0.34) * (0.4 + i * 0.2)})`;
+      pen.fillStyle = `rgb(${color} / ${Math.min(1, (bright || 0.34) * (0.4 + i * 0.2) * boost)})`;
       pen.beginPath();
       for (const [x, y] of step) pen.moveTo(x + size, y), pen.arc(x, y, bright ? size * 1.35 : size, 0, 7);
       pen.fill();
     });
+  }
+
+  if (front < Infinity) {
+    for (const [x, y] of band) {
+      pen.fillStyle = `rgb(150 226 255 / ${1 - (front - y) / 90})`;
+      circle(x, y, size * 1.7);
+      pen.fill();
+    }
+    // The line it is drawn along, as wide as the ball is there.
+    const half = Math.sqrt(Math.max(0, radius ** 2 - (front - cy) ** 2));
+    const line = pen.createLinearGradient(cx - half, 0, cx + half, 0);
+    line.addColorStop(0, "rgb(85 207 255 / 0)");
+    line.addColorStop(0.5, `rgb(160 230 255 / ${1 - drawn})`);
+    line.addColorStop(1, "rgb(85 207 255 / 0)");
+    pen.fillStyle = line;
+    pen.fillRect(cx - half, front, half * 2, 1.5);
   }
 
   // A light on every country with users, with a ring that spreads and fades.
@@ -154,8 +190,9 @@ function draw(now) {
     const country = countries.get(code);
     if (!country) continue;
     const [x, y, near] = place(country.middle);
-    if (near < 0.08) continue;
-    const shown = Math.min(1, near * 2.5);
+    const glow = lighting(index - 1);
+    if (near < 0.08 || !glow) continue;
+    const shown = Math.min(1, near * 2.5) * Math.min(1, glow * 2);
     const chosen = target === country.middle;
     const beat = still.matches ? 0.4 : (now / 2600 + index * 0.37) % 1;
     pen.strokeStyle = `rgb(${chosen ? "255 255 255" : "125 215 255"} / ${(1 - beat) * 0.6 * shown})`;
@@ -163,7 +200,8 @@ function draw(now) {
     circle(x, y, size * (2 + beat * (chosen ? 16 : 5 + bright * 5)));
     pen.stroke();
     pen.fillStyle = `rgb(215 244 255 / ${shown})`;
-    circle(x, y, size * (chosen ? 2.6 : 1.8));
+    // It flares as it comes on.
+    circle(x, y, size * ((chosen ? 2.6 : 1.8) + (1 - glow) * 3));
     pen.fill();
   }
 }
