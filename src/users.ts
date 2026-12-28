@@ -1,3 +1,4 @@
+import { countryOf } from "./country";
 import { fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
 
 export const PERIODS = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", total: "c_total" } as const;
@@ -18,35 +19,49 @@ export function parseLogin(input: unknown): string | null {
 	return /^[a-z\d][a-z\d_-]{0,38}$/i.test(login) ? login : null;
 }
 
-export async function listUsers(db: D1Database, period: Period, search: string, page: number) {
+interface Person {
+	login: string;
+	name: string | null;
+	avatar_url: string;
+	country: string | null;
+}
+
+export async function listUsers(db: D1Database, { period, search, page, country }: { period: Period; search: string; page: number; country: string }) {
 	const column = PERIODS[period];
+	const person = "login, name, avatar_url, country";
+	const among = "(?1 = '' OR country = ?1)";
 	// instr, not LIKE: D1 refuses LIKE patterns over 50 bytes, and % and _ would need escaping.
-	const match = "(?1 = '' OR instr(lower(login), lower(?1)) OR instr(lower(name), lower(?1)))";
-	// Ranked before searching, so a result keeps its place among everyone.
-	const [rows, count, tracked, leaders] = await db.batch([
+	const match = "(?2 = '' OR instr(lower(login), lower(?2)) OR instr(lower(name), lower(?2)))";
+	// Ranked within the country but before searching, so a search result keeps its place.
+	const [rows, count, leaders, countries] = await db.batch([
 		db
 			.prepare(
-				`SELECT login, name, avatar_url, count, rank, top FROM (
-					SELECT login, name, avatar_url, ${column} AS count, RANK() OVER (ORDER BY ${column} DESC) AS rank, MAX(${column}) OVER () AS top FROM users
-				) WHERE ${match} ORDER BY rank, login COLLATE NOCASE LIMIT ?2 OFFSET ?3`,
+				`SELECT ${person}, count, rank, top FROM (
+					SELECT ${person}, ${column} AS count, RANK() OVER (ORDER BY ${column} DESC) AS rank, MAX(${column}) OVER () AS top FROM users WHERE ${among}
+				) WHERE ${match} ORDER BY rank, login COLLATE NOCASE LIMIT ?3 OFFSET ?4`,
 			)
-			.bind(search, PAGE_SIZE, (page - 1) * PAGE_SIZE),
-		db.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${match}`).bind(search),
-		db.prepare("SELECT COUNT(*) AS n FROM users"),
-		db.prepare(`SELECT login, name, avatar_url FROM users WHERE ${column} > 0 ORDER BY ${column} DESC, login COLLATE NOCASE LIMIT ?`).bind(LEADERS),
+			.bind(country, search, PAGE_SIZE, (page - 1) * PAGE_SIZE),
+		db.prepare(`SELECT COUNT(*) AS n FROM users WHERE ${among} AND ${match}`).bind(country, search),
+		db.prepare(`SELECT ${person} FROM users WHERE ${column} > 0 ORDER BY ${column} DESC, login COLLATE NOCASE LIMIT ?`).bind(LEADERS),
+		db.prepare(`SELECT country, COUNT(*) AS users, SUM(${column}) AS count FROM users GROUP BY country ORDER BY count DESC, users DESC, country`),
 	]);
-	const found = rows!.results as { login: string; name: string | null; avatar_url: string; count: number; rank: number; top: number }[];
+	const found = rows!.results as (Person & { count: number; rank: number; top: number })[];
+	const groups = countries!.results as { country: string | null; users: number; count: number }[];
 	return {
 		period,
 		page,
+		country: country || null,
 		pageSize: PAGE_SIZE,
 		matches: (count!.results[0] as { n: number }).n,
-		/** Everyone on the leaderboard, and the first few of them, whatever the search or page. */
-		tracked: (tracked!.results[0] as { n: number }).n,
-		leaders: leaders!.results as { login: string; name: string | null; avatar_url: string }[],
-		/** The highest count of all, whatever the search or page. */
+		/** The highest count in the country, whatever the search or page. */
 		top: found[0]?.top ?? 0,
 		users: found.map(({ top: _, ...user }) => user),
+		// The rest is about everyone, whatever the country, search or page.
+		tracked: groups.reduce((sum, group) => sum + group.users, 0),
+		leaders: leaders!.results as unknown as Person[],
+		countries: groups.filter((group) => group.country),
+		/** Users whose location is empty or doesn't say which country. */
+		unplaced: groups.find((group) => !group.country)?.users ?? 0,
 	};
 }
 
@@ -94,7 +109,7 @@ const COLUMNS = [
 
 async function save(db: D1Database, user: Snapshot) {
 	const now = Date.now();
-	const columns = [...COLUMNS, "years", "days", "added_at", "refreshed_at", "checked_at"];
+	const columns = [...COLUMNS, "country", "years", "days", "added_at", "refreshed_at", "checked_at"];
 	await db
 		.prepare(
 			`INSERT INTO users (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})
@@ -103,7 +118,7 @@ async function save(db: D1Database, user: Snapshot) {
 				.map((column) => `${column} = excluded.${column}`)
 				.join(", ")}`,
 		)
-		.bind(...COLUMNS.map((column) => user[column]), JSON.stringify(user.years), JSON.stringify(user.days), now, now, now)
+		.bind(...COLUMNS.map((column) => user[column]), countryOf(user.location), JSON.stringify(user.years), JSON.stringify(user.days), now, now, now)
 		.run();
 }
 

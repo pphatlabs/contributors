@@ -42,9 +42,16 @@ export const avatar = (url, size) => {
   return h("img", { class: "avatar", src: src.href, alt: "", width: size, height: size, loading: "lazy" });
 };
 
+const regions = new Intl.DisplayNames(["en"], { type: "region" });
+export const countryName = (code) => regions.of(code).replace(/ SAR China$/, "");
+/** Drawn by the flag font, as Windows has no flags of its own. The country's name has to be beside it or in its label. */
+export const flag = (code, props = { "aria-hidden": "true" }) =>
+  h("span", { class: "flag", ...props }, String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt(0) + 0x1f1a5)));
+
 const PATHS = {
   arrow: "M7 7h10v10M7 17 17 7",
   crown: "M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z",
+  globe: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20",
   flame: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
 };
 export const icon = (name) =>

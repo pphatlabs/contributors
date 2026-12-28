@@ -1,6 +1,7 @@
 @font-face { font-family: Inter; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Kantumruy; src: url(/fonts/kantumruy-pro-khmer-wght-normal.woff2) format("woff2"); font-weight: 100 700; font-display: swap; unicode-range: U+1780-17FF, U+19E0-19FF, U+200C-200D; }
 @font-face { font-family: Instrument; src: url(/fonts/instrument-serif-latin-italic.woff2) format("woff2"); font-style: italic; font-weight: 400; font-display: swap; }
+@font-face { font-family: Flags; src: url(/fonts/twemoji-country-flags.woff2) format("woff2"); font-display: swap; unicode-range: U+1F1E6-1F1FF; }
 
 /* After the GitHub section of pphat.dev, with its tokens. Dark only, like that site. */
 :root {
@@ -30,23 +31,14 @@ h2 { font-size: 15px; }
 ul { list-style: none; }
 a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--body); outline-offset: 2px; }
-main { flex: 1; width: 100%; max-width: 1008px; margin: 56px auto 0; }
+main { flex: 1; width: 100%; max-width: 1280px; margin: 56px auto 0; }
 main:focus { outline: none; }
 main[aria-busy] { opacity: 0.6; transition: opacity 0.15s 0.2s; }
-footer { width: 100%; max-width: 1008px; margin: 40px auto 0; padding: 20px 0 32px; box-shadow: inset 0 1px 0 0 var(--line); color: var(--faint); font-size: 12.5px; line-height: 18px; }
+footer { width: 100%; max-width: 1280px; margin: 40px auto 0; padding: 20px 0 32px; box-shadow: inset 0 1px 0 0 var(--line); color: var(--faint); font-size: 12.5px; line-height: 18px; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 16px; top: 16px; z-index: 50; padding: 12px 20px; border-radius: 8px; background: var(--text); color: var(--bg); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .icon { flex: none; width: 13px; height: 13px; color: var(--faint); transition: transform 150ms ease, color 150ms ease; }
-
-header {
-  position: sticky; top: 12px; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  width: 100%; max-width: 880px; margin-inline: auto; padding: 6px 6px 6px 10px; border-radius: 999px;
-  background: linear-gradient(180deg, rgb(34 34 38 / 0.72), rgb(20 20 23 / 0.78)); backdrop-filter: blur(20px) saturate(1.5);
-  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.8), 0 2px 8px rgb(0 0 0 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.09), inset 0 0 0 1px rgb(255 255 255 / 0.07);
-}
-.brand { display: inline-flex; align-items: center; gap: 9px; min-height: var(--target); border-radius: 9px; font-size: 15px; font-weight: 500; letter-spacing: -0.01em; }
-.brand-badge { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: rgb(255 255 255 / 0.06); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.07); }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--target); padding: 0 14px; border: 0; border-radius: 26px; background: rgb(255 255 255 / 0.08); color: var(--body); font: 500 13px/13px Inter, Kantumruy, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: background-color 150ms ease; }
 .btn.primary { background: #ffffff; color: #0d0d0d; }
@@ -90,7 +82,7 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .proof .avatar { display: block; box-shadow: 0 0 0 2px var(--bg); }
 .proof b, .proof span { display: block; line-height: 20px; }
 .proof span { color: var(--muted); font-size: 13px; }
-#board { scroll-margin-top: 76px; }
+#board { scroll-margin-top: 24px; }
 
 .panel, .card { border-radius: 24px; background: var(--card); box-shadow: var(--ring); }
 .panel {
@@ -160,6 +152,27 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .empty { display: grid; justify-items: center; gap: 16px; padding: 56px 16px; color: var(--muted); text-align: center; }
 .empty h1 { color: var(--text); }
 
+/* The countries come first in the document, since they filter the list, and sit on its right where there is room. */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 26vw, 340px); gap: 24px; align-items: start; }
+.layout .panel { grid-area: 1 / 1; }
+.card.countries { grid-area: 1 / 2; position: sticky; top: 24px; }
+.countries ul { max-height: min(480px, calc(100vh - 180px)); margin: 0 -10px; overflow: auto; scrollbar-width: thin; }
+.countries a { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 10px; border-radius: 14px; transition: background-color 150ms ease; }
+.countries a:focus-visible { outline-offset: -2px; }
+.countries a[aria-current] { background: linear-gradient(135deg, rgb(85 207 255 / 0.1), rgb(0 113 252 / 0.05)); box-shadow: inset 0 0 0 1px rgb(85 207 255 / 0.22); }
+.countries a[aria-current] b { color: var(--accent); }
+.countries .flag, .globe { flex: none; width: 26px; text-align: center; }
+.countries .flag { font-size: 22px; line-height: 26px; }
+.globe .icon { display: block; width: 20px; height: 20px; margin: auto; }
+.country { flex: 1; min-width: 0; }
+.country b, .country small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.country b { color: var(--body); font-size: 13px; line-height: 19px; }
+.country small { color: var(--faint); font-size: 12px; line-height: 16px; }
+.card.countries .count { flex: none; width: 64px; font-size: 13px; line-height: 18px; }
+.countries .note { margin-top: 12px; padding-top: 12px; box-shadow: inset 0 1px 0 0 var(--line); }
+.flag { font-family: Flags, sans-serif; }
+.who .flag { margin-left: 6px; font-size: 13px; }
+
 .back { margin: -16px 0 12px; }
 .back a { display: inline-flex; align-items: center; min-height: var(--target); color: var(--muted); font-size: 13px; }
 .panel-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
@@ -225,11 +238,22 @@ dialog .actions { justify-content: flex-end; }
   .slide:hover { padding: 0 24px 0 56px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 32px rgb(85 207 255 / 0.28); }
   .slide:hover i { right: calc(100% - 44px); rotate: 45deg; }
   .proof a:hover { z-index: 1; transform: translateY(-2px); }
+  .countries a:not([aria-current]):hover { background: rgb(255 255 255 / 0.04); }
   .pills a:hover, .back a:hover { color: var(--text); }
   .board tbody tr:hover td { background: rgb(255 255 255 / 0.04); }
   .board tr:hover .crown { transform: none; }
   .board tr:hover .who b { color: var(--text); }
   .weeks .cell:hover { transform: scale(1.24); box-shadow: 0 0 0 1.5px var(--text), 0 4px 12px rgb(0 0 0 / 0.55); }
+}
+/* No room beside the list: a row to swipe through above it. */
+@media (width < 960px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .layout .panel, .card.countries { grid-area: auto; }
+  .card.countries { position: static; }
+  .countries ul { display: flex; gap: 8px; max-height: none; margin: 0 -4px; padding: 4px; }
+  .countries li { flex: none; }
+  .countries a { gap: 8px; padding: 6px 14px 6px 10px; background: rgb(255 255 255 / 0.03); }
+  .card.countries .count { display: none; }
 }
 @media (width < 860px) { .columns { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 @media (width < 640px) {

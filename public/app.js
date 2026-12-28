@@ -57,7 +57,6 @@ function openAdd(username = "") {
 }
 
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-add]")) return openAdd();
   if (event.target.closest("[data-close]")) return dialog.close();
   const link = event.target.closest("a[href]");
   if (!link || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

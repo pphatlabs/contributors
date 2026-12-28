@@ -28,13 +28,14 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 - "Total" adds up the years GitHub lists for the user. Commits dated before the account existed aren't in it.
 - Every 5 minutes the Worker refreshes the 20 users checked longest ago, which is about 240 users an hour. With more users than that, counts can be over an hour old. `BATCH` in `src/users.ts` sets the number. Each user takes up to two requests, and Cloudflare's free plan allows 50 per run.
 - The two latest years are read on every refresh. Earlier years are read once and kept, because GitHub refuses to answer for many years at once on very active accounts.
+- A user's country is worked out from their GitHub location by `src/country.ts`. If the text doesn't say, they have none. To teach it a place, add it there; users move at their next refresh.
 - A renamed account keeps its entry. A deleted one is removed at its next refresh.
 
 ## API
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/users?period=7d&q=&page=1` | 25 users per page. `period` is `24h`, `7d`, `1m`, `1y` or `total` |
+| `GET /api/users?period=7d&country=KH&q=&page=1` | 25 users per page, and the list of countries. `period` is `24h`, `7d`, `1m`, `1y` or `total`. With `country`, ranks are within it |
 | `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year |
 | `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed. 10 lookups a minute per IP address |
 
@@ -44,3 +45,7 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 - `src/users.ts`: the database queries, adding and refreshing.
 - `src/index.ts`: the routes and the schedule.
 - `public/`: the pages. Plain JavaScript modules, no build step.
+
+## Credits
+
+Flags are from [Twemoji](https://github.com/jdecked/twemoji) (CC BY 4.0), as a font made by [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill). The other fonts are Inter, Instrument Serif and Kantumruy Pro (SIL Open Font License).

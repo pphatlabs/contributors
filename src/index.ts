@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { isCountry } from "./country";
 import { NotFound, RateLimited } from "./github";
 import { addUser, findLogin, getUser, isPeriod, listUsers, parseLogin, refreshUsers } from "./users";
 
@@ -11,7 +12,9 @@ app.get("/api/users", async (c) => {
 	const page = Number(c.req.query("page") ?? 1);
 	if (!Number.isInteger(page) || page < 1 || page > 1_000_000) return c.json({ error: "The page must be a whole number from 1." }, 400);
 	const search = (c.req.query("q") ?? "").trim().slice(0, 100);
-	return c.json(await listUsers(c.env.DB, period, search, page));
+	const country = (c.req.query("country") ?? "").toUpperCase();
+	if (country && !isCountry(country)) return c.json({ error: "The country must be a two-letter code, like KH." }, 400);
+	return c.json(await listUsers(c.env.DB, { period, search, page, country }));
 });
 
 app.get("/api/users/:login", async (c) => {

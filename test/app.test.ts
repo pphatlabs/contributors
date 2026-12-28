@@ -11,6 +11,7 @@ interface Account {
 	/** Contributions per day, today last. */
 	days?: number[];
 	years?: Record<number, number>;
+	location?: string;
 }
 
 const YEAR = new Date().getUTCFullYear();
@@ -40,7 +41,7 @@ function github(_url: RequestInfo | URL, init?: RequestInit) {
 		login: account.login,
 		name: account.name ?? null,
 		avatarUrl: `https://avatars.githubusercontent.com/u/${account.id}`,
-		bio: "", company: null, location: null, websiteUrl: null,
+		bio: "", company: null, location: account.location ?? null, websiteUrl: null,
 		createdAt: "2011-01-25T18:44:36Z",
 		followers: { totalCount: 3 },
 		repositories: { totalCount: 4 },
@@ -185,7 +186,7 @@ describe("leaderboard", () => {
 	});
 
 	it("pages through everyone", async () => {
-		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0 FROM users WHERE github_id = 1").bind(i).run();
+		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country FROM users WHERE github_id = 1").bind(i).run();
 		const [first, second, past] = [await get("/api/users?page=1"), await get("/api/users?page=2"), await get("/api/users?page=9")];
 		expect(first.matches).toBe(29);
 		expect(new Set([...logins(first), ...logins(second)]).size).toBe(29);
@@ -193,7 +194,42 @@ describe("leaderboard", () => {
 	});
 
 	it("refuses unknown periods and pages", async () => {
-		for (const bad of ["period=week", "period=toString", "page=0", "page=1.5", "page=x"]) expect((await send(`/api/users?${bad}`)).status).toBe(400);
+		for (const bad of ["period=week", "period=toString", "page=0", "page=1.5", "page=x", "country=XX", "country=Cambodia"]) expect((await send(`/api/users?${bad}`)).status).toBe(400);
+	});
+});
+
+describe("countries", () => {
+	beforeEach(async () => {
+		accounts = [
+			{ id: 1, login: "ann", days: [9], location: "Paris" },
+			{ id: 2, login: "bob", days: [5], location: "Phnom Penh" },
+			{ id: 3, login: "cy", days: [7], location: "Cambodia" },
+			{ id: 4, login: "dee", days: [1], location: "Earth" },
+			{ id: 5, login: "eve", days: [2] },
+		];
+		for (const { login } of accounts) await submit(login);
+	});
+
+	it("lists countries with their users and contributions", async () => {
+		expect(await get("/api/users?country=FR&q=nobody")).toMatchObject({
+			countries: [{ country: "KH", users: 2, count: 12 }, { country: "FR", users: 1, count: 9 }],
+			unplaced: 2,
+			tracked: 5,
+		});
+	});
+
+	it("ranks users within a country", async () => {
+		const list = await get("/api/users?country=kh");
+		expect(list.users.map((u: any) => [u.rank, u.login, u.country])).toEqual([[1, "cy", "KH"], [2, "bob", "KH"]]);
+		expect(list).toMatchObject({ matches: 2, top: 7, country: "KH" });
+		expect((await get("/api/users?country=KH&q=bob")).users).toMatchObject([{ login: "bob", rank: 2 }]);
+		expect(await get("/api/users?country=JP")).toMatchObject({ matches: 0, users: [] });
+	});
+
+	it("follows someone who moves", async () => {
+		accounts[0]!.location = "Tokyo, Japan";
+		await refresh();
+		expect(logins(await get("/api/users?country=JP"))).toEqual(["ann"]);
 	});
 });
 
