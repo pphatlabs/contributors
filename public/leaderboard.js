@@ -91,6 +91,9 @@ export async function leaderboard(params, { go, openAdd }) {
     title: "Contributors leaderboard",
     ready() {
       watch();
+      // Loaded after the list, which doesn't need it.
+      const earth = document.querySelector(".earth");
+      import("./globe.js").then(({ showGlobe }) => earth.isConnected && showGlobe(earth, list.countries, country), () => {});
       // Keep the chosen country in view in its own list, without moving the page.
       const chosen = document.querySelector(".countries [aria-current]");
       const box = chosen.closest("ul");
@@ -121,6 +124,7 @@ export async function leaderboard(params, { go, openAdd }) {
 
 function hero({ tracked, leaders, period }, openAdd) {
   return h("section", { class: "hero" },
+    h("div", { class: "earth", "aria-hidden": "true" }),
     h("p", { class: "badge" }, h("b", {}, "Open source"), " · Counts from GitHub"),
     h("h1", {}, "GitHub contributors, ", h("em", {}, "ranked by their work.")),
     h("p", { class: "subtitle" }, "See who contributes the most in a day, a week, a month, a year or all time. Anyone can be added."),
