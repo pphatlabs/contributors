@@ -5,24 +5,24 @@ const DEFAULT = "7d";
 const MEDALS = ["gold", "silver", "bronze"];
 const SPAN = { "24h": "over the past 24h", "7d": "over the past 7 days", "1m": "over the past month", "1y": "over the past year", total: "of all time" };
 
-const address = ({ period, country, q, page }) => {
+const address = ({ period, country, q }) => {
   const params = new URLSearchParams();
   if (period !== DEFAULT) params.set("period", period);
   if (country) params.set("country", country);
   if (q) params.set("q", q);
-  if (page > 1) params.set("page", page);
   return params.size ? `/?${params}` : "/";
 };
 
 export async function leaderboard(params, { go, openAdd }) {
   const period = Object.hasOwn(PERIODS, params.get("period") ?? "") ? params.get("period") : DEFAULT;
   const q = (params.get("q") ?? "").trim();
-  const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
   const code = (params.get("country") ?? "").toUpperCase();
   const country = /^[A-Z]{2}$/.test(code) ? code : "";
-  const list = await api(`/users?${new URLSearchParams({ period, country, q, page })}`);
+  const load = (page) => api(`/users?${new URLSearchParams({ period, country, q, page })}`);
+  // Coming back to a list that was scrolled through brings back as much of it as there was.
+  let page = history.state?.pages ?? 1;
+  const [list, ...earlier] = await Promise.all(Array.from({ length: page }, (_, i) => load(i + 1)));
   const place = country && ` in ${countryName(country)}`;
-  const pages = Math.max(1, Math.ceil(list.matches / list.pageSize));
 
   let timer;
   const search = (event) => {
@@ -30,7 +30,7 @@ export async function leaderboard(params, { go, openAdd }) {
     const { value } = event.target;
     timer = setTimeout(() => {
       const now = new URLSearchParams(location.search);
-      if (location.pathname === "/" && value.trim() !== (now.get("q") ?? "")) go(address({ period: now.get("period") ?? DEFAULT, country, q: value.trim(), page: 1 }), { replace: true, top: false });
+      if (location.pathname === "/" && value.trim() !== (now.get("q") ?? "")) go(address({ period: now.get("period") ?? DEFAULT, country, q: value.trim() }), { replace: true, top: false });
     }, 250);
   };
 
@@ -46,9 +46,50 @@ export async function leaderboard(params, { go, openAdd }) {
       h("td", { class: "go", "aria-hidden": "true" }, icon("arrow")));
   };
 
+  const body = h("tbody");
+  const shown = new Set();
+  const status = h("p", { role: "status" });
+  const more = h("button", { type: "button", class: "btn", onclick: () => next() }, "Show more");
+  const problem = h("p", { class: "error", role: "alert" });
+  const append = ({ users, matches, pageSize }) => {
+    // Ranks can shift between two loads, which would show someone twice.
+    body.append(...users.filter(({ login }) => !shown.has(login) && shown.add(login)).map(row));
+    const done = page * pageSize >= matches;
+    status.replaceChildren(h("b", {}, number(done ? shown.size : Math.min(shown.size, matches))), done ? "" : ` of ${number(matches)}`, ` ${matches === 1 ? "user" : "users"}${place}${q ? ` matching “${q}”` : ""}`);
+    more.hidden = done;
+  };
+  for (const answer of [list, ...earlier]) append(answer);
+
+  // The button is pressed by scrolling near it. It is there for the keyboard, and for trying again.
+  const nearEnd = new IntersectionObserver(([entry]) => entry.isIntersecting && next(), { rootMargin: "600px" });
+  const watch = () => (nearEnd.unobserve(more), nearEnd.observe(more));
+  const next = async () => {
+    if (more.disabled || more.hidden) return;
+    more.disabled = true;
+    more.textContent = "Loading…";
+    problem.textContent = "";
+    try {
+      const answer = await load(page + 1);
+      // The visitor has moved on to another list or page.
+      if (!body.isConnected) return nearEnd.disconnect();
+      page++;
+      append(answer);
+      history.replaceState({ ...history.state, pages: page }, "");
+      // Watching again reports at once if the end is still near.
+      watch();
+    } catch (err) {
+      problem.textContent = err.message;
+      nearEnd.disconnect();
+    } finally {
+      more.disabled = false;
+      more.textContent = problem.textContent ? "Try again" : "Show more";
+    }
+  };
+
   return {
     title: "Contributors leaderboard",
     ready() {
+      watch();
       // Keep the chosen country in view in its own list, without moving the page.
       const chosen = document.querySelector(".countries [aria-current]");
       const box = chosen.closest("ul");
@@ -57,27 +98,22 @@ export async function leaderboard(params, { go, openAdd }) {
     nodes: [
       hero(list, openAdd),
       h("div", { class: "layout" },
-      countries(list, (code) => address({ period, country: code, q, page: 1 })),
+      countries(list, (code) => address({ period, country: code, q })),
       h("section", { id: "board", class: "panel", "aria-label": "Leaderboard" },
         h("div", { class: "controls" },
           h("nav", { class: "pills", "aria-label": "Period" },
             Object.entries(PERIODS).map(([key, label]) =>
-              h("a", { id: `period-${key}`, href: address({ period: key, country, q, page: 1 }), "data-stay": true, "aria-current": key === period && "true" }, label))),
+              h("a", { id: `period-${key}`, href: address({ period: key, country, q }), "data-stay": true, "aria-current": key === period && "true" }, label))),
           h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", oninput: search })),
         list.users.length
           ? h("table", { class: "board" },
               h("thead", {}, h("tr", {}, h("th", { scope: "col", class: "rank" }, "Rank"), h("th", { scope: "col", class: "who" }, "User"), h("th", { scope: "col", class: "count" }, "Contributions"), h("td", { class: "go" }))),
-              h("tbody", {}, list.users.map(row)))
+              body)
           : h("div", { class: "empty" },
-              h("p", {}, list.matches ? "There is nobody on this page." : q ? `Nobody${place || " on the leaderboard"} matches. They may not be added yet.` : `Nobody${place} is on the leaderboard yet.`),
-              list.matches ? h("a", { class: "btn", href: address({ period, country, q, page: 1 }) }, "Go to page 1") : h("button", { type: "button", class: "btn", onclick: () => openAdd(q) }, "Add a user")),
+              h("p", {}, q ? `Nobody${place || " on the leaderboard"} matches. They may not be added yet.` : `Nobody${place} is on the leaderboard yet.`),
+              h("button", { type: "button", class: "btn", onclick: () => openAdd(q) }, "Add a user")),
         h("div", { class: "panel-foot" },
-          h("p", { role: "status" }, h("b", {}, number(list.matches)), ` ${list.matches === 1 ? "user" : "users"}${place}${q ? ` matching “${q}”` : ""}`),
-          pages > 1 && list.users.length > 0 &&
-            h("nav", { class: "pages", "aria-label": "Pages" },
-              page > 1 && h("a", { class: "btn", href: address({ period, country, q, page: page - 1 }), "data-to": "board", rel: "prev" }, "Previous"),
-              h("span", {}, `Page ${number(page)} of ${number(pages)}`),
-              page < pages && h("a", { class: "btn", href: address({ period, country, q, page: page + 1 }), "data-to": "board", rel: "next" }, "Next"))))),
+          status, problem, more))),
     ],
   };
 }

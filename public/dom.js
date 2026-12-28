@@ -21,7 +21,9 @@ function fill(el, props, children) {
 export async function api(path, data) {
   let res;
   try {
-    res = await fetch(`/api${path}`, data && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    res = await fetch(`/api${path}`, data
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }
+      : { signal: AbortSignal.timeout(15_000) });
   } catch {
     throw new Error("Could not reach the server. Check your connection, then try again.");
   }
