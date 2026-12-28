@@ -1,0 +1,230 @@
+import { applyD1Migrations } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import worker from "../src/index";
+import { parseLogin } from "../src/users";
+
+interface Account {
+	id: number;
+	login: string;
+	name?: string;
+	/** Contributions per day, today last. */
+	days?: number[];
+	years?: Record<number, number>;
+}
+
+const YEAR = new Date().getUTCFullYear();
+let accounts: Account[] = [];
+/** Lets a test make GitHub fail: return a response to answer with that instead. */
+let intercept: (request: { query: string; key: string }) => Response | undefined = () => undefined;
+let asked: { query: string; key: string }[] = [];
+
+/** Stands in for GitHub's GraphQL API. */
+function github(_url: RequestInfo | URL, init?: RequestInit) {
+	const { query, variables } = JSON.parse(init!.body as string);
+	const request = { query, key: variables.key as string };
+	asked.push(request);
+	const forced = intercept(request);
+	if (forced) return Promise.resolve(forced);
+	const account = accounts.find((a) => a.login.toLowerCase() === request.key.toLowerCase() || `node-${a.id}` === request.key);
+	if (!account) return Promise.resolve(Response.json({ data: { user: null }, errors: [{ type: "NOT_FOUND", message: "Could not resolve" }] }));
+	const years = account.years ?? {};
+	const counts = [...Array(366 - (account.days?.length ?? 0)).fill(0), ...(account.days ?? [])];
+	const contributionDays = counts.map((contributionCount, i) => ({
+		date: new Date(Date.now() - (365 - i) * 86_400_000).toISOString().slice(0, 10),
+		contributionCount,
+	}));
+	const user: Record<string, unknown> = {
+		id: `node-${account.id}`,
+		databaseId: account.id,
+		login: account.login,
+		name: account.name ?? null,
+		avatarUrl: `https://avatars.githubusercontent.com/u/${account.id}`,
+		bio: "", company: null, location: null, websiteUrl: null,
+		createdAt: "2011-01-25T18:44:36Z",
+		followers: { totalCount: 3 },
+		repositories: { totalCount: 4 },
+		contributionsCollection: {
+			contributionYears: Object.keys(years).map(Number).reverse(),
+			contributionCalendar: { totalContributions: counts.reduce((a, b) => a + b, 0), weeks: [{ contributionDays }] },
+		},
+	};
+	for (const [, year] of query.matchAll(/y(\d{4}):/g)) user[`y${year}`] = { contributionCalendar: { totalContributions: years[Number(year)] ?? 0 } };
+	return Promise.resolve(Response.json({ data: { user, node: user } }));
+}
+
+let visitor = 0;
+const send = (path: string, init?: RequestInit) => exports.default.fetch(new Request(`https://example.com${path}`, init));
+const get = async (path: string): Promise<any> => (await send(path)).json();
+// A new address each time, so the limit on submissions isn't part of every test.
+const submit = (username: unknown, ip = `192.0.2.${++visitor}`) =>
+	send("/api/users", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": ip }, body: JSON.stringify({ username }) });
+const refresh = () => worker.scheduled({} as ScheduledController, env);
+const logins = (list: { users: { login: string }[] }) => list.users.map((u) => u.login);
+
+beforeAll(async () => {
+	await applyD1Migrations(env.DB, (env as unknown as { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).TEST_MIGRATIONS);
+});
+beforeEach(async () => {
+	await env.DB.prepare("DELETE FROM users").run();
+	accounts = [];
+	asked = [];
+	intercept = () => undefined;
+	vi.spyOn(globalThis, "fetch").mockImplementation(github);
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe("usernames", () => {
+	it("accepts a name, an @name and a profile link", () => {
+		for (const input of ["octocat", " @octocat ", "https://github.com/octocat", "github.com/octocat/", "https://www.github.com/octocat/hello?tab=x"])
+			expect(parseLogin(input)).toBe("octocat");
+	});
+	it("refuses anything else", () => {
+		for (const input of ["", "@", "two words", "-dash", "a".repeat(40), "https://gitlab.com/octocat", 'x"){id}', null, 7]) expect(parseLogin(input)).toBeNull();
+	});
+});
+
+describe("submitting", () => {
+	it("adds a user with their counts, once", async () => {
+		accounts = [{ id: 1, login: "Octocat", name: "Mona", days: [100, ...Array(22).fill(0), 10, 0, 0, 0, 0, 0, 5, 2, 1], years: { [YEAR]: 90, [YEAR - 1]: 40, 2012: 7 } }];
+		const res = await submit("octocat");
+		expect(res.status).toBe(201);
+		expect(await res.json()).toEqual({ login: "Octocat", added: true });
+
+		const user = await get("/api/users/OCTOCAT");
+		const counts = Object.fromEntries(user.periods.map((p: any) => [p.period, p.count]));
+		// Today and the day before; 7 days back; 30 days back; the year; all years.
+		expect(counts).toEqual({ "24h": 3, "7d": 8, "1m": 18, "1y": 118, total: 137 });
+		expect(user.missing_years).toBe(0);
+		expect(user.days.counts).toHaveLength(366);
+
+		asked = [];
+		const again = await submit("@OCTOCAT");
+		expect(again.status).toBe(200);
+		expect(await again.json()).toEqual({ login: "Octocat", added: false });
+		expect(asked).toHaveLength(0);
+	});
+
+	it("refuses bad names and unknown accounts", async () => {
+		expect((await submit("two words")).status).toBe(400);
+		expect((await send("/api/users", { method: "POST", body: "not json" })).status).toBe(400);
+		expect((await submit("nobody")).status).toBe(404);
+		expect((await get("/api/users")).matches).toBe(0);
+	});
+
+	it("limits how many one visitor can send", async () => {
+		const codes = [];
+		for (let i = 0; i < 11; i++) codes.push((await submit(`nobody${i}`, "198.51.100.1")).status);
+		expect(codes.slice(0, 10)).toEqual(Array(10).fill(404));
+		expect(codes[10]).toBe(429);
+	});
+
+	it("says when GitHub is failing or limiting us", async () => {
+		intercept = () => new Response("", { status: 502 });
+		expect((await submit("octocat")).status).toBe(502);
+		intercept = () => new Response("", { status: 429 });
+		expect((await submit("octocat")).status).toBe(503);
+	});
+
+	it("still adds a user when old years can't be read, and fills them in later", async () => {
+		accounts = [{ id: 1, login: "octocat", years: { [YEAR]: 5, 2012: 7 } }];
+		const tooMuch = () => Response.json({ data: { node: null }, errors: [{ type: "RESOURCE_LIMITS_EXCEEDED", message: "Too much" }] });
+		intercept = ({ query }) => (query.includes("y2012") ? tooMuch() : undefined);
+		expect((await submit("octocat")).status).toBe(201);
+		expect(await get("/api/users/octocat")).toMatchObject({ missing_years: 1, years: { [YEAR]: 5 } });
+
+		intercept = () => undefined;
+		await refresh();
+		const user = await get("/api/users/octocat");
+		expect(user.missing_years).toBe(0);
+		expect(user.periods.at(-1).count).toBe(12);
+
+		// Old years are kept, not read again.
+		asked = [];
+		await refresh();
+		expect(asked).toHaveLength(1);
+		expect((await get("/api/users/octocat")).periods.at(-1).count).toBe(12);
+	});
+});
+
+describe("leaderboard", () => {
+	beforeEach(async () => {
+		accounts = [
+			{ id: 1, login: "ann", name: "Ann 100%", days: [50, 0, 0, 0, 0, 0, 0, 0, 0, 1], years: { [YEAR]: 51 } },
+			{ id: 2, login: "bob", days: [9], years: { [YEAR]: 9 } },
+			{ id: 3, login: "Cy", days: [9], years: { [YEAR]: 9, 2015: 500 } },
+			{ id: 4, login: "dee", days: [2], years: { [YEAR]: 2 } },
+		];
+		for (const { login } of accounts) expect((await submit(login)).status).toBe(201);
+	});
+
+	it("ranks everyone in each period, and ties share a rank", async () => {
+		const week = await get("/api/users?period=7d");
+		expect(week.users.map((u: any) => [u.rank, u.login, u.count])).toEqual([[1, "bob", 9], [1, "Cy", 9], [3, "dee", 2], [4, "ann", 1]]);
+		expect(week).toMatchObject({ matches: 4, top: 9 });
+		expect(logins(await get("/api/users?period=1m"))[0]).toBe("ann");
+		expect(logins(await get("/api/users?period=total"))[0]).toBe("Cy");
+		expect((await get("/api/users/dee")).periods[1]).toEqual({ period: "7d", count: 2, rank: 3 });
+	});
+
+	it("searches by username or name, and keeps the overall rank", async () => {
+		expect((await get("/api/users?period=7d&q=DEE")).users).toMatchObject([{ login: "dee", rank: 3 }]);
+		expect(logins(await get("/api/users?q=100%25"))).toEqual(["ann"]);
+		expect(await get("/api/users?q=_")).toMatchObject({ matches: 0, users: [] });
+		expect((await send(`/api/users?q=${"x".repeat(300)}`)).status).toBe(200);
+	});
+
+	it("pages through everyone", async () => {
+		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0 FROM users WHERE github_id = 1").bind(i).run();
+		const [first, second, past] = [await get("/api/users?page=1"), await get("/api/users?page=2"), await get("/api/users?page=9")];
+		expect(first.matches).toBe(29);
+		expect(new Set([...logins(first), ...logins(second)]).size).toBe(29);
+		expect(past).toMatchObject({ matches: 29, users: [] });
+	});
+
+	it("refuses unknown periods and pages", async () => {
+		for (const bad of ["period=week", "period=toString", "page=0", "page=1.5", "page=x"]) expect((await send(`/api/users?${bad}`)).status).toBe(400);
+	});
+});
+
+describe("refreshing", () => {
+	it("updates counts, follows a rename and removes deleted accounts", async () => {
+		accounts = [{ id: 1, login: "ann" }, { id: 2, login: "bob" }];
+		for (const { login } of accounts) await submit(login);
+		accounts = [{ id: 1, login: "anna", days: [4] }];
+		await refresh();
+		const list = await get("/api/users?period=24h");
+		expect(list.users).toMatchObject([{ login: "anna", count: 4 }]);
+		expect(list.matches).toBe(1);
+		expect((await send("/api/users/ann")).status).toBe(404);
+	});
+
+	it("carries on when one user fails", async () => {
+		accounts = [{ id: 1, login: "ann" }, { id: 2, login: "bob" }];
+		for (const { login } of accounts) await submit(login);
+		accounts = accounts.map((a) => ({ ...a, days: [4] }));
+		intercept = ({ key }) => (key === "node-1" ? new Response("", { status: 502 }) : undefined);
+		await refresh();
+		expect((await get("/api/users?period=24h")).users).toMatchObject([{ login: "bob", count: 4 }, { login: "ann", count: 0 }]);
+	});
+
+	it("stops when GitHub limits us, and removes nobody", async () => {
+		accounts = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, login: `user${i}` }));
+		for (const { login } of accounts) await submit(login);
+		asked = [];
+		intercept = () => new Response("", { status: 403 });
+		await refresh();
+		expect(asked).toHaveLength(5);
+		expect((await get("/api/users")).matches).toBe(8);
+	});
+});
+
+describe("pages", () => {
+	it("serves the app for a user's address, and JSON for unknown API paths", async () => {
+		const page = await send("/users/octocat");
+		expect(page.status).toBe(200);
+		expect(page.headers.get("Content-Type")).toContain("text/html");
+		expect(page.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+		expect((await send("/api/nope")).status).toBe(404);
+	});
+});

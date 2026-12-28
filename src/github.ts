@@ -1,0 +1,155 @@
+export interface Snapshot {
+	github_id: number;
+	node_id: string;
+	login: string;
+	name: string | null;
+	avatar_url: string;
+	bio: string | null;
+	company: string | null;
+	location: string | null;
+	website: string | null;
+	followers: number;
+	repos: number;
+	joined_at: string;
+	c_24h: number;
+	c_7d: number;
+	c_1m: number;
+	c_1y: number;
+	c_total: number;
+	years: Record<string, number>;
+	missing_years: number;
+	days: { start: string; counts: number[] };
+}
+
+/** GitHub has no such user. Organizations count as "no such user" too. */
+export class NotFound extends Error {}
+/** GitHub wants us to stop asking for a while. */
+export class RateLimited extends Error {}
+
+interface Calendar {
+	contributionCalendar: { totalContributions: number };
+}
+interface GitHubUser {
+	id: string;
+	databaseId: number;
+	login: string;
+	name: string | null;
+	avatarUrl: string;
+	bio: string | null;
+	company: string | null;
+	location: string | null;
+	websiteUrl: string | null;
+	createdAt: string;
+	followers: { totalCount: number };
+	repositories: { totalCount: number };
+	contributionsCollection: {
+		contributionYears: number[];
+		contributionCalendar: {
+			totalContributions: number;
+			weeks: { contributionDays: { date: string; contributionCount: number }[] }[];
+		};
+	};
+}
+
+// For very active accounts GitHub refuses a query that spans many years (RESOURCE_LIMITS_EXCEEDED).
+const YEARS_PER_QUERY = 3;
+
+const yearFields = (years: number[]) =>
+	years
+		.map((y) => `y${y}: contributionsCollection(from: "${y}-01-01T00:00:00Z", to: "${y}-12-31T23:59:59Z") { contributionCalendar { totalContributions } }`)
+		.join("\n");
+
+const readYears = (years: number[], user: unknown) =>
+	Object.fromEntries(years.map((y) => [y, (user as Record<string, Calendar>)[`y${y}`]!.contributionCalendar.totalContributions]));
+
+async function query<T>(token: string, text: string, variables: Record<string, string>): Promise<T> {
+	const res = await fetch("https://api.github.com/graphql", {
+		method: "POST",
+		headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "User-Agent": "contributors-leaderboard" },
+		body: JSON.stringify({ query: text, variables }),
+		signal: AbortSignal.timeout(20_000),
+	});
+	if (res.status === 403 || res.status === 429) throw new RateLimited(`GitHub answered ${res.status}`);
+	if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+	const { data, errors } = await res.json<{ data?: T; errors?: { type?: string; message: string }[] }>();
+	const error = errors?.[0];
+	if (error?.type === "NOT_FOUND") throw new NotFound(error.message);
+	if (error?.type === "RATE_LIMITED" || error?.type === "RATE_LIMIT") throw new RateLimited(error.message);
+	if (error || !data) throw new Error(`GitHub: ${error?.message ?? "empty answer"}`);
+	return data;
+}
+
+/**
+ * Reads a user's profile and contributions.
+ *
+ * The two latest years are always read again. Earlier ones are taken from `known`; at most `maxQueries` extra
+ * queries fetch the ones that aren't there yet, and `missing_years` says how many are left for next time.
+ */
+export async function fetchUser(
+	token: string,
+	by: { login: string } | { nodeId: string },
+	known: Record<string, number> = {},
+	maxQueries = 6,
+): Promise<Snapshot> {
+	const thisYear = new Date().getUTCFullYear();
+	const recent = [thisYear - 1, thisYear];
+	const fields = `
+		id databaseId login name avatarUrl bio company location websiteUrl createdAt
+		followers { totalCount }
+		repositories(ownerAffiliations: OWNER, privacy: PUBLIC) { totalCount }
+		contributionsCollection {
+			contributionYears
+			contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }
+		}
+		${yearFields(recent)}`;
+	const { user } =
+		"login" in by
+			? await query<{ user: GitHubUser | null }>(token, `query($key: String!) { user(login: $key) { ${fields} } }`, { key: by.login })
+			: await query<{ user: GitHubUser | null }>(token, `query($key: ID!) { user: node(id: $key) { ... on User { ${fields} } } }`, { key: by.nodeId });
+	if (!user) throw new NotFound("No such user");
+
+	const { contributionYears, contributionCalendar } = user.contributionsCollection;
+	const years: Record<string, number> = { ...known, ...readYears(recent, user) };
+	const missing = contributionYears.filter((y) => !(y in years));
+	const chunks: number[][] = [];
+	for (let i = 0; i < missing.length; i += YEARS_PER_QUERY) chunks.push(missing.slice(i, i + YEARS_PER_QUERY));
+	const answers = await Promise.allSettled(
+		chunks.slice(0, maxQueries).map(async (chunk) => {
+			const data = await query<{ node: unknown }>(token, `query($key: ID!) { node(id: $key) { ... on User { ${yearFields(chunk)} } } }`, { key: user.id });
+			return readYears(chunk, data.node);
+		}),
+	);
+	for (const answer of answers) {
+		if (answer.status === "fulfilled") Object.assign(years, answer.value);
+		else console.warn(JSON.stringify({ message: "years not read", login: user.login, error: String(answer.reason) }));
+	}
+
+	const days = contributionCalendar.weeks.flatMap((week) => week.contributionDays);
+	const counts = days.map((day) => day.contributionCount);
+	const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+	// GitHub counts by UTC day, not by hour. "The last N days" is today so far plus the N days before it.
+	const last = (n: number) => sum(counts.slice(-(n + 1)));
+
+	return {
+		github_id: user.databaseId,
+		node_id: user.id,
+		login: user.login,
+		name: user.name || null,
+		avatar_url: user.avatarUrl,
+		bio: user.bio || null,
+		company: user.company || null,
+		location: user.location || null,
+		website: user.websiteUrl || null,
+		followers: user.followers.totalCount,
+		repos: user.repositories.totalCount,
+		joined_at: user.createdAt,
+		c_24h: last(1),
+		c_7d: last(7),
+		c_1m: last(30),
+		c_1y: contributionCalendar.totalContributions,
+		c_total: sum(Object.values(years)),
+		years,
+		missing_years: contributionYears.filter((y) => !(y in years)).length,
+		days: { start: days[0]?.date ?? "", counts },
+	};
+}
