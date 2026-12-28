@@ -147,7 +147,7 @@ export async function leaderboard(params, { go, openAdd }) {
 function hero({ tracked, leaders, period }, strip, openAdd) {
   return h("section", { class: "hero" },
     h("div", { class: "earth", "aria-hidden": "true" }),
-    h("p", { class: "badge" }, h("b", {}, "Open source"), " · Counts from GitHub"),
+    h("a", { class: "badge", href: "https://github.com/pphatlabs/contributors", rel: "noopener", title: "See the project on GitHub" }, h("b", {}, "Open source"), " · Counts from GitHub", icon("arrow")),
     h("h1", {}, "GitHub contributors, ", h("em", {}, "ranked by their work.")),
     h("p", { class: "subtitle" }, "See who contributes the most in a day, a week, a month, a year or all time. Anyone can be added."),
     h("div", { class: "hero-actions" },

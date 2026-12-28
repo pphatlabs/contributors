@@ -31,10 +31,10 @@ h2 { font-size: 15px; }
 ul { list-style: none; }
 a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--body); outline-offset: 2px; }
-main { flex: 1; width: 100%; max-width: 1280px; margin: 56px auto 0; }
+main { flex: 1; width: 100%; max-width: 1120px; margin: 56px auto 0; }
 main:focus { outline: none; }
 main[aria-busy] { opacity: 0.6; transition: opacity 0.15s 0.2s; }
-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; width: 100%; max-width: 1280px; margin: 40px auto 0; padding: 20px 0 32px; box-shadow: inset 0 1px 0 0 var(--line); color: var(--faint); font-size: 12.5px; line-height: 18px; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; width: 100%; max-width: 1120px; margin: 40px auto 0; padding: 20px 0 32px; box-shadow: inset 0 1px 0 0 var(--line); color: var(--faint); font-size: 12.5px; line-height: 18px; }
 footer a { color: var(--body); text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.3); text-underline-offset: 3px; }
 .skip { position: absolute; left: -999px; }
 .skip:focus { left: 16px; top: 16px; z-index: 50; padding: 12px 20px; border-radius: 8px; background: var(--text); color: var(--bg); }
@@ -56,7 +56,7 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .earth canvas { display: block; opacity: 0.5; width: 100%; height: 100%; mask-image: linear-gradient(transparent, #000 8%, #000 80%, transparent); animation: appear 900ms ease both; }
 .earth::after { content: ""; position: absolute; inset: 14% max(0px, 50% - 380px); background: radial-gradient(closest-side, rgb(18 21 27 / 0.58) 62%, transparent); }
 @keyframes appear { from { opacity: 0; } }
-.badge { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px rgb(196 196 196 / 0.08); color: #a0a0a0; font-size: 13px; }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border-radius: 24px; background: var(--card); box-shadow: inset 0 0 0 1px rgb(196 196 196 / 0.08); color: #a0a0a0; font-size: 13px; transition: background-color 150ms ease; }
 .badge b { color: var(--text); }
 .hero h1 { margin-top: 22px; font-size: clamp(33px, 9.4vw, 60px); line-height: 1.07; letter-spacing: -0.025em; }
 .hero em {
@@ -225,8 +225,8 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .facts li { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
 .facts .icon { width: 14px; height: 14px; }
 
-/* One strip. The gaps let the lines between the figures show through. */
-.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: 24px; background: var(--line); overflow: hidden; }
+/* One block. The gaps let the lines between the figures show through. */
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: 24px; background: var(--line); overflow: hidden; }
 .kpi { display: flex; flex-direction: column; gap: 4px; padding: 20px 18px; background: #1b1c1d; }
 .kpi dt { color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
 .kpi dd:not(.note) { display: flex; align-items: center; gap: 6px; font-size: 24px; line-height: 32px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -287,7 +287,8 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
 @media (hover: hover) {
   .btn:hover { background: rgb(255 255 255 / 0.12); }
   .btn.primary:hover { background: #e8e8e8; }
-  .btn:hover .icon, .board tr:hover .icon { color: var(--text); transform: translate(2px, -2px); }
+  .badge:hover { background: #242424; }
+  .btn:hover .icon, .badge:hover .icon, .board tr:hover .icon { color: var(--text); transform: translate(2px, -2px); }
   .slide:hover { padding: 0 24px 0 56px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 32px rgb(85 207 255 / 0.28); }
   .slide:hover i { right: calc(100% - 44px); rotate: 45deg; }
   .step a:hover { transform: translateY(-3px); }
@@ -306,7 +307,6 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .board tr:hover .who b { color: var(--text); }
   .weeks .cell:hover { transform: scale(1.24); box-shadow: 0 0 0 1.5px var(--text), 0 4px 12px rgb(0 0 0 / 0.55); }
 }
-@media (width < 1180px) { .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (width < 960px) {
   .profile { grid-template-columns: minmax(0, 1fr); }
   .panel.person { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-items: center; }
