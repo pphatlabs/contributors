@@ -25,13 +25,16 @@ describe("what the Worker and the browser share", () => {
 				days: { start: "2026-01-01", counts: [0, ...Array(streak).fill(1)] },
 				years: Object.fromEntries(Array.from({ length: years }, (_, i) => [2010 + i, 1])),
 			}) as unknown as Parameters<typeof badgesOf>[0];
-		const names = (...of: Parameters<typeof user>) => badgesOf(user(...of)).map(({ metal, name }) => `${metal} ${name}`);
+		const names = (...of: Parameters<typeof user>) => badgesOf(user(...of)).filter(({ metal }) => metal !== "locked").map(({ metal, name }) => `${metal} ${name}`);
 		expect(names(9, 1, 365, 50_000, 10)).toEqual(["gold Number 1", "gold #1 in Cambodia", "gold 365-day streak", "gold 50K contributions", "gold 10 years active"]);
 		expect(names(9, 10, 364, 49_999, 9, 3)).toEqual(["bronze Top 10", "bronze #3 in Cambodia", "silver 100-day streak", "silver 10K contributions", "silver 5 years active"]);
 		expect(names(9, 11, 29, 999, 2, 4)).toEqual([]);
 		expect(names(0, 1, 0, 0, 0, 1, 5, ["early", "sponsor"])).toEqual(["rose Sponsor", "violet Early member"]);
 		// The next metal, and how near it is. Nothing is above gold.
-		expect(badgesOf(user(9, 6, 365, 20_000, 0, 9)).map(({ next }) => next)).toEqual([{ share: 0.5, text: "Silver: top 3" }, undefined, { share: 0.4, text: "Gold: 50K" }]);
+		expect(badgesOf(user(9, 6, 365, 20_000, 0, 9)).slice(0, 3).map(({ next }) => next)).toEqual([{ share: 0.5, text: "Silver: top 3" }, undefined, { share: 0.4, text: "Gold: 50K" }]);
+		// What is still to earn comes last. Too small a country has no badge of its own.
+		expect(badgesOf(user(9, 20, 30, 250, 0, 1, 4)).map(({ metal, name, next }) => [metal, name, next?.share])).toEqual([["bronze", "30-day streak", 0.3], ["locked", "Top 10", 0.5], ["locked", "1K contributions", 0.25], ["locked", "3 years active", 0]]);
+		expect(badgesOf(user(0, 1, 0, 0, 0)).every(({ metal, next }) => metal === "locked" && next?.share === 0)).toBe(true);
 		// First among too few people, or for doing nothing.
 		expect(names(9, 11, 0, 0, 0, 1, 4)).toEqual([]);
 		expect(names(0, 1, 0, 0, 0)).toEqual([]);
