@@ -713,8 +713,8 @@ describe("pages", () => {
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toContain("text/html");
 		expect([...text.matchAll(/@(story\d)/g)].map((match) => match[1])).toEqual(["story2", "story3", "story4", "story5", "story6"]);
-		expect(text).toContain(">6,000</p>");
-		expect(text).toMatch(/width: 100%"><\/div><p>Japan<\/p><p class="big">1\d,\d{3}<\/p>/);
+		expect(text).toContain('aria-label="6,000"><span class="digit first6"><i>6</i></span><span>,</span><span class="digit d0"><i>0</i></span>');
+		expect(text).toMatch(/width: 100%"><\/div><p>Japan<\/p><p class="big roll " role="img" aria-label="1\d,\d{3}">/);
 		expect(text).not.toContain("<script>alert");
 		expect(text).not.toContain("<img");
 		// What Google and AMP ask of a story.
