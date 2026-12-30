@@ -54,7 +54,7 @@ new ResizeObserver(([{ contentRect }]) => {
   if (!width) return;
   // Its edge passes above the text. Its top half shows, at least as wide as the page's container.
   const hero = /** @type {HTMLElement} */ (canvas.closest(".hero"));
-  top = Math.max(16, /** @type {HTMLElement} */ (hero.querySelector(".badge")).offsetTop - 40);
+  top = Math.max(16, /** @type {HTMLElement} */ (hero.querySelector(".badge, .letter")).offsetTop - 40);
   radius = Math.max(hero.clientWidth / 2, height - top);
   draw(last);
 }).observe(canvas);

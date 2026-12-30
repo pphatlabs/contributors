@@ -1,12 +1,14 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { DEFAULT_PERIOD, isPeriod } from "../public/shared.js";
+import type { MailProblem } from "./api";
 import { isCountry } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
-import { faqPage, listPage, llms, notFound, originOf, send, sitemap, userPage } from "./pages";
+import { faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, send, sitemap, userPage } from "./pages";
 import { STORY, story } from "./story";
+import { confirm, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
 import { addUser, findLogin, getUser, listUsers, parseLogin, refreshUsers } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -71,6 +73,28 @@ app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB,
 app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", ["/faq", "/faq/"], (c) => send(c.env.ASSETS, c.req.url, faqPage()));
+app.on("GET", ["/privacy", "/privacy/"], (c) => send(c.env.ASSETS, c.req.url, privacyPage()));
+
+// Plain forms, which work without JavaScript. Each answer is a page of its own, so that reloading doesn't send again.
+// Links in emails open a page with a button, as mail scanners follow links by themselves.
+app.on("GET", ["/subscribe", "/subscribe/confirm", "/unsubscribe"], (c) => send(c.env.ASSETS, c.req.url, mailPage(new URL(c.req.url))));
+app.post("/subscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
+	const problem = (code: MailProblem) => c.redirect(`/subscribe?problem=${code}`, 303);
+	const email = parseEmail((await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)).email);
+	if (!email) return problem("email");
+	const { success } = await c.env.SUBMIT_LIMIT.limit({ key: `mail ${c.req.header("CF-Connecting-IP") ?? "unknown"}` });
+	if (!success) return problem("busy");
+	const failed = await subscribe(c.env, email, originOf(c.req.url));
+	return failed ? problem(failed) : c.redirect("/subscribe?sent", 303);
+});
+app.post("/subscribe/confirm", async (c) => c.redirect((await confirm(c.env.DB, c.req.query("token") ?? "")) ? "/subscribe?confirmed" : "/subscribe/confirm", 303));
+app.post("/unsubscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
+	await unsubscribe(c.env.DB, c.req.query("token") ?? "");
+	// Mail programs send this, and mustn't be redirected (RFC 8058).
+	const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+	return body["List-Unsubscribe"] ? c.text("Unsubscribed.") : c.redirect("/unsubscribe?done", 303);
+});
+
 app.get(FEED, async (c) => c.body(await feed(c.env.DB, originOf(c.req.url)), 200, { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=3600" }));
 // Where people and feed readers also look.
 app.on("GET", ["/feed.xml", "/feed", "/rss"], (c) => c.redirect(FEED, 301));
@@ -110,5 +134,7 @@ export default {
 		if (hourly) await saveRanks(env.DB, now);
 		// The contributors rarely change, and matching them reads every row, so only the first run of each hour does.
 		await refreshUsers(env, hourly);
+		// From the ranks saved above. One more request, which still fits in the 50 of a run.
+		if (hourly) await sendWeekly(env, now, HOME);
 	},
 } satisfies ExportedHandler<Env>;

@@ -1,10 +1,11 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { FAQ } from "../public/shared.js";
+import { FAQ, PRIVACY } from "../public/shared.js";
 import { forget } from "../src/board";
 import { forgetFeed } from "../src/feed";
 import worker from "../src/index";
+import { parseEmail } from "../src/subscribers";
 import { parseLogin } from "../src/users";
 
 interface Account {
@@ -27,6 +28,11 @@ let asked: { query: string; key: string }[] = [];
 /** Stands in for GitHub's GraphQL API. */
 function github(url: RequestInfo | URL, init?: RequestInit) {
 	if (String(url).includes("/repos/pphatlabs/contributors/contributors")) return Promise.resolve(contributors());
+	if (String(url) === "https://api.resend.com/emails/batch") {
+		const answer = resend();
+		if (answer.ok) mails.push(...JSON.parse(init!.body as string));
+		return Promise.resolve(answer);
+	}
 	const { query, variables } = JSON.parse(init!.body as string);
 	const request = { query, key: variables.key as string };
 	asked.push(request);
@@ -59,6 +65,10 @@ function github(url: RequestInfo | URL, init?: RequestInit) {
 	return Promise.resolve(Response.json({ data: { user, node: user } }));
 }
 
+/** What was sent through Resend, and what it answers. */
+let mails: { from: string; to: string; subject: string; html: string; text: string; headers?: Record<string, string> }[] = [];
+let resend: () => Response = () => Response.json({ data: [] });
+
 let visitor = 0;
 const ask = (path: string, init?: RequestInit) => exports.default.fetch(new Request(`https://example.com${path}`, init));
 /** As the tests change the database directly, each request reads it anew. `ask` uses what the Worker kept. */
@@ -81,9 +91,12 @@ beforeAll(async () => {
 	await applyD1Migrations(env.DB, (env as unknown as { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).TEST_MIGRATIONS);
 });
 beforeEach(async () => {
-	await env.DB.batch(["users", "rank_history", "snapshots"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 	accounts = [];
 	asked = [];
+	mails = [];
+	resend = () => Response.json({ data: [] });
+	env.RESEND_API_KEY = "test-key";
 	intercept = () => undefined;
 	contributors = () => Response.json([]);
 	vi.spyOn(globalThis, "fetch").mockImplementation(github);
@@ -833,5 +846,151 @@ describe("pages", () => {
 		} finally {
 			await env.DB.prepare("ALTER TABLE away RENAME TO users").run();
 		}
+	});
+});
+
+describe("the weekly email", () => {
+	const post = (path: string, fields: Record<string, string> = {}, ip = `203.0.113.${++visitor}`) =>
+		send(path, { method: "POST", redirect: "manual", headers: { "CF-Connecting-IP": ip }, body: new URLSearchParams(fields) });
+	const goes = async (response: Promise<Response>) => {
+		const { status, headers } = await response;
+		expect(status).toBe(303);
+		return headers.get("Location");
+	};
+	const rows = async () => (await env.DB.prepare("SELECT * FROM subscribers ORDER BY id").all<any>()).results;
+	const tokenIn = (text: string) => text.match(/token=([a-f\d]{48})/)![1]!;
+	const at = (time: string) => {
+		forgetFeed();
+		return worker.scheduled({ scheduledTime: Date.parse(time) } as ScheduledController, env);
+	};
+	/** People who confirmed in the week before `week`. */
+	const readers = (count: number) =>
+		env.DB.batch(Array.from({ length: count }, (_, i) => env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week) VALUES (?, ?, 1, 1, '2026-12-28')").bind(`r${i}@example.com`, String(i).padStart(48, "0"))));
+
+	it("tells email addresses from other text", () => {
+		for (const email of ["a@b.co", " ann.lee+x@mail.example.com "]) expect(parseEmail(email)).toBe(email.trim());
+		for (const other of ["", "ann", "a@b", "a b@c.com", "a@b.com, c@d.com", "Ann <a@b.com>", "a@b.com\nBcc: c@d.com", `${"a".repeat(250)}@b.com`, null, 7]) expect(parseEmail(other)).toBeNull();
+	});
+
+	it("subscribes only who confirms, by the button and not by the link alone", async () => {
+		expect(await goes(post("/subscribe", { email: "ann@example.com" }))).toBe("/subscribe?sent");
+		expect(mails).toHaveLength(1);
+		expect(mails[0]).toMatchObject({ to: "ann@example.com", subject: "Confirm your weekly top 10" });
+		const token = tokenIn(mails[0]!.html);
+		expect(tokenIn(mails[0]!.text)).toBe(token);
+
+		const page = await (await send(`/subscribe/confirm?token=${token}`)).text();
+		expect(page).toContain(`<form method="post" action="/subscribe/confirm?token=${token}">`);
+		expect(page).toContain('<meta name="robots" content="noindex">');
+		expect((await rows())[0].confirmed_at).toBeNull();
+
+		expect(await goes(post(`/subscribe/confirm?token=${token}`))).toBe("/subscribe?confirmed");
+		expect((await rows())[0].confirmed_at).toBeGreaterThan(0);
+		expect(await goes(post(`/subscribe/confirm?token=${"0".repeat(48)}`))).toBe("/subscribe/confirm");
+	});
+
+	it("doesn't tell who is subscribed, nor write to them again", async () => {
+		for (const email of ["ann@example.com", "ANN@example.com"]) expect(await goes(post("/subscribe", { email }))).toBe("/subscribe?sent");
+		await post(`/subscribe/confirm?token=${tokenIn(mails[0]!.html)}`);
+		expect(await goes(post("/subscribe", { email: "ann@example.com" }))).toBe("/subscribe?sent");
+		expect(mails).toHaveLength(1);
+		expect(await rows()).toHaveLength(1);
+	});
+
+	it("says what went wrong, and lets people try again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		expect(await goes(post("/subscribe", { email: "nope" }))).toBe("/subscribe?problem=email");
+		resend = () => new Response("", { status: 500 });
+		expect(await goes(post("/subscribe", { email: "ann@example.com" }))).toBe("/subscribe?problem=failed");
+		resend = () => Response.json({ data: [] });
+		expect(await goes(post("/subscribe", { email: "ann@example.com" }))).toBe("/subscribe?sent");
+		expect(await (await send("/subscribe?problem=failed")).text()).toContain('<p class="error" role="alert">We couldn’t send the email.');
+
+		for (let i = 0; i < 10; i++) await post("/subscribe", { email: "ann@example.com" }, "198.51.100.9");
+		expect(await goes(post("/subscribe", { email: "ann@example.com" }, "198.51.100.9"))).toBe("/subscribe?problem=busy");
+		env.RESEND_API_KEY = undefined;
+		expect(await goes(post("/subscribe", { email: "bob@example.com" }))).toBe("/subscribe?problem=failed");
+		expect(mails).toHaveLength(1);
+	});
+
+	it("prints the email during local work without a key", async () => {
+		env.RESEND_API_KEY = undefined;
+		const log = vi.spyOn(console, "log").mockImplementation(() => {});
+		const response = await exports.default.fetch(new Request("http://localhost:8787/subscribe", { method: "POST", redirect: "manual", body: new URLSearchParams({ email: "ann@example.com" }) }));
+		expect(response.headers.get("Location")).toBe("/subscribe?sent");
+		expect(log.mock.calls[0]![0]).toMatch(/http:\/\/localhost:8787\/subscribe\/confirm\?token=[a-f\d]{48}/);
+		expect(mails).toHaveLength(0);
+	});
+
+	it("keeps most of the day's emails for the weekly one", async () => {
+		for (let i = 0; i < 25; i++) expect(await goes(post("/subscribe", { email: `n${i}@example.com` }))).toBe("/subscribe?sent");
+		expect(await goes(post("/subscribe", { email: "late@example.com" }))).toBe("/subscribe?problem=full");
+		expect(mails).toHaveLength(25);
+	});
+
+	it("sends each week's top 10 once, with who moved", async () => {
+		accounts = [{ id: 1, login: "ann", name: "<b>Ann</b>", days: [9], location: "Cambodia" }, { id: 2, login: "bob", days: [5] }];
+		for (const { login } of accounts) await submit(login);
+		await at("2026-12-28T00:00:00Z");
+		await readers(1);
+		await env.DB.prepare("INSERT INTO subscribers (email, token, asked_at) VALUES ('new@example.com', 'x', ?)").bind(Date.parse("2027-01-03")).run();
+		await at("2027-01-03T23:00:00Z");
+		expect(mails).toHaveLength(0);
+
+		await env.DB.prepare("UPDATE users SET c_7d = 1200 WHERE login = 'bob'").run();
+		await at("2027-01-04T00:00:00Z");
+		await at("2027-01-04T01:00:00Z");
+		expect(mails.map((mail) => mail.to)).toEqual(["r0@example.com"]);
+		const [mail] = mails;
+		expect(mail!.subject).toBe("Top 2 GitHub contributors, 4 January 2027");
+		expect(mail!.text).toContain("1. bob (@bob): 1,200 contributions [▲ 1]\n2. <b>Ann</b> (@ann, Cambodia): 9 contributions [▼ 1]");
+		expect(mail!.html).toContain("&lt;b&gt;Ann&lt;/b&gt;");
+		expect(mail!.html).not.toContain("<b>Ann");
+		expect(mail!.html).toContain('href="https://topcontributor.dev/users/bob"');
+		expect(mail!.headers).toEqual({ "List-Unsubscribe": `<https://topcontributor.dev/unsubscribe?token=${"0".repeat(48)}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
+		await at("2027-01-11T00:00:00Z");
+		expect(mails).toHaveLength(2);
+	});
+
+	it("spreads many readers over the days, and tries again after a failure", async () => {
+		accounts = [{ id: 1, login: "ann", days: [9] }];
+		await submit("ann");
+		await readers(100);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		resend = () => new Response("", { status: 429 });
+		await at("2027-01-04T00:00:00Z");
+		expect(mails).toHaveLength(0);
+		resend = () => Response.json({ data: [] });
+		await at("2027-01-04T01:00:00Z");
+		await at("2027-01-04T02:00:00Z");
+		expect(mails).toHaveLength(70);
+		await at("2027-01-05T00:00:00Z");
+		await at("2027-01-06T00:00:00Z");
+		expect(new Set(mails.map((mail) => mail.to)).size).toBe(100);
+		expect(mails).toHaveLength(100);
+	});
+
+	it("deletes who unsubscribes, from the page or the mail program, and who never confirmed", async () => {
+		await readers(2);
+		const link = (n: number) => `/unsubscribe?token=${String(n).padStart(48, "0")}`;
+		expect(await (await send(link(0))).text()).toContain('<button class="btn primary">Unsubscribe</button>');
+		expect(await rows()).toHaveLength(2);
+		expect(await goes(post(link(0)))).toBe("/unsubscribe?done");
+		expect((await post(link(1), { "List-Unsubscribe": "One-Click" })).status).toBe(200);
+		expect(await rows()).toHaveLength(0);
+
+		await env.DB.prepare("INSERT INTO subscribers (email, token, asked_at) VALUES ('old@example.com', 'x', ?)").bind(Date.parse("2027-01-01")).run();
+		await at("2027-01-07T00:00:00Z");
+		expect(await rows()).toHaveLength(1);
+		await at("2027-01-08T01:00:00Z");
+		expect(await rows()).toHaveLength(0);
+	});
+
+	it("has a form on every page, and a privacy policy", async () => {
+		const page = await (await send("/privacy")).text();
+		expect(page).toContain('<link rel="canonical" href="https://example.com/privacy">');
+		expect(page).toContain('<form class="signup" method="post" action="/subscribe">');
+		for (const { heading } of PRIVACY) expect(page).toContain(`<h2>${heading}</h2>`);
+		expect(await (await send("/subscribe")).text()).toContain('<link rel="canonical" href="https://example.com/subscribe">');
 	});
 });

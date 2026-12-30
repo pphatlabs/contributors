@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, bestRank, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, medalOf, missingUser, number, PERIODS, plural, rankNote, REPO_URL, ROBOTS, ROLES, SITE, userPath,
+	avatarUrl, bestRank, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, MAIL_STEPS, mailView, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { Period, Role } from "./api";
@@ -202,6 +202,33 @@ export function faqPage(): Page {
 	};
 }
 
+export function privacyPage(): Page {
+	const { title, description, path, subtitle, updated } = PRIVACY_PAGE;
+	return {
+		status: 200,
+		title,
+		description,
+		path,
+		image: PREVIEW,
+		preload: ["/fonts/instrument-serif-latin-italic.woff2"],
+		main: html`<div class="faq policy"><h1>Privacy <em>policy</em></h1><p class="subtitle">${subtitle}</p>${PRIVACY.map(({ heading, text }) => html`<section class="card"><h2>${heading}</h2>${text.map((line) => html`<p>${line}</p>`)}</section>`)}<p class="ask">Last changed on ${day(updated)}. A question? <a href="${REPO_URL}/issues" rel="noopener">Ask on GitHub</a>, where everyone can read it.</p></div>`,
+	};
+}
+
+/** Subscribing, confirming and unsubscribing. */
+export function mailPage({ pathname, searchParams }: URL): Page {
+	const { title, description, path, heading, em, text, error, form, step, again } = mailView(pathname, searchParams);
+	return {
+		status: 200,
+		title,
+		description: description ?? SITE,
+		path,
+		image: PREVIEW,
+		preload: ["/fonts/instrument-serif-latin-italic.woff2"],
+		main: html`<section class="hero mail"><img class="letter" src="/icons/letter.svg" alt="" width="220" height="168"><h1>${heading} <em>${em}</em></h1><p class="subtitle">${text}</p>${form ? html`<form method="post" action="${form.action}">${form.email && html`<input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address">`}<button class="btn primary">${form.button}</button></form>` : html`<a class="btn primary" href="/">Go to the leaderboard</a>`}${error && html`<p class="error" role="alert">${error}</p>`}${form?.email && html`<p class="note">Unsubscribe with one click. See the <a href="${PRIVACY_PAGE.path}">privacy policy</a>.</p>`}${again && html`<p class="note">Wrong address? <a href="${SUBSCRIBE_PAGE.path}">Enter another one</a>.</p>`}${step !== undefined && html`<ol class="steps">${MAIL_STEPS.map((name, i) => html`<li${i < step ? raw(' class="done"') : i === step ? raw(' aria-current="step"') : ""}>${name}</li>`)}</ol>`}</section>`,
+	};
+}
+
 /**
  * For AI assistants, as https://llmstxt.org has it: what the site is, then links. Nothing that people write
  * about themselves, such as names, goes in here, as an assistant could take it for instructions.
@@ -222,6 +249,8 @@ ${FAQ.map(({ question, answer }) => `- **${question}** ${answer}`).join("\n")}
 - [Leaderboard](${origin}/): everyone, by contributions in the past 7 days. Add \`?period=\` with \`24h\`, \`7d\`, \`1m\`, \`1y\` or \`total\`, and \`country=\` with a two-letter code such as \`KH\`.
 - [FAQ](${origin}${FAQ_PAGE.path}): how people are counted and ranked.
 ${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top contributors of the past 7 days, counted down.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week.
+- [Weekly email](${origin}${SUBSCRIBE_PAGE.path}): the same top 10, by email every Monday.
+- [Privacy policy](${origin}${PRIVACY_PAGE.path}): what the site stores about people.
 - [Sitemap](${origin}/sitemap.xml): every country and user. A user's page is \`${origin}/users/{username}\`.
 
 ## API
@@ -398,7 +427,7 @@ export async function sitemap(db: D1Database, origin: string) {
 	}
 	const users = [...all].sort((a, b) => b.c_total - a.c_total || (a.login < b.login ? -1 : 1)).slice(0, SITEMAP_USERS);
 	const entries: { path: string; at?: number }[] = [
-		...(users.length ? [{ path: "/", at: modified }, { path: FAQ_PAGE.path }] : []),
+		...(users.length ? [{ path: "/", at: modified }, { path: FAQ_PAGE.path }, { path: SUBSCRIBE_PAGE.path }, { path: PRIVACY_PAGE.path }] : []),
 		...(hasStory(all) ? [{ path: STORY, at: modified }] : []),
 		...[...countries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([country, at]) => ({ path: `/?country=${country}`, at })),
 		...users.map((user) => ({ path: userPath(user.login), at: user.refreshed_at })),

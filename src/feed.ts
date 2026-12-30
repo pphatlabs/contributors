@@ -8,13 +8,14 @@ const DESCRIPTION = "Each Monday, the ten people on the leaderboard with the mos
 const TOP = 10;
 const WEEKS = 12;
 
-interface Place {
+export interface Place {
 	day: string;
 	taken_at: number;
 	rank: number;
 	count: number;
 	login: string;
 	name: string | null;
+	avatar_url: string;
 	country: string | null;
 }
 
@@ -23,7 +24,8 @@ const KEEP = 60 * 60_000;
 let kept: { at: number; places: Place[] } | undefined;
 export const forgetFeed = () => void (kept = undefined);
 
-async function read(db: D1Database): Promise<Place[]> {
+/** The top 10 of the last weeks, newest first. The weekly email uses it too. */
+export async function topWeeks(db: D1Database): Promise<Place[]> {
 	if (kept && Date.now() - kept.at < KEEP) return kept.places;
 	// The first day ever saved counts too, so that the feed is never empty and no entry changes its day.
 	// CROSS JOIN keeps this order of tables. The other way round, it would read the whole history.
@@ -34,7 +36,7 @@ async function read(db: D1Database): Promise<Place[]> {
 				WHERE strftime('%w', day) = '1' OR day = (SELECT MIN(day) FROM snapshots)
 				ORDER BY day DESC LIMIT ?
 			)
-			SELECT weeks.day, weeks.taken_at, saved.r_7d AS rank, saved.c_7d AS count, users.login, users.name, saved.country
+			SELECT weeks.day, weeks.taken_at, saved.r_7d AS rank, saved.c_7d AS count, users.login, users.name, users.avatar_url, saved.country
 			FROM weeks CROSS JOIN users CROSS JOIN rank_history AS saved
 			WHERE saved.github_id = users.github_id AND saved.day = weeks.day AND saved.r_7d <= ? AND saved.c_7d > 0
 			ORDER BY weeks.day DESC, rank, users.login`,
@@ -49,7 +51,7 @@ async function read(db: D1Database): Promise<Place[]> {
 const clean = (text: string) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "");
 
 export async function feed(db: D1Database, origin: string): Promise<string> {
-	const weeks = Map.groupBy(await read(db), (place) => place.day);
+	const weeks = Map.groupBy(await topWeeks(db), (place) => place.day);
 	const entries = await Promise.all(
 		[...weeks].map(async ([date, places]) => ({
 			date,
