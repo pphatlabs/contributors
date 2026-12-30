@@ -1,11 +1,14 @@
 import { api, h } from "./dom.js";
 import { leaderboard } from "./leaderboard.js";
 import { profile } from "./profile.js";
+import { SITE, userPath } from "./shared.js";
 
-const main = document.getElementById("main");
-const dialog = document.getElementById("add");
-const input = document.getElementById("username");
-const error = document.getElementById("add-error");
+/** @import { Go, OpenAdd, Page } from "./dom.js" */
+
+const main = /** @type {HTMLElement} */ (document.getElementById("main"));
+const dialog = /** @type {HTMLDialogElement} */ (document.getElementById("add"));
+const input = /** @type {HTMLInputElement} */ (document.getElementById("username"));
+const error = /** @type {HTMLElement} */ (document.getElementById("add-error"));
 let visit = 0;
 
 /** Draws the page for the current address. */
@@ -14,35 +17,41 @@ async function render() {
   const { pathname } = location;
   const user = pathname.match(/^\/users\/([^/]+)\/?$/);
   main.setAttribute("aria-busy", "true");
+  /** @type {Page} */
   let page;
   try {
     if (user) page = await profile(user[1], openAdd);
     else if (pathname === "/") page = await leaderboard(new URLSearchParams(location.search), { go, openAdd });
-    else page = { title: "Page not found", description: "GitHub Top Contributors & Top Commits Leaderboard", noindex: true, nodes: [h("div", { class: "empty page" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Go to the leaderboard"))] };
+    else page = { title: "Page not found", description: SITE, nodes: [h("div", { class: "empty page" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Go to the leaderboard"))] };
   } catch (err) {
-    page = { title: "Something went wrong", noindex: true, nodes: [h("div", { class: "empty page" }, h("p", {}, err.message), h("button", { type: "button", class: "btn", onclick: render }, "Try again"))] };
+    page = { title: "Something went wrong", nodes: [h("div", { class: "empty page" }, h("p", {}, err.message), h("button", { type: "button", class: "btn", onclick: render }, "Try again"))] };
   }
   // A newer visit started while this one was loading.
   if (mine !== visit) return;
-  const focused = main.contains(document.activeElement) ? document.activeElement.id : "";
-  const caret = focused ? document.activeElement.selectionStart : null;
-  const typed = focused === "search" ? document.activeElement.value : null;
+  // Only the search field has a caret and a value. For anything else they are undefined.
+  const active = /** @type {HTMLInputElement | null} */ (document.activeElement);
+  const focused = active && main.contains(active) ? active.id : "";
+  const caret = focused ? active?.selectionStart : null;
+  const typed = focused === "search" ? active?.value : undefined;
   syncHead(page);
-  main.replaceChildren(...page.nodes);
+  main.replaceChildren(...page.nodes.filter((node) => node !== null && node !== undefined && node !== false));
   main.removeAttribute("aria-busy");
   page.ready?.();
   // Redrawing replaces the control in use, so give the focus back to its successor.
-  const again = focused && document.getElementById(focused);
+  const again = focused && /** @type {HTMLInputElement | null} */ (document.getElementById(focused));
   if (again) {
-    if (typed !== null) again.value = typed;
+    if (typed !== undefined) again.value = typed;
     again.focus({ preventScroll: true });
     if (typeof caret === "number") again.setSelectionRange(caret, caret);
   }
 }
 
-function syncHead({ title, description, canonical, prev, next, noindex }) {
+/** @param {Page} page */
+function syncHead({ title, description, path, prev, next }) {
   document.title = title;
+  /** @param {string} name @param {string} [content] */
   const setMeta = (name, content) => {
+    /** @type {HTMLMetaElement | null} */
     let el = document.head.querySelector(`meta[name="${name}"]`);
     if (!content) return el?.remove();
     if (!el) {
@@ -52,7 +61,9 @@ function syncHead({ title, description, canonical, prev, next, noindex }) {
     }
     el.content = content;
   };
+  /** @param {string} rel @param {string} [href] */
   const setLink = (rel, href) => {
+    /** @type {HTMLLinkElement | null} */
     let el = document.head.querySelector(`link[rel="${rel}"]`);
     if (!href) return el?.remove();
     if (!el) {
@@ -63,14 +74,15 @@ function syncHead({ title, description, canonical, prev, next, noindex }) {
     el.href = new URL(href, location.origin).href;
   };
   if (description) setMeta("description", description);
-  setMeta("robots", noindex ? "noindex" : "");
-  setLink("canonical", noindex ? "" : canonical);
-  setLink("prev", noindex ? "" : prev);
-  setLink("next", noindex ? "" : next);
+  setMeta("robots", path ? "" : "noindex");
+  setLink("canonical", path);
+  setLink("prev", prev);
+  setLink("next", next);
 }
 
 // The browser can't restore the place itself, as the page is still empty when it tries.
 history.scrollRestoration = "manual";
+/** @type {number | undefined} */
 let scrolled;
 function keepPlace() {
   clearTimeout(scrolled);
@@ -88,7 +100,7 @@ async function restore() {
   scrollTo(0, y);
 }
 
-/** Goes to another address without loading the document again. */
+/** Goes to another address without loading the document again. @type {Go} */
 async function go(url, { replace = false, top = true } = {}) {
   keepPlace();
   // "fromList" lets the link on a user's page go back to the list as it was.
@@ -97,10 +109,14 @@ async function go(url, { replace = false, top = true } = {}) {
   await render();
   if (top) scrollTo(0, 0);
   // A new choice from further down the list starts at its top.
-  else if (document.getElementById("board")?.getBoundingClientRect().top < 0) document.getElementById("board").scrollIntoView();
+  else {
+    const board = document.getElementById("board");
+    if (board && board.getBoundingClientRect().top < 0) board.scrollIntoView();
+  }
   if (leaving) main.focus({ preventScroll: true });
 }
 
+/** @type {OpenAdd} */
 function openAdd(username = "") {
   input.value = username;
   error.textContent = "";
@@ -108,8 +124,9 @@ function openAdd(username = "") {
 }
 
 document.addEventListener("click", (event) => {
-  if (event.target.closest("[data-close]")) return dialog.close();
-  const link = event.target.closest("a[href]");
+  const target = /** @type {Element} */ (event.target);
+  if (target.closest("[data-close]")) return dialog.close();
+  const link = /** @type {HTMLAnchorElement | null} */ (target.closest("a[href]"));
   if (!link || link.hasAttribute("data-more") || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (link.hasAttribute("data-back") && history.state?.fromList) return history.back();
@@ -117,9 +134,10 @@ document.addEventListener("click", (event) => {
 });
 addEventListener("popstate", restore);
 
-dialog.querySelector("form").addEventListener("submit", async (event) => {
+const form = /** @type {HTMLFormElement} */ (dialog.querySelector("form"));
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const button = event.submitter ?? event.target.querySelector(".primary");
+  const button = /** @type {HTMLButtonElement} */ (event.submitter ?? form.querySelector(".primary"));
   if (button.disabled) return;
   button.disabled = true;
   button.textContent = "Adding…";
@@ -127,7 +145,7 @@ dialog.querySelector("form").addEventListener("submit", async (event) => {
   try {
     const { login } = await api("/users", { username: input.value });
     dialog.close();
-    await go(`/users/${login}`);
+    await go(userPath(login));
   } catch (err) {
     error.textContent = err.message;
     input.focus();

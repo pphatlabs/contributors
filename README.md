@@ -7,7 +7,7 @@ A leaderboard of GitHub users, ranked by their contributions over 24 hours, 7 da
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | Migrate the local database and start the dev server |
-| `pnpm typecheck` | Generate the binding types, then run TypeScript |
+| `pnpm typecheck` | Generate the binding types, then run TypeScript on the Worker and on the scripts in `public/` |
 | `pnpm test` | Tests, in the Workers runtime, with GitHub replaced by a stand-in |
 | `pnpm run deploy` | Deploy to Cloudflare |
 | `pnpm migrate` | Migrate the deployed database |
@@ -72,8 +72,10 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/board.ts`: everyone on the leaderboard, kept in memory.
 - `src/users.ts`: lists, ranks, adding and refreshing.
 - `src/index.ts`: the routes and the schedule.
-- `src/pages.ts`: what the pages say without JavaScript, for search engines and link previews, and the sitemap.
-- `public/`: the pages. Plain JavaScript modules, no build step.
+- `src/api.ts`: the types of what the API answers.
+- `src/pages.ts`: the pages without JavaScript, for search engines and link previews, and the sitemap.
+- `public/`: the pages. Plain JavaScript modules, no build step. Their types are in JSDoc comments, and `tsconfig.public.json` checks them.
+- `public/shared.js`: what the Worker and the browser both need: titles, descriptions and other text, periods, addresses, dates and the streak.
 - `public/countries.js`: the strip of countries that glides under the headline and filters the list.
 - `public/globe.js`: the globe behind the headline. Its dots are in `public/land.js`, made by `scripts/make-land.mjs`.
 

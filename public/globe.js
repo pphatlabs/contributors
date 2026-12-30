@@ -6,10 +6,14 @@ const LIFT = 30 * RAD; // how far above the middle a chosen country is held
 const SPEED = 5 * RAD; // per second
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-/** Each dot as a point on a ball of radius 1, and the middle of each country. */
+/** @typedef {[x: number, y: number, z: number]} Point On a ball of radius 1. */
+
+/** @param {number} lat @param {number} lon @returns {Point} */
 const point = (lat, lon) => [Math.cos(lat * RAD) * Math.sin(lon * RAD), Math.sin(lat * RAD), Math.cos(lat * RAD) * Math.cos(lon * RAD)];
+/** The dots of each country, and its middle. @type {Map<string, { dots: Point[], middle: Point }>} */
 const countries = new Map(
   Object.entries(land).map(([code, flat]) => {
+    /** @type {Point[]} */
     const dots = [];
     for (let i = 0; i < flat.length; i += 2) dots.push(point(flat[i], flat[i + 1]));
     const [x, y, z] = [0, 1, 2].map((axis) => dots.reduce((sum, dot) => sum + dot[axis], 0) / dots.length);
@@ -20,14 +24,16 @@ const countries = new Map(
 
 // One globe for as long as the page is open. The list redraws the hero around it, and it keeps turning.
 const canvas = document.createElement("canvas");
-const pen = canvas.getContext("2d");
+const pen = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
 let width = 0;
 let height = 0;
 let top = 0;
 let radius = 0;
 let turn = -100 * RAD;
 let tilt = TILT;
+/** @type {Point | null} */
 let target = null; // the chosen country's middle
+/** @type {Map<string, number>} */
 let lit = new Map(); // country code: how bright, from 0 to 1
 let frame = 0;
 let last = 0;
@@ -36,6 +42,7 @@ let seen = false;
 const DRAWN = 1700;
 const LIGHTING = 1000; // from the first country to the last
 let opened = -Infinity;
+/** @param {number} x */
 const slowing = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
 new ResizeObserver(([{ contentRect }]) => {
@@ -46,24 +53,31 @@ new ResizeObserver(([{ contentRect }]) => {
   pen.setTransform(scale, 0, 0, scale, 0, 0);
   if (!width) return;
   // Its edge passes above the text. Its top half shows, at least as wide as the page's container.
-  const hero = canvas.closest(".hero");
-  top = Math.max(16, hero.querySelector(".badge").offsetTop - 40);
+  const hero = /** @type {HTMLElement} */ (canvas.closest(".hero"));
+  top = Math.max(16, /** @type {HTMLElement} */ (hero.querySelector(".badge")).offsetTop - 40);
   radius = Math.max(hero.clientWidth / 2, height - top);
   draw(last);
 }).observe(canvas);
 new IntersectionObserver((entries) => {
-  seen = entries.at(-1).isIntersecting;
+  seen = Boolean(entries.at(-1)?.isIntersecting);
   play();
 }).observe(canvas);
 still.addEventListener("change", play);
 
-/** Puts the globe in the hero. `groups` are the countries with users, and `chosen` the one the list shows. `opening` plays the opening. */
+/**
+ * Puts the globe in the hero.
+ * @param {Element} box
+ * @param {{ country: string, users: number }[]} groups The countries with users.
+ * @param {string} chosen The one the list shows.
+ * @param {boolean} opening Plays the opening.
+ */
 export function showGlobe(box, groups, chosen, opening) {
   const most = Math.max(1, ...groups.map((group) => group.users));
   lit = new Map(groups.map(({ country, users }) => [country, 0.55 + 0.45 * (Math.log1p(users) / Math.log1p(most))]));
   // It starts out facing the country with the most users.
   const first = !canvas.isConnected && !last && groups.length ? groups.reduce((a, b) => (b.users > a.users ? b : a)).country : null;
-  if (first && countries.has(first)) turn = facing(countries.get(first).middle).turn;
+  const start = first && countries.get(first);
+  if (start) turn = facing(start.middle).turn;
   target = (chosen && countries.get(chosen)?.middle) || null;
   if (target && still.matches) ({ turn, tilt } = facing(target));
   if (opening && !still.matches) opened = last = performance.now();
@@ -72,6 +86,7 @@ export function showGlobe(box, groups, chosen, opening) {
   play();
 }
 
+/** @param {Point} middle */
 const facing = ([x, y, z]) => ({ turn: -Math.atan2(x, z), tilt: Math.asin(y) - LIFT });
 
 function play() {
@@ -81,6 +96,7 @@ function play() {
   frame = requestAnimationFrame((now) => ((last = now), step(now)));
 }
 
+/** @param {number} now */
 function step(now) {
   if (!canvas.isConnected) return;
   const seconds = Math.min(0.1, (now - last) / 1000);
@@ -99,6 +115,7 @@ function step(now) {
   frame = requestAnimationFrame(step);
 }
 
+/** @param {number} now */
 function draw(now) {
   if (!width) return;
   const cx = width / 2;
@@ -133,10 +150,11 @@ function draw(now) {
   const boost = 1 + 1.6 * (1 - Math.min(1, age / 3600)); // brighter at first
   const front = age < DRAWN ? top + (height - top) * 1.1 * drawn : Infinity; // drawn down to here
   const spun = turn - (1 - slowing(age / (DRAWN + LIGHTING))) * 70 * RAD;
-  /** How far a country has lit up, by its place in the list. */
+  /** How far a country has lit up, by its place in the list. @param {number} index */
   const lighting = (index) => slowing((age - DRAWN * 0.5 - (index / lit.size) * LIGHTING) / 500);
 
   const [sinTurn, cosTurn, sinTilt, cosTilt] = [Math.sin(spun), Math.cos(spun), Math.sin(tilt), Math.cos(tilt)];
+  /** @param {Point} dot @returns {[x: number, y: number, near: number]} */
   const place = ([x, y, z]) => {
     const across = x * cosTurn + z * sinTurn;
     const away = z * cosTurn - x * sinTurn;
@@ -144,12 +162,15 @@ function draw(now) {
   };
   const size = Math.max(0.9, radius / 430);
 
+  /** @type {[x: number, y: number, near: number][]} */
   const band = []; // the dots being drawn right now, which shine
-  const order = new Map([...lit.keys()].map((code, index) => [code, index]));
+  const order = [...lit.keys()];
   for (const [code, { dots }] of countries) {
-    const glow = lit.has(code) ? lighting(order.get(code)) : 0;
-    const bright = glow && 0.34 + (lit.get(code) - 0.34) * glow;
+    const full = lit.get(code);
+    const glow = full === undefined ? 0 : lighting(order.indexOf(code));
+    const bright = glow && 0.34 + ((full ?? 0) - 0.34) * glow;
     // Dots fade towards the edge, in four steps, so each step can be drawn at once.
+    /** @type {(typeof band)[]} */
     const steps = [[], [], [], []];
     for (const dot of dots) {
       const at = place(dot);
@@ -206,6 +227,7 @@ function draw(now) {
   }
 }
 
+/** @param {number} x @param {number} y @param {number} radius */
 function circle(x, y, radius) {
   pen.beginPath();
   pen.arc(x, y, radius, 0, 2 * Math.PI);

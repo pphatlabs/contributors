@@ -1,0 +1,204 @@
+/**
+ * What the Worker (src/pages.ts) and the scripts here both need, so that a page says the same before and
+ * after they draw it. It runs in both, so nothing in it may touch the document or the Worker's own things.
+ *
+ * @import { Days, Period, RankedUser, Role, UserDetail, UserList } from "../src/api"
+ */
+
+export const SITE = "GitHub Top Contributors & Top Commits Leaderboard";
+
+/** @type {Record<Period, string>} */
+export const PERIODS = { "24h": "24h", "7d": "7 days", "1m": "1 month", "1y": "1 year", total: "Total" };
+/** @type {Period} */
+export const DEFAULT_PERIOD = "7d";
+/** @param {string} value @returns {value is Period} */
+export const isPeriod = (value) => Object.hasOwn(PERIODS, value);
+
+const MEDALS = ["gold", "silver", "bronze"];
+/** For the first three, unless they have done nothing. @param {{ count: number, rank: number }} place */
+export const medalOf = ({ count, rank }) => (count > 0 ? MEDALS[rank - 1] : undefined);
+
+/** The people who build this project: the name of their badge, and what it means. @type {Record<Role, [string, string]>} */
+export const ROLES = { creator: ["Creator", "Created this leaderboard"], contributor: ["Contributor", "Contributed to this leaderboard's code"] };
+
+/** @param {number} n */
+export const number = (n) => n.toLocaleString("en");
+/** @param {number} n @param {string} one */
+export const plural = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
+/**
+ * Days are UTC dates, so they are shown in UTC too.
+ * @param {string | number} date
+ * @param {Intl.DateTimeFormatOptions} [options]
+ */
+export const day = (date, options = { day: "numeric", month: "short", year: "numeric" }) =>
+  new Date(date).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
+
+const regions = new Intl.DisplayNames(["en"], { type: "region" });
+/** @param {string} code */
+export const countryName = (code) => (regions.of(code) ?? code).replace(/ SAR China$/, "");
+/** The flag as an emoji. @param {string} code */
+export const flagOf = (code) => String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt(0) + 0x1f1a5));
+
+/** Twice the size it is shown at, for sharp screens. @param {string} url @param {number} size */
+export function avatarUrl(url, size) {
+  const src = new URL(url);
+  src.searchParams.set("s", String(size * 2));
+  return src.href;
+}
+
+/** @param {string} login */
+export const userPath = (login) => `/users/${encodeURIComponent(login)}`;
+/** @param {{ period?: Period, country?: string | null, q?: string, page?: number }} list */
+export function listPath({ period = DEFAULT_PERIOD, country, q, page = 1 }) {
+  const params = new URLSearchParams();
+  if (period !== DEFAULT_PERIOD) params.set("period", period);
+  if (country) params.set("country", country);
+  if (q) params.set("q", q);
+  if (page > 1) params.set("page", String(page));
+  return params.size ? `/?${params}` : "/";
+}
+
+/** People type anything into this field, so only web addresses become links. @param {string | null} website */
+export function safeLink(website) {
+  if (!website) return null;
+  try {
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(website) ? website : `https://${website}`);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Counts back from today, which doesn't break the streak while it's still empty. @param {number[]} counts */
+export function currentStreak(counts) {
+  let end = counts.length;
+  if (!counts[end - 1]) end--;
+  let start = end;
+  while (start > 0 && counts[start - 1]) start--;
+  return end - start;
+}
+
+/** @param {Days} days */
+export function monthsOf({ start, counts }) {
+  const first = Date.parse(start);
+  /** @type {Map<string, { label: string, name: string, count: number }>} */
+  const months = new Map();
+  counts.forEach((count, i) => {
+    const date = first + i * 86_400_000;
+    const name = day(date, { month: "long", year: "numeric" });
+    const month = months.get(name) ?? { label: day(date, { month: "short" }), name, count: 0 };
+    month.count += count;
+    months.set(name, month);
+  });
+  return [...months.values()];
+}
+
+/**
+ * What a list says, and where it is.
+ * @param {UserList} list
+ * @param {string} q What was searched for.
+ */
+export function listView(list, q) {
+  const { period, page, country, matches, tracked, users } = list;
+  const place = country ? countryName(country) : "";
+  const inPlace = place && ` in ${place}`;
+  const hasMore = page * list.pageSize < matches;
+
+  // A period only sorts the same people anew, so page 1 counts as one page whatever the period. Later pages count
+  // for the default period only. Search results and empty countries aren't pages at all.
+  const indexable = !q && !(country && !matches) && (page === 1 || period === DEFAULT_PERIOD);
+  /** @param {number} to */
+  const at = (to) => (indexable ? listPath({ country, page: to }) : undefined);
+
+  const name = place ? `Top GitHub Contributors in ${place}` : SITE;
+  const description = place
+    ? `Top GitHub contributors and top commits in ${place}: ${plural(matches, "user")} ranked over 24 hours, 7 days, 1 month, 1 year and all time. Anyone can be added.`
+    : `Track GitHub top contributors and top commits: ${plural(tracked, "user")}${list.countries.length ? ` from ${plural(list.countries.length, "country", "countries")}` : ""} ranked by 24h, 7d, 1m, 1y and all-time contributions.`;
+
+  // The first three stand above the list, unless it shows search results, a later page, or has nobody else with a medal.
+  const three = users.slice(0, 3);
+  const podium = page === 1 && !q && three.length === 3 && three.every(medalOf) ? three : [];
+
+  const leaders = !place ? list.leaders : page === 1 && !q ? users.filter(({ count }) => count > 0).slice(0, 4) : [];
+  const count = place ? matches : tracked;
+
+  return {
+    place,
+    title: page > 1 ? `${name} · Page ${page}` : place ? `${name} · Commits Leaderboard` : name,
+    description: page > 1 ? `Page ${page} of ${number(Math.max(1, Math.ceil(matches / list.pageSize)))} — ${description}` : description,
+    /** Its one true address. Lists without one stay out of search engines. */
+    path: at(page),
+    prev: page > 1 ? at(page - 1) : undefined,
+    next: hasMore ? at(page + 1) : undefined,
+    hasMore,
+    podium,
+    subtitle: !place
+      ? "Discover top GitHub commits and contributions over 24 hours, 7 days, 1 month, 1 year and all time. Anyone can be added."
+      : matches
+        ? `${plural(matches, "user")}${inPlace} ranked by GitHub commits and contributions over 24 hours, 7 days, 1 month, 1 year and all time. Anyone can be added.`
+        : `Nobody from ${place} is on the leaderboard yet. Anyone can be added.`,
+    /** The faces beside the button, and the two lines next to them. */
+    proof: {
+      leaders,
+      count,
+      unit: `${count === 1 ? "user" : "users"} ${place ? `in ${place}` : "ranked"}`,
+      note: `${leaders.length > 1 ? `Top ${leaders.length}` : "Leader"} ${place ? `in ${place}` : "over the past 7 days"}`,
+    },
+    label: place ? `${place} top GitHub contributors leaderboard` : "Top GitHub contributors leaderboard",
+    caption: `Top GitHub contributors and commits${inPlace} (${PERIODS[period]})`,
+    empty: q ? `Nobody${inPlace || " on the leaderboard"} matches. They may not be added yet.` : `Nobody${inPlace} is on the leaderboard yet.`,
+    /** Headings and paragraphs under the first page. */
+    about: q || page > 1 ? [] : [
+      {
+        heading: `Top GitHub contributors${inPlace}`,
+        text: place
+          ? `This leaderboard tracks top contributors in ${place} on GitHub, ranked by daily, weekly, monthly, yearly and all-time activity.`
+          : "TopContributor is an open leaderboard of GitHub top contributors worldwide, ranked across 24 hours, 7 days, 1 month, 1 year and all time.",
+      },
+      {
+        heading: "How GitHub top commits are counted",
+        text: "Counts come from each profile’s GitHub contribution calendar—tracking top commits, pull requests, issues and reviews per UTC day—and refresh automatically.",
+      },
+      {
+        heading: "Open to every contributor",
+        text: "Anyone can add a GitHub username or profile link to compare top commit streaks, yearly totals and ranks globally or by country.",
+      },
+    ],
+  };
+}
+
+/** What a user's page says, and where it is. @param {UserDetail} user */
+export function userView(user) {
+  const name = user.name ?? user.login;
+  const place = user.country ? countryName(user.country) : "";
+  const { counts } = user.days;
+  const active = counts.filter(Boolean).length;
+  /** @param {Period} period */
+  const of = (period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+  const [year, total] = [of("1y"), of("total")];
+  // From the first year with a contribution. Later years without any stay, so that gaps show.
+  const years = Object.entries(user.years);
+  const first = years.findIndex(([, count]) => count > 0);
+  return {
+    name,
+    place,
+    title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub Commits, Contributions & Rank`,
+    description: `${name} made ${plural(year.count, "GitHub commit and contribution", "GitHub commits and contributions")} in the past year, rank ${number(year.rank)} of ${number(user.tracked)} top contributors${place && user.country_rank ? ` (#${number(user.country_rank)} in ${place})` : ""}, and ${number(total.count)} in total.`,
+    path: userPath(user.login),
+    website: safeLink(user.website),
+    total: total.count,
+    streak: currentStreak(counts),
+    active,
+    years: first < 0 ? [] : years.slice(first).map(([label, count]) => ({ label, name: label, count })),
+    months: monthsOf(user.days),
+    /** Empty if we don't know the country. */
+    countryRank: place && user.country_rank ? `Rank ${number(user.country_rank)} of ${number(user.country_tracked)} in ${place}` : "",
+    followers: plural(user.followers, "follower"),
+    repos: plural(user.repos, "public repository", "public repositories"),
+    joined: day(user.joined_at, { month: "short", year: "numeric" }),
+    activity: `Active ${number(active)} of the last ${number(counts.length)} days (${Math.round((active / (counts.length || 1)) * 100)}%)`,
+  };
+}
+
+/** For someone who isn't on the leaderboard. @param {string} login */
+export const missingUser = (login) => ({ title: "User not found", heading: `${login} isn’t on the leaderboard`, text: "If this is a GitHub user, you can add them." });

@@ -1,10 +1,10 @@
+import type { Period, Role, UserDetail, UserList } from "./api";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf } from "./country";
 import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
 
-export const PERIODS = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", total: "c_total" } as const;
-export type Period = keyof typeof PERIODS;
-export const isPeriod = (value: string): value is Period => Object.hasOwn(PERIODS, value);
+/** Where each period's count is kept. */
+const COLUMN_OF = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", total: "c_total" } as const satisfies Record<Period, keyof Entry>;
 
 export const PAGE_SIZE = 25;
 const LEADERS = 4;
@@ -13,7 +13,7 @@ const LEADERS = 4;
 const REPO = "pphatlabs/contributors";
 const CREATOR = 65520537;
 
-const roleOf = (user: { github_id: number; contributor: number }): "creator" | "contributor" | null =>
+const roleOf = (user: { github_id: number; contributor: number }): Role | null =>
 	user.github_id === CREATOR ? "creator" : user.contributor ? "contributor" : null;
 
 /** Takes a username, "@username" or a link to a GitHub profile. */
@@ -34,8 +34,8 @@ const byName = (a: Entry, b: Entry) => {
 };
 const person = ({ login, name, avatar_url, country }: Entry) => ({ login, name, avatar_url, country });
 
-export async function listUsers(db: D1Database, { period, search, page, country }: { period: Period; search: string; page: number; country: string }) {
-	const column = PERIODS[period];
+export async function listUsers(db: D1Database, { period, search, page, country }: { period: Period; search: string; page: number; country: string }): Promise<UserList> {
+	const column = COLUMN_OF[period];
 	const all = await everyone(db);
 
 	// Ranked within the country but before searching, so a search result keeps its place. Ties share a rank.
@@ -60,15 +60,11 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 		country: country || null,
 		pageSize: PAGE_SIZE,
 		matches: found.length,
-		/** The highest count in the country, whatever the search or page. */
 		top: sorted[0]?.[column] ?? 0,
 		users: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ user, rank }) => ({ ...person(user), count: user[column], rank, role: roleOf(user) })),
-		// The rest is about everyone, whatever the country, search or page.
 		tracked: all.length,
-		/** Of the past 7 days, whatever the period, so that the headline stays the same. */
 		leaders: all.filter((user) => user.c_7d > 0).sort((a, b) => b.c_7d - a.c_7d || byName(a, b)).slice(0, LEADERS).map(person),
 		countries,
-		/** Users whose location is empty or doesn't say which country. */
 		unplaced: all.length - countries.reduce((sum, group) => sum + group.users, 0),
 	};
 }
@@ -78,7 +74,7 @@ type Row = Omit<Snapshot, "years" | "days"> & { country: string | null; years: s
 // After a rename someone else can take the old name; the entry checked last is the right one.
 const byLogin = "WHERE login = ? COLLATE NOCASE ORDER BY refreshed_at DESC LIMIT 1";
 
-export async function getUser(db: D1Database, login: string) {
+export async function getUser(db: D1Database, login: string): Promise<UserDetail | null> {
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
 	let all = await everyone(db);
@@ -105,13 +101,13 @@ export async function getUser(db: D1Database, login: string) {
 		tracked: all.length,
 		country_tracked: countryUsers.length,
 		country_rank: row.country ? countryUsers.filter((user) => user.github_id !== row.github_id && user.c_1y > row.c_1y).length + 1 : null,
-		periods: (Object.keys(PERIODS) as Period[]).map((period) => {
-			const column = PERIODS[period];
+		periods: (Object.keys(COLUMN_OF) as Period[]).map((period) => {
+			const column = COLUMN_OF[period];
 			return { period, count: row[column], rank: all.filter((user) => user.github_id !== row.github_id && user[column] > row[column]).length + 1 };
 		}),
-		years: JSON.parse(row.years) as Snapshot["years"],
+		years: JSON.parse(row.years),
 		missing_years: row.missing_years,
-		days: JSON.parse(row.days) as Snapshot["days"],
+		days: JSON.parse(row.days),
 	};
 }
 
