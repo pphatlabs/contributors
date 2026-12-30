@@ -108,6 +108,70 @@ export function longestStreak(counts) {
   return longest;
 }
 
+/**
+ * @typedef {object} Badge
+ * @property {"crown" | "pin" | "flame" | "commit" | "joined"} icon
+ * @property {string} metal
+ * @property {string} name
+ * @property {string} note
+ * @property {{ share: number, text: string }} [next] How near the next metal is, from 0 to 1. None for gold.
+ */
+
+/**
+ * What someone has earned, best first. Worked out from the profile, so nothing is stored, and a badge goes when the numbers no longer reach it.
+ * @param {UserDetail} user
+ * @returns {Badge[]}
+ */
+export function badgesOf(user) {
+  const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+  const [year, total] = [of("1y"), of("total")];
+  const streak = longestStreak(user.days.counts);
+  const active = Object.values(user.years).filter(Boolean).length;
+  /** @type {Badge[]} */
+  const badges = [];
+  /**
+   * @param {Badge["icon"]} icon
+   * @param {number} value
+   * @param {number[]} steps For gold, silver and bronze. For a rank, the lower the better.
+   * @param {(step: number) => string} name
+   * @param {string} note
+   * @param {(step: number) => string} goal
+   */
+  const add = (icon, value, steps, name, note, goal) => {
+    const lower = steps[0] < steps[2];
+    const at = steps.findIndex((step) => (lower ? value <= step : value >= step));
+    if (at < 0) return;
+    const next = steps[at - 1];
+    badges.push({ icon, metal: MEDALS[at], name: name(steps[at]), note, ...(at > 0 && { next: { share: lower ? next / value : value / next, text: `${at === 1 ? "Gold" : "Silver"}: ${goal(next)}` } }) });
+  };
+  const top = (/** @type {number} */ step) => (step === 1 ? "number 1" : `top ${step}`);
+  if (year.count > 0) {
+    add("crown", year.rank, [1, 3, 10], (step) => (step === 1 ? "Number 1" : `Top ${step}`), `Rank ${number(year.rank)} of ${number(user.tracked)}`, top);
+    // Being first of two says little.
+    if (user.country && user.country_rank && user.country_tracked >= 5)
+      add("pin", user.country_rank, [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
+  }
+  add("flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
+  add("commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);
+  add("joined", active, [10, 5, 3], (step) => `${step} years active`, `${active} years so far`, (step) => `${step} years`);
+  return badges;
+}
+
+/** Such as "1 gold · 3 silver". @param {{ metal: string }[]} badges */
+export const medalCount = (badges) =>
+  MEDALS.map((metal) => [badges.filter((badge) => badge.metal === metal).length, metal]).filter(([count]) => count).map(([count, metal]) => `${count} ${metal}`).join(" · ");
+
+export const HOME = "https://topcontributor.dev";
+
+/** What the badge for READMEs can show. */
+export const README_BADGES = { country: "Country rank", rank: "Rank", streak: "Streak", contributions: "Contributions" };
+/** @typedef {keyof typeof README_BADGES} ReadmeBadge */
+export const README_TEXT = "Show your rank in your GitHub README. It updates by itself and links to this page.";
+/** @param {string} login @param {ReadmeBadge} show */
+export const badgePath = (login, show) => `${userPath(login)}/badge.svg?show=${show}`;
+/** @param {string} login @param {ReadmeBadge} show */
+export const badgeCode = (login, show) => `[![TopContributor](${HOME}${badgePath(login, show)})](${HOME}${userPath(login)})`;
+
 /** @param {Days} days */
 export function monthsOf({ start, counts }) {
   const first = Date.parse(start);
@@ -275,6 +339,7 @@ export function userView(user) {
   return {
     name,
     place,
+    badges: badgesOf(user),
     title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub Commits, Contributions & Rank`,
     description: `${name} made ${plural(year.count, "GitHub commit and contribution", "GitHub commits and contributions")} in the past year, rank ${number(year.rank)} of ${number(user.tracked)} top contributors${place && user.country_rank ? ` (#${number(user.country_rank)} in ${place})` : ""}, and ${number(total.count)} in total${first < 0 ? "" : ` since ${years[first][0]}`}.`,
     path: userPath(user.login),
