@@ -1361,26 +1361,30 @@ describe("badges for READMEs", () => {
 		// Without a country.
 		expect(await text("/users/bob/badge.svg?show=country")).toBe("TopContributor: #1 of 2");
 		expect(await text("/users/%3Cb%3E/badge.svg")).toBe("TopContributor: not on the list");
-		expect(await (await send("/users/bob")).text()).toContain('src="/users/bob/badge.svg?show=rank"');
 	});
 
-	it("counts achievements as the profile does, and offers the whole README", async () => {
+	it("draws a card for a profile README in GitHub's dark and light modes, and offers its code", async () => {
 		accounts = [{ id: 1, login: "ann", days: [5, 7], location: "Phnom Penh, Cambodia" }, { id: 2, login: "bob", days: [1200], years: { [YEAR]: 1200 } }];
 		for (const { login } of accounts) await submit(login);
-		expect(await text("/users/ann/badge.svg?show=achievements")).toBe("TopContributor: no achievements yet");
-		expect(await text("/users/bob/badge.svg?show=achievements")).toBe("TopContributor: 1 achievement · 1 bronze");
-		expect(await text("/users/nobody/badge.svg?show=achievements")).toBe("TopContributor: not on the list");
+		const response = await send("/users/ann/card.svg?theme=light");
+		expect(response.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
+		expect(response.headers.get("Content-Security-Policy")).toBe("default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+		const light = await response.text();
+		expect(light).toContain("<title>ann on TopContributor: rank 2 of 2, #1 in Cambodia, 12 contributions in the past year");
+		expect(light).toContain(">Rank in Cambodia</text>");
+		expect(light).toContain('fill="#ffffff"');
+		// Anything else is the dark one.
+		expect(await (await send("/users/ann/card.svg?theme=sepia")).text()).toContain('fill="#121212"');
+		// Achievements as on the profile, and without a country, no rank in one.
+		const bob = await (await send("/users/bob/card.svg")).text();
+		expect(bob).toContain("1 achievement");
+		expect(bob).toContain(">1K contributions</text>");
+		expect(bob).not.toContain("Rank in ");
+		expect(await (await send("/users/nobody/card.svg")).text()).toContain("<title>TopContributor: nobody is not on the list</title>");
 
-		const ann = await (await send("/users/ann")).text();
-		expect(ann).toContain("<h2>README for your profile</h2>");
-		// The preview shows what the Markdown says.
-		expect(ann).toContain('<div class="preview"><h3>My GitHub contributions</h3>');
-		expect(ann).toContain("### My GitHub contributions");
-		expect(ann).toContain("[![TopContributor: Country rank](https://topcontributor.dev/users/ann/badge.svg?show=country)](https://topcontributor.dev/users/ann)");
-		expect(ann).toContain('src="/users/ann/badge.svg?show=achievements"');
-		// Without a country, no country rank: it would only repeat the rank.
-		const bob = await (await send("/users/bob")).text();
-		expect(bob).not.toContain("show=country");
-		expect(bob).toContain("[![TopContributor: Rank](https://topcontributor.dev/users/bob/badge.svg?show=rank)](https://topcontributor.dev/users/bob)");
+		const page = await (await send("/users/ann")).text();
+		expect(page).toContain("<h2>README for your profile</h2>");
+		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
 	});
 });

@@ -185,24 +185,20 @@ export const medalCount = (badges) =>
 
 export const HOME = "https://topcontributor.dev";
 
-/** What the badges for READMEs can show, in the order the README has them. */
-export const README_BADGES = { country: "Country rank", rank: "Rank", contributions: "Contributions", streak: "Streak", achievements: "Achievements" };
-/** @typedef {keyof typeof README_BADGES} ReadmeBadge */
 export const README_TITLE = "README for your profile";
-export const README_TEXT = "Copy this into your GitHub profile README. The badges update by themselves and link to this page.";
-/** @param {string} login @param {ReadmeBadge} show */
-export const badgePath = (login, show) => `${userPath(login)}/badge.svg?show=${show}`;
-/** The badges for someone's README. Without a country, the country rank would only repeat the rank. @param {string | null} country */
-export const readmeBadges = (country) => /** @type {[ReadmeBadge, string][]} */ (Object.entries(README_BADGES)).filter(([kind]) => kind !== "country" || country);
-/** The words of the README section. Its preview on the profile shows the same ones. */
-export const README_SECTION = { heading: "My GitHub contributions", before: "Counted by ", link: "TopContributor", after: "." };
-/** The section to paste into a GitHub profile README. @param {{ login: string, country: string | null }} user */
-export const readmeCode = ({ login, country }) => [
-  `### ${README_SECTION.heading}`,
-  "",
-  ...readmeBadges(country).map(([kind, name]) => `[![TopContributor: ${name}](${HOME}${badgePath(login, kind)})](${HOME}${userPath(login)})`),
-  "",
-  `${README_SECTION.before}[${README_SECTION.link}](${HOME}${userPath(login)})${README_SECTION.after}`,
+export const README_TEXT = "Copy this into your GitHub profile README. The card updates by itself, follows GitHub’s light or dark mode, and links to this page.";
+/** The card in a README, drawn by src/readme.ts. @param {string} login @param {"dark" | "light"} theme */
+export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=${theme}`;
+/** The card's size, so that the page keeps its place while it loads. */
+export const CARD_SIZE = { width: 860, height: 368 };
+/** What to paste into a GitHub profile README. GitHub picks the version for its own mode. @param {{ login: string }} user */
+export const readmeCode = ({ login }) => [
+  `<a href="${HOME}${userPath(login)}">`,
+  "  <picture>",
+  `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
+  `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
+  "  </picture>",
+  "</a>",
 ].join("\n");
 
 /** @param {Days} days */

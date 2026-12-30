@@ -13,6 +13,7 @@ import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
 import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, send, sitemap, userPage } from "./pages";
+import { isTheme, readmeCard } from "./readme";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
 import { addUser, CREATOR, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
@@ -96,6 +97,16 @@ app.get("/users/:login/badge.svg", async (c) =>
 		"X-Content-Type-Options": "nosniff",
 	}),
 );
+// The card for a GitHub profile README. Its photo is inside it and its style is its own, and it may load nothing else.
+app.get("/users/:login/card.svg", async (c) => {
+	const theme = c.req.query("theme") ?? "dark";
+	return c.body(await readmeCard(c.env.DB, c.req.param("login"), isTheme(theme) ? theme : "dark"), 200, {
+		"Content-Type": "image/svg+xml; charset=utf-8",
+		"Cache-Control": "public, max-age=3600",
+		"Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+		"X-Content-Type-Options": "nosniff",
+	});
+});
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", ["/faq", "/faq/"], (c) => send(c.env.ASSETS, c.req.url, faqPage()));
 app.on("GET", ["/privacy", "/privacy/"], (c) => send(c.env.ASSETS, c.req.url, privacyPage()));

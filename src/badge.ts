@@ -1,7 +1,6 @@
 import { html } from "hono/html";
-import { badgesOf, countryName, currentStreak, medalCount, number, plural } from "../public/shared.js";
+import { countryName, currentStreak, number, plural } from "../public/shared.js";
 import { everyone, type Entry } from "./board";
-import { getUser } from "./users";
 
 /** The badge that people put in their README, as an SVG. GitHub shows it through its own proxy, so it can load nothing itself. */
 
@@ -19,14 +18,6 @@ async function textOf(db: D1Database, login: string, show: string): Promise<stri
 	const [user] = all.filter((one) => one.login.toLowerCase() === login.toLowerCase()).sort((a, b) => b.refreshed_at - a.refreshed_at);
 	if (!user) return "not on the list";
 	if (show === "contributions") return `${plural(user.c_1y, "contribution")} in a year`;
-	// The same ones as on the profile, worked out from the same numbers, so they go when the numbers no longer reach them.
-	if (show === "achievements") {
-		const detail = await getUser(db, user.login);
-		const badges = detail ? badgesOf(detail) : [];
-		if (!badges.length) return "no achievements yet";
-		const medals = medalCount(badges);
-		return `${plural(badges.length, "achievement")}${medals ? ` · ${medals}` : ""}`;
-	}
 	if (show === "streak") {
 		const row = await db.prepare("SELECT days FROM users WHERE github_id = ?").bind(user.github_id).first<{ days: string }>();
 		return `${number(currentStreak(row ? JSON.parse(row.days).counts : []))}-day streak`;

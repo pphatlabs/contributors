@@ -70,13 +70,17 @@ describe("what the Worker and the browser share", () => {
 		expect(crown([0, 1])).toBeUndefined();
 	});
 
-	it("writes the README section, with the country rank only for who has a country", () => {
-		const link = "(https://topcontributor.dev/users/ann)";
-		const badge = (name: string, show: string) => `[![TopContributor: ${name}](https://topcontributor.dev/users/ann/badge.svg?show=${show})]${link}`;
-		expect(readmeCode({ login: "ann", country: "KH" })).toBe(
-			["### My GitHub contributions", "", badge("Country rank", "country"), badge("Rank", "rank"), badge("Contributions", "contributions"), badge("Streak", "streak"), badge("Achievements", "achievements"), "", `Counted by [TopContributor]${link}.`].join("\n"),
+	it("writes the README code, with a version of the card for each of GitHub's modes", () => {
+		expect(readmeCode({ login: "ann" })).toBe(
+			[
+				'<a href="https://topcontributor.dev/users/ann">',
+				"  <picture>",
+				'    <source media="(prefers-color-scheme: dark)" srcset="https://topcontributor.dev/users/ann/card.svg?theme=dark">',
+				'    <img alt="@ann on TopContributor: ranks, contributions, streak and achievements" src="https://topcontributor.dev/users/ann/card.svg?theme=light">',
+				"  </picture>",
+				"</a>",
+			].join("\n"),
 		);
-		expect(readmeCode({ login: "ann", country: null })).not.toContain("show=country");
 	});
 
 	it("adds up days by UTC month", () => {

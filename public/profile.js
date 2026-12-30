@@ -1,7 +1,7 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { badgePath, levelText, listPath, medalCount, missingUser, number, plural, README_SECTION, README_TEXT, README_TITLE, readmeBadges, readmeCode, SITE, userPath, userView } from "./shared.js";
+import { CARD_SIZE, cardSvgPath, levelText, listPath, medalCount, missingUser, number, plural, README_TEXT, README_TITLE, readmeCode, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -101,10 +101,10 @@ export async function profile(login, openAdd) {
   };
 }
 
-/** The section for someone's GitHub profile README: what it will look like, and its Markdown to copy. @param {UserDetail} user */
+/** The card for someone's GitHub profile README: what it will look like, and the code to copy. @param {UserDetail} user */
 function readme(user) {
   const code = h("code", {}, readmeCode(user));
-  const box = h("pre", { tabindex: 0, "aria-label": "Markdown for your README" }, code);
+  const box = h("pre", { tabindex: 0, "aria-label": "Code for your README" }, code);
   const label = h("span", { role: "status" }, "Copy");
   async function copy() {
     try {
@@ -120,11 +120,11 @@ function readme(user) {
     h("h2", {}, README_TITLE),
     h("p", { class: "note" }, README_TEXT),
     h("p", { class: "label" }, "Preview"),
-    h("div", { class: "preview" },
-      h("h3", {}, README_SECTION.heading),
-      h("p", { class: "shown" }, readmeBadges(user.country).map(([kind, name]) => h("a", { href: userPath(user.login) }, h("img", { src: badgePath(user.login, kind), alt: `TopContributor: ${name}`, height: 28, loading: "lazy" })))),
-      h("p", {}, README_SECTION.before, h("a", { href: userPath(user.login) }, README_SECTION.link), README_SECTION.after)),
-    h("p", { class: "label" }, "Markdown"),
+    // Both versions, as GitHub has one for each mode. The page's theme shows one of them.
+    h("a", { class: "preview", href: userPath(user.login), "aria-label": "Your card" },
+      /** @type {["dark" | "light", string][]} */ ([["dark", "Your card in dark mode"], ["light", "Your card in light mode"]]).map(([theme, alt]) =>
+        h("img", { class: theme, src: cardSvgPath(user.login, theme), alt, ...CARD_SIZE, loading: "lazy" }))),
+    h("p", { class: "label" }, "Code"),
     h("div", { class: "code" }, box, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)));
 }
 

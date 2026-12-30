@@ -67,7 +67,9 @@ A shared link to a profile shows a picture of that person's rank, contributions,
 - A profile shows achievements in bronze, silver and gold, each with how near the next metal is: top 10 finishes, rank in the country, longest streak, contributions and years active. `badgesOf` in `public/shared.js` has the steps. Only what is earned shows. They are worked out from the numbers on each visit, so nothing is stored, and a badge goes when the numbers no longer reach it.
 - Top 10 finishes are the exception: they add up and stay. Ending a day, a week, a month or a year (UTC) in the top 10 of the 24h, 7 days, 1 month or 1 year list adds one to that achievement, such as "Weekly top 10 ×3". The metal is for the best of those ranks. `finishesOf` in `src/history.ts` counts them from the ranks saved after midnight, so they start with the first day saved, and a day that wasn't saved doesn't count.
 - The creator (`CREATOR` in `src/users.ts`), signed in at `/claim`, can also give people badges such as Sponsor, and take them away. Which there are is in `AWARDS` in `public/shared.js`, and who has them in the table `awards`. Run `pnpm migrate` before the deploy: nobody can leave without that table.
-- `/users/:login/badge.svg` is a live badge for a README, drawn by `src/badge.ts`. `show` is `country` (the default), `rank`, `contributions`, `streak` or `achievements`, which counts the achievements and their metals as the profile works them out. The profile page has a whole section for a GitHub profile README to copy, with all of them, written by `readmeCode` in `public/shared.js`. GitHub keeps its own copy for a while, so it can be some hours old there.
+- `/users/:login/card.svg` is a card for a GitHub profile README, drawn by `src/readme.ts`: the photo, the ranks, contributions, the current streak, the past 30 weeks and the best 3 achievements. `theme` is `dark` (the default) or `light`. The profile page has the code to copy, written by `readmeCode` in `public/shared.js`, which lets GitHub pick the version for its own mode. GitHub only shows images through its own proxy, which lets an SVG load nothing, so the photo is inside the card and the fonts are the reader's own.
+- `/users/:login/badge.svg` is a smaller live badge, drawn by `src/badge.ts`. `show` is `country` (the default), `rank`, `streak` or `contributions`. READMEs from before the card still use it.
+- GitHub keeps its own copy of both for a while, so they can be some hours old there.
 
 ## The Web Story
 
@@ -127,7 +129,8 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/feed.ts`: the RSS feed at `/rss.xml`, with one entry a week from the ranks saved on Mondays.
 - `src/subscribers.ts`: subscribing, and sending the weekly email. `src/mail.ts` is what the emails look like.
 - `src/claims.ts`: signing in with GitHub, and what people can do with their own profile. `public/claim.js` is the page.
-- `src/badge.ts`: the badge for READMEs.
+- `src/readme.ts`: the card for GitHub profile READMEs.
+- `src/badge.ts`: the smaller badge for READMEs.
 - `src/card.ts`: the picture that a shared link to a profile shows.
 - `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 10 counted down, for Google. `scripts/story.html` draws its pictures and says how.
 - `public/faq.js`: the FAQ at `/faq`. Its questions are in `public/shared.js`. `/llms.txt`, which tells AI assistants about the site, repeats them, so a change to how counting works needs a change there.
