@@ -366,7 +366,7 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		}),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a>${place && html`<span class="sep" aria-hidden="true">/</span><a href="/?country=${user.country}"><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span> ${place}</a>`}</nav>
-<div class="profile"><section class="panel person" aria-label="Profile">${crown ? html`<i class="ring ${crown}">${photo}</i>` : photo}
+<div class="profile"><section class="panel person${crown ? ` ${crown}` : ""}" aria-label="Profile">${crown ? html`<i class="ring">${photo}</i>` : photo}
 <div class="name"><h1>${name}</h1>${claimedMark(user)}${roleBadge(user.role)}</div>
 <p class="handle">@${user.login}</p>
 ${user.bio && html`<p class="bio">${user.bio}</p>`}

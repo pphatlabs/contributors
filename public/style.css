@@ -194,6 +194,18 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 22%, transparent);
   animation: shine 1.4s ease-in-out both;
 }
+/* Glass for the top 3: two waves of light in the metal's colour, one behind the other, that never stop. In a card they fill it from below, on a profile they hang behind the photo. */
+.step a, .person:has(> .ring) { isolation: isolate; }
+:is(.step a, .person:has(> .ring))::before, :is(.step a, .person:has(> .ring))::after {
+  content: ""; position: absolute; z-index: -1; inset: auto 0 0; height: 58%; border-radius: 0 0 24px 24px; pointer-events: none;
+  background: linear-gradient(90deg, var(--metal), var(--pale), var(--metal)); opacity: 0.2;
+  mask: url("/icons/wave.svg") 0 0 / 420px 100% repeat-x; animation: wave 11s linear infinite;
+}
+:is(.step a, .person:has(> .ring))::after { height: 44%; opacity: 0.3; mask-size: 300px 100%; animation: wave-back 8s linear infinite; }
+.person:has(> .ring)::before, .person:has(> .ring)::after { inset: 0 0 auto; height: 138px; border-radius: 0 0 24px 24px; scale: 1 -1; }
+.person:has(> .ring)::after { height: 104px; }
+@keyframes wave { to { mask-position: 420px 0; } }
+@keyframes wave-back { from { mask-position: 300px 0; } to { mask-position: 0 0; } }
 .step:nth-child(1) a { padding-block: 40px 36px; }
 .step.silver a { animation-delay: 0.12s; }
 .step.bronze a { animation-delay: 0.24s; }
@@ -476,6 +488,7 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
 @media (width < 960px) {
   .profile { grid-template-columns: minmax(0, 1fr); }
   .panel.person { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-items: center; }
+  .panel.person:has(> .ring) { position: relative; top: 0; }
   .person > :is(.avatar, .ring) { grid-row: 1 / 3; margin: 0; }
   .person > .avatar, .person > .ring .avatar { width: 80px; height: 80px; }
   .person > .ring .crown { top: -15px; right: -3px; width: 30px; height: 30px; }
