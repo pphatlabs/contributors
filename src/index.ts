@@ -5,6 +5,7 @@ import { isCountry } from "./country";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
 import { listPage, notFound, originOf, send, sitemap, userPage } from "./pages";
+import { STORY, story } from "./story";
 import { addUser, findLogin, getUser, listUsers, parseLogin, refreshUsers } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -56,6 +57,7 @@ app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
 app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB, new URL(c.req.url).searchParams)));
 app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
+app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.get("/favicon.ico", (c) => c.redirect("/icons/favicon.svg", 301));
 app.get("/robots.txt", (c) =>
 	c.text(

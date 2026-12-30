@@ -697,6 +697,37 @@ describe("pages", () => {
 		expect((await read("/")).status).toBe(200);
 	});
 
+	it("counts down the week's top 5 in a Web Story, once five people were active", async () => {
+		const STORY = "/stories/top-contributors";
+		const listed = async () => (await (await send("/sitemap.xml")).text()).includes(STORY);
+		expect((await send(STORY)).status).toBe(404);
+		expect(await listed()).toBe(false);
+
+		accounts.push(...[1, 2, 3, 4, 5, 6].map((n) => ({ id: 900 + n, login: `story${n}`, days: [1000 * n], location: n > 3 ? "Japan" : "Cambodia" })));
+		for (let n = 1; n <= 6; n++) expect((await submit(`story${n}`)).status).toBe(201);
+		await env.DB.prepare("UPDATE users SET name = ?1 WHERE login = 'story6'").bind(evil).run();
+		expect(await listed()).toBe(true);
+
+		const response = await send(STORY);
+		const text = await response.text();
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Content-Type")).toContain("text/html");
+		expect([...text.matchAll(/@(story\d)/g)].map((match) => match[1])).toEqual(["story2", "story3", "story4", "story5", "story6"]);
+		expect(text).toContain(">6,000</p>");
+		expect(text).toContain("<b>1. Japan</b>");
+		expect(text).not.toContain("<script>alert");
+		expect(text).not.toContain("<img");
+		// What Google and AMP ask of a story.
+		expect(text).toContain("<html amp");
+		expect(text).toContain(`<link rel="canonical" href="https://example.com${STORY}">`);
+		expect(text).toMatch(/<amp-story standalone [^>]*title="[^"]+" publisher="[^"]+" publisher-logo-src="https:\/\/example\.com\/icons\/logo\.png" poster-portrait-src="https:\/\/example\.com\/stories\/poster\.png">/);
+		expect(JSON.parse(text.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]!).mainEntityOfPage).toBe(`https://example.com${STORY}`);
+		for (const path of ["/icons/logo.png", "/stories/poster.png", "/stories/background.png"]) expect((await env.ASSETS.fetch(`https://example.com${path}`)).headers.get("Content-Type")).toBe("image/png");
+		// AMP's server is allowed here and nowhere else.
+		expect(response.headers.get("Content-Security-Policy")).toContain("https://cdn.ampproject.org");
+		expect((await send("/")).headers.get("Content-Security-Policy") ?? "").not.toContain("ampproject");
+	});
+
 	it("still sends the page when the database fails", async () => {
 		await env.DB.prepare("ALTER TABLE users RENAME TO away").run();
 		try {

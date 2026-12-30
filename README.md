@@ -51,6 +51,10 @@ Workers Builds deploys `main` to the live site and every other branch to a previ
 - Once a UTC day, normally at midnight, everyone's rank and count in each period is saved in `rank_history`. If that fails, the next hour tries again. A user's page shows their last 90 days.
 - A renamed account keeps its entry. A deleted one is removed at its next refresh, with its history.
 
+## The Web Story
+
+`/stories/top-contributors` is an AMP page, which Google can show in Search and Discover. It exists while at least 5 people were active in the past 7 days. If you change it, check it with `pnpm dlx amphtml-validator http://localhost:8787/stories/top-contributors`: Google leaves out a story that isn't valid AMP. Its Content-Security-Policy is its own, as AMP runs from `cdn.ampproject.org`.
+
 ## Staying within D1's free plan
 
 The free plan allows 5 million rows read and 100,000 rows written a day, and D1 refuses to answer beyond that.
@@ -76,6 +80,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/index.ts`: the routes and the schedule.
 - `src/api.ts`: the types of what the API answers.
 - `src/pages.ts`: the pages without JavaScript, for search engines and link previews, and the sitemap.
+- `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 5 counted down, for Google. `scripts/story.html` draws its pictures and says how.
 - `public/`: the pages. Plain JavaScript modules, no build step. Their types are in JSDoc comments, and `tsconfig.public.json` checks them.
 - `public/shared.js`: what the Worker and the browser both need: titles, descriptions and other text, periods, addresses, dates and the streak.
 - `public/countries.js`: the strip of countries that glides under the headline and filters the list.
