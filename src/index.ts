@@ -3,11 +3,11 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { DEFAULT_PERIOD, HOME, isPeriod } from "../public/shared.js";
+import { DEFAULT_PERIOD, HOME, isAward, isPeriod } from "../public/shared.js";
 import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
-import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, SESSION_DAYS, sessionOf, signOut, startSignIn, unlinkEmail } from "./claims";
+import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, SESSION_DAYS, sessionOf, setAward, signOut, startSignIn, unlinkEmail } from "./claims";
 import { isCountry } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
@@ -15,7 +15,7 @@ import { saveRanks } from "./history";
 import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, send, sitemap, userPage } from "./pages";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
-import { addUser, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
+import { addUser, CREATOR, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -166,6 +166,13 @@ app.post("/claim/:action", async (c) => {
 			const email = parseEmail((await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)).email);
 			const problem = email ? await linkEmail(c.env, session, email, originOf(c.req.url)) : "email";
 			return c.redirect(problem ? `/claim?problem=${problem}` : "/claim?sent", 303);
+		}
+		case "award": {
+			if (session.github_id !== CREATOR) return c.redirect("/claim", 303);
+			const { username, award, take } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+			const login = parseLogin(username);
+			if (!login || !isAward(award) || !(await setAward(DB, session, login, award, take === undefined))) return c.redirect("/claim?problem=nobody", 303);
+			return c.redirect(take === undefined ? "/claim?given" : "/claim?taken", 303);
 		}
 		case "stop-weekly":
 			await unlinkEmail(DB, session);

@@ -106,7 +106,7 @@ beforeAll(async () => {
 	await applyD1Migrations(env.DB, (env as unknown as { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).TEST_MIGRATIONS);
 });
 beforeEach(async () => {
-	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers", "claims", "removed", "sessions", "email_links"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers", "claims", "removed", "sessions", "email_links", "awards"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 	accounts = [];
 	asked = [];
 	mails = [];
@@ -1112,6 +1112,33 @@ describe("claiming a profile", () => {
 		await act("remove", cookie);
 		expect((await send("/api/users/ann")).status).toBe(200);
 		expect((await account(cookie)).user).toBeNull();
+	});
+
+	it("lets only the creator give badges", async () => {
+		const creator = { id: 65520537, login: "maker" };
+		accounts.push(creator);
+		const awards = async () => (await get("/api/users/bob")).awards;
+		const { cookie: other } = await signIn(ann);
+		expect(await (await send("/claim", { headers: { Cookie: other } })).text()).not.toContain("Give a badge");
+		await act("award", other, { username: "bob", award: "sponsor" });
+		expect(await awards()).toEqual([]);
+
+		const { cookie } = await signIn(creator);
+		expect(await (await send("/claim", { headers: { Cookie: cookie } })).text()).toContain("Give a badge");
+		expect((await act("award", cookie, { username: "@BOB", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
+		expect((await act("award", cookie, { username: "bob", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
+		expect(await awards()).toEqual(["sponsor"]);
+		expect(await (await send("/users/bob")).text()).toContain("<b>Sponsor</b>");
+		for (const fields of [{ username: "bob", award: "king" }, { username: "nobody", award: "sponsor" }, {}]) expect((await act("award", cookie, fields as Record<string, string>)).headers.get("Location")).toBe("/claim?problem=nobody");
+		expect((await act("award", cookie, { username: "bob", award: "sponsor", take: "1" }, "https://evil.example")).status).toBe(403);
+		expect((await act("award", cookie, { username: "bob", award: "sponsor", take: "1" })).headers.get("Location")).toBe("/claim?taken");
+		expect(await awards()).toEqual([]);
+
+		// Gone with the profile.
+		await act("award", cookie, { username: "ann", award: "early" });
+		expect(await count("awards")).toBe(1);
+		await act("remove", other);
+		expect(await count("awards")).toBe(0);
 	});
 
 	it("never lets a page about one person be kept for another", async () => {

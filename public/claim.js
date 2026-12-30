@@ -1,6 +1,6 @@
 import { api, avatar, claimedMark, h, kpi } from "./dom.js";
 import { globe } from "./mail.js";
-import { CLAIM_TEXT, claimView, PRIVACY_PAGE, SITE, userPath } from "./shared.js";
+import { AWARDS, CLAIM_TEXT, claimView, PRIVACY_PAGE, SITE, userPath } from "./shared.js";
 
 /**
  * @import { Account } from "../src/api"
@@ -39,6 +39,13 @@ export async function claim(params) {
             : form("weekly",
                 h("input", { type: "email", name: "email", required: true, maxlength: 254, placeholder: "you@example.com", autocomplete: "email", "aria-label": "Email address" }),
                 h("button", { class: "btn" }, "Get it"))),
+        user.creator && h("section", {},
+          h("div", {}, h("h2", {}, "Give a badge"), h("p", {}, CLAIM_TEXT.award)),
+          form("award",
+            h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" }),
+            h("select", { name: "award", "aria-label": "Badge" }, Object.entries(AWARDS).map(([award, { name }]) => h("option", { value: award }, name))),
+            h("button", { class: "btn" }, "Give"),
+            h("button", { class: "btn danger", name: "take", value: "1" }, "Take away"))),
         h("details", {},
           h("summary", {}, "Leave the leaderboard"),
           h("p", {}, CLAIM_TEXT.leave),

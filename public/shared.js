@@ -2,7 +2,7 @@
  * What the Worker (src/pages.ts) and the scripts here both need, so that a page says the same before and
  * after they draw it. It runs in both, so nothing in it may touch the document or the Worker's own things.
  *
- * @import { Account, Days, MailProblem, Period, RankDay, Role, UserDetail, UserList } from "../src/api"
+ * @import { Account, Award, Days, MailProblem, Period, RankDay, Role, UserDetail, UserList } from "../src/api"
  */
 
 export const SITE = "GitHub Top Contributors & Top Commits Leaderboard";
@@ -108,10 +108,18 @@ export function longestStreak(counts) {
   return longest;
 }
 
+/** What the creator of the site can give, best first. @type {Record<Award, { icon: "heart" | "star", metal: string, name: string, note: string }>} */
+export const AWARDS = {
+  sponsor: { icon: "heart", metal: "rose", name: "Sponsor", note: "Supports TopContributor" },
+  early: { icon: "star", metal: "violet", name: "Early member", note: "Here from the start" },
+};
+/** @param {unknown} value @returns {value is Award} */
+export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWARDS, value);
+
 /**
- * What someone has earned, best first. Worked out from the profile, so nothing is stored, and a badge goes when the numbers no longer reach it.
+ * What someone was given and has earned, best first. What is earned is worked out from the profile, so it isn't stored, and goes when the numbers no longer reach it.
  * @param {UserDetail} user
- * @returns {{ icon: "crown" | "pin" | "flame" | "commit" | "joined", metal: string, name: string, note: string }[]}
+ * @returns {{ icon: "heart" | "star" | "crown" | "pin" | "flame" | "commit" | "joined", metal: string, name: string, note: string }[]}
  */
 export function badgesOf(user) {
   /** The best of three steps that `value` reaches. @param {number} value @param {number[]} steps */
@@ -128,6 +136,7 @@ export function badgesOf(user) {
   const years = [10, 5, 3];
   const [byStreak, byTotal, byYears] = [step(streak, streaks), step(total.count, totals), step(active.length, years)];
   return [
+    .../** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => AWARDS[award]),
     rank >= 0 && /** @type {const} */ ({ icon: "crown", metal: MEDALS[rank], name: ["Number 1", "Top 3", "Top 10"][rank], note: `Rank ${number(year.rank)} of ${number(user.tracked)} over the past year` }),
     country >= 0 && /** @type {const} */ ({ icon: "pin", metal: MEDALS[country], name: `#${country + 1} in ${countryName(/** @type {string} */ (user.country))}`, note: `Of ${number(user.country_tracked)} people, over the past year` }),
     byStreak >= 0 && /** @type {const} */ ({ icon: "flame", metal: MEDALS[byStreak], name: `${streaks[byStreak]}-day streak`, note: `Longest: ${plural(streak, "day")} in a row` }),
@@ -479,9 +488,9 @@ export const PRIVACY = [
   {
     heading: "If you are on the leaderboard",
     text: [
-      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, followers, number of repositories, join date and contribution counts. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile.",
-      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture and rank history too.",
-      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture and rank history here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
+      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, followers, number of repositories, join date and contribution counts. We also store any badge we gave you. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile.",
+      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture, badges and rank history too.",
+      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture, badges and rank history here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
       "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",
     ],
   },
@@ -515,6 +524,7 @@ const CLAIM_PROBLEMS = {
   busy: "You asked for this a few times already. Try again tomorrow.",
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
+  nobody: "Nobody with that name is on the leaderboard.",
   off: "Signing in isn’t available right now. Try again later.",
 };
 
@@ -522,6 +532,7 @@ const CLAIM_PROBLEMS = {
 export const CLAIM_TEXT = {
   weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
+  award: "Only you see this. The badge shows first on their profile.",
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
@@ -533,5 +544,5 @@ export function claimView({ available, user }, params) {
   if (!user) return { title, error, notice: undefined, heading: "This profile", em: "is mine.", text: "Sign in with GitHub to claim your profile. It gets a mark, and you decide what happens with it. If you aren’t on the leaderboard yet, this adds you." };
   if (!user.listed)
     return { title: "You aren’t listed", error, notice: undefined, heading: "You aren’t", em: "on the list.", text: params.has("removed") ? "Your profile and its history are deleted. It can take up to an hour until every page shows it. Nobody else can add you again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
-  return { title: "Your profile", error, notice: params.has("sent") ? "Check your inbox and confirm. If there is no email, look in the spam folder. We write to an address once a day at most." : undefined, heading: "Hello,", em: `${user.name ?? user.login}.`, text: `@${user.login} is claimed, and everyone can see that it’s yours.` };
+  return { title: "Your profile", error, notice: params.has("given") ? "The badge is given." : params.has("taken") ? "The badge is taken away." : params.has("sent") ? "Check your inbox and confirm. If there is no email, look in the spam folder. We write to an address once a day at most." : undefined, heading: "Hello,", em: `${user.name ?? user.login}.`, text: `@${user.login} is claimed, and everyone can see that it’s yours.` };
 }
