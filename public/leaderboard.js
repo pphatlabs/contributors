@@ -181,7 +181,7 @@ export async function leaderboard(params, { go, openAdd }) {
           /** @type {[Period, string][]} */ (Object.entries(PERIODS)).map(([key, label]) =>
             h("a", { id: `period-${key}`, href: listPath({ period: key, country, q }), "data-stay": true, "aria-current": key === period && "true" }, label))),
         place && h("a", { class: "chosen", href: listPath({ period, q }), "data-stay": true, "aria-label": `Show all countries, not only ${place}` }, flag(country), h("span", {}, place), icon("close")),
-        h("div", { class: "find" }, icon("search"), h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", oninput: search }))),
+        h("div", { class: "find" }, icon("search"), h("input", { id: "search", type: "search", value: q, maxlength: 100, placeholder: "Search users", "aria-label": "Search users by name or username", "aria-keyshortcuts": "/", oninput: search }), h("kbd", { class: "hint", "aria-hidden": "true" }, "/"))),
       h("section", { id: "board", "aria-label": view.label },
         podium.length > 0 && h("ol", { class: "podium", "aria-label": "Top three" }, podium.map(step)),
         h("div", { class: "panel" },

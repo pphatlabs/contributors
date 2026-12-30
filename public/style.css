@@ -169,6 +169,13 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .find { position: relative; flex: 0 1 300px; margin-left: auto; }
 .find .icon { position: absolute; top: calc(50% - 7px); left: 14px; width: 14px; height: 14px; pointer-events: none; }
 .find input { width: 100%; padding-left: 36px; }
+/* The key that jumps here (app.js). Only where there is a keyboard, and only while nothing is typed. */
+.find .hint { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .find input { padding-right: 36px; }
+  .find .hint { position: absolute; top: calc(50% - 10px); right: 10px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); color: var(--faint); font: 500 11px/1 Inter, Kantumruy, system-ui, sans-serif; pointer-events: none; }
+  .find:focus-within .hint, .find input:not(:placeholder-shown) ~ .hint { display: none; }
+}
 .pills { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgb(22 22 24 / 0.68); box-shadow: inset 0 1px 0 rgb(var(--ink) / 0.07), inset 0 0 0 1px rgb(var(--ink) / 0.07); }
 .pills :is(a, button) { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: calc(var(--target) - 4px); padding: 0 13px; border-radius: 999px; color: rgb(226 226 230 / 0.72); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color 150ms ease, color 150ms ease; }
 .pills :is([aria-current], [aria-pressed="true"]) { background: rgb(var(--ink) / 0.1); box-shadow: inset 0 1px 0 rgb(var(--ink) / 0.1), inset 0 0 0 1px rgb(var(--ink) / 0.05); color: var(--text); }
