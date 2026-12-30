@@ -1,0 +1,36 @@
+#!/bin/sh
+# Runs what CI runs, before anything leaves this computer. `pnpm install` turns it on.
+# In an emergency: git push --no-verify
+
+none=true
+while read -r _ local_sha remote_ref _; do
+	case "$local_sha" in *[!0]*) ;; *) continue ;; esac # Deleting a branch needs no checks.
+	none=false
+	if [ "$remote_ref" = refs/heads/main ]; then
+		echo "pre-push: main goes live as soon as it is pushed. Push a branch and open a pull request." >&2
+		exit 1
+	fi
+done
+$none && exit 0
+
+# Git sets these for hooks, and they would confuse any git the checks run.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+logs=$(mktemp -d) || exit 1
+trap 'rm -rf "$logs"' EXIT
+
+echo "pre-push: typecheck, test and build check..." >&2
+pnpm typecheck >"$logs/typecheck" 2>&1 & typecheck=$!
+pnpm test >"$logs/test" 2>&1 & test=$!
+pnpm wrangler deploy --dry-run >"$logs/build" 2>&1 & build=$!
+
+failed=
+wait $typecheck || failed="$failed typecheck"
+wait $test || failed="$failed test"
+wait $build || failed="$failed build"
+
+for name in $failed; do
+	echo "--- $name failed" >&2
+	cat "$logs/$name" >&2
+done
+[ -z "$failed" ] || { echo "pre-push: nothing was pushed. Failed:$failed" >&2; exit 1; }
+echo "pre-push: all passed." >&2
