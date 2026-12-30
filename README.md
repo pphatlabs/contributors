@@ -2,6 +2,75 @@
 
 A leaderboard of GitHub users, ranked by their contributions over 24 hours, 7 days, 1 month, 1 year and all time. Anyone can add a user. One Cloudflare Worker serves the pages and the API, with a D1 database behind it.
 
+## Screenshots
+
+The live site is at [topcontributor.dev](https://topcontributor.dev).
+
+<table>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/home-desktop.webp"><img src="public/screenshots/home-desktop.webp" alt="Leaderboard, on a computer" width="270"></a><br>Leaderboard</td>
+<td align="center" valign="top"><a href="public/screenshots/profile-desktop.webp"><img src="public/screenshots/profile-desktop.webp" alt="Profile, on a computer" width="270"></a><br>Profile</td>
+<td align="center" valign="top"><a href="public/screenshots/claim-signed-in-desktop.webp"><img src="public/screenshots/claim-signed-in-desktop.webp" alt="Your own profile, on a computer" width="270"></a><br>Your own profile</td>
+</tr>
+</table>
+
+<details>
+<summary>The other pages</summary>
+
+<table>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/country-desktop.webp"><img src="public/screenshots/country-desktop.webp" alt="One country, on a computer" width="270"></a><br>One country</td>
+<td align="center" valign="top"><a href="public/screenshots/faq-desktop.webp"><img src="public/screenshots/faq-desktop.webp" alt="FAQ, on a computer" width="270"></a><br>FAQ</td>
+<td align="center" valign="top"><a href="public/screenshots/privacy-desktop.webp"><img src="public/screenshots/privacy-desktop.webp" alt="Privacy policy, on a computer" width="270"></a><br>Privacy policy</td>
+</tr>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/subscribe-desktop.webp"><img src="public/screenshots/subscribe-desktop.webp" alt="Weekly email, on a computer" width="270"></a><br>Weekly email</td>
+<td align="center" valign="top"><a href="public/screenshots/subscribe-confirm-desktop.webp"><img src="public/screenshots/subscribe-confirm-desktop.webp" alt="Confirming an address, on a computer" width="270"></a><br>Confirming an address</td>
+<td align="center" valign="top"><a href="public/screenshots/unsubscribe-desktop.webp"><img src="public/screenshots/unsubscribe-desktop.webp" alt="Unsubscribing, on a computer" width="270"></a><br>Unsubscribing</td>
+</tr>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/claim-desktop.webp"><img src="public/screenshots/claim-desktop.webp" alt="Claiming a profile, on a computer" width="270"></a><br>Claiming a profile</td>
+<td align="center" valign="top"><a href="public/screenshots/claim-email-desktop.webp"><img src="public/screenshots/claim-email-desktop.webp" alt="Confirming a rank by email, on a computer" width="270"></a><br>Confirming a rank by email</td>
+<td align="center" valign="top"><a href="public/screenshots/story-desktop.webp"><img src="public/screenshots/story-desktop.webp" alt="Web Story, on a computer" width="270"></a><br>Web Story</td>
+</tr>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/not-found-desktop.webp"><img src="public/screenshots/not-found-desktop.webp" alt="Page not found, on a computer" width="270"></a><br>Page not found</td>
+</tr>
+</table>
+
+</details>
+
+<details>
+<summary>On a phone</summary>
+
+<table>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/home-mobile.webp"><img src="public/screenshots/home-mobile.webp" alt="Leaderboard, on a phone" width="190"></a><br>Leaderboard</td>
+<td align="center" valign="top"><a href="public/screenshots/profile-mobile.webp"><img src="public/screenshots/profile-mobile.webp" alt="Profile, on a phone" width="190"></a><br>Profile</td>
+<td align="center" valign="top"><a href="public/screenshots/claim-signed-in-mobile.webp"><img src="public/screenshots/claim-signed-in-mobile.webp" alt="Your own profile, on a phone" width="190"></a><br>Your own profile</td>
+<td align="center" valign="top"><a href="public/screenshots/country-mobile.webp"><img src="public/screenshots/country-mobile.webp" alt="One country, on a phone" width="190"></a><br>One country</td>
+</tr>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/faq-mobile.webp"><img src="public/screenshots/faq-mobile.webp" alt="FAQ, on a phone" width="190"></a><br>FAQ</td>
+<td align="center" valign="top"><a href="public/screenshots/privacy-mobile.webp"><img src="public/screenshots/privacy-mobile.webp" alt="Privacy policy, on a phone" width="190"></a><br>Privacy policy</td>
+<td align="center" valign="top"><a href="public/screenshots/subscribe-mobile.webp"><img src="public/screenshots/subscribe-mobile.webp" alt="Weekly email, on a phone" width="190"></a><br>Weekly email</td>
+<td align="center" valign="top"><a href="public/screenshots/subscribe-confirm-mobile.webp"><img src="public/screenshots/subscribe-confirm-mobile.webp" alt="Confirming an address, on a phone" width="190"></a><br>Confirming an address</td>
+</tr>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/unsubscribe-mobile.webp"><img src="public/screenshots/unsubscribe-mobile.webp" alt="Unsubscribing, on a phone" width="190"></a><br>Unsubscribing</td>
+<td align="center" valign="top"><a href="public/screenshots/claim-mobile.webp"><img src="public/screenshots/claim-mobile.webp" alt="Claiming a profile, on a phone" width="190"></a><br>Claiming a profile</td>
+<td align="center" valign="top"><a href="public/screenshots/claim-email-mobile.webp"><img src="public/screenshots/claim-email-mobile.webp" alt="Confirming a rank by email, on a phone" width="190"></a><br>Confirming a rank by email</td>
+<td align="center" valign="top"><a href="public/screenshots/story-mobile.webp"><img src="public/screenshots/story-mobile.webp" alt="Web Story, on a phone" width="190"></a><br>Web Story</td>
+</tr>
+<tr>
+<td align="center" valign="top"><a href="public/screenshots/not-found-mobile.webp"><img src="public/screenshots/not-found-mobile.webp" alt="Page not found, on a phone" width="190"></a><br>Page not found</td>
+</tr>
+</table>
+
+</details>
+
+They are in `public/screenshots/`, from 30 December 2026. They show people on the leaderboard, so replace them if one of those people leaves it.
+
 ## Commands
 
 | Command | What it does |
