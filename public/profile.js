@@ -1,7 +1,7 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { CARD_SIZE, cardSvgPath, levelText, listPath, medalCount, missingUser, number, plural, README_TEXT, README_TITLE, readmeCode, SITE, userPath, userView } from "./shared.js";
+import { CARD_SIZE, cardSvgPath, levelText, listPath, medalCount, missingUser, number, plural, README_TEXT, README_TITLE, readmeCode, readmeView, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -120,12 +120,29 @@ function readme(user) {
     h("h2", {}, README_TITLE),
     h("p", { class: "note" }, README_TEXT),
     h("p", { class: "label" }, "Preview"),
+    preview(user),
+    h("p", { class: "label" }, "Code"),
+    h("div", { class: "code" }, box, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)));
+}
+
+/** The README as GitHub draws it, from the same words as its code. Not headings, so that the page keeps its own outline. @param {UserDetail} user */
+function preview(user) {
+  const { greeting, about, facts, repos, contact } = readmeView(user);
+  return h("div", { class: "doc" },
+    h("p", { class: "h1" }, greeting),
+    h("p", { class: "h2" }, about.heading),
+    h("p", about.missing ? { class: "missing" } : {}, about.text),
+    facts.length > 0 && h("ul", {}, facts.map((fact) => h("li", {}, fact))),
     // Both versions, as GitHub has one for each mode. The page's theme shows one of them.
     h("a", { class: "preview", href: userPath(user.login), "aria-label": "Your card" },
       /** @type {["dark" | "light", string][]} */ ([["dark", "Your card in dark mode"], ["light", "Your card in light mode"]]).map(([theme, alt]) =>
         h("img", { class: theme, src: cardSvgPath(user.login, theme), alt, ...CARD_SIZE, loading: "lazy" }))),
-    h("p", { class: "label" }, "Code"),
-    h("div", { class: "code" }, box, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)));
+    repos.list.length > 0 && [
+      h("p", { class: "h2" }, repos.heading),
+      h("ul", {}, repos.list.map((repo) => h("li", {}, h("a", { href: repo.url, rel: "noopener" }, h("b", {}, repo.name)), repo.description && `: ${repo.description}`, ` · ${repo.about}`))),
+    ],
+    h("p", { class: "h2" }, contact.heading),
+    h("p", { class: "links" }, contact.links.flatMap((link, i) => [i > 0 && " · ", h("a", { href: link.url, rel: "noopener nofollow ugc" }, link.label)])));
 }
 
 /**

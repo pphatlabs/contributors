@@ -186,20 +186,84 @@ export const medalCount = (badges) =>
 export const HOME = "https://topcontributor.dev";
 
 export const README_TITLE = "README for your profile";
-export const README_TEXT = "Copy this into your GitHub profile README. The card updates by itself, follows GitHub’s light or dark mode, and links to this page.";
+export const README_TEXT = "Copy this into your GitHub profile README and make it your own. The card updates by itself, follows GitHub’s light or dark mode, and links to this page.";
+/** In place of a bio, for them to replace. */
+export const README_ABOUT = "Write a few lines about yourself here.";
+
+/** GitHub's names for the kinds of social account, as people know them. Others show their address. */
+const SOCIALS = /** @type {Record<string, string>} */ ({
+  TWITTER: "X", LINKEDIN: "LinkedIn", MASTODON: "Mastodon", BLUESKY: "Bluesky", FACEBOOK: "Facebook", INSTAGRAM: "Instagram",
+  YOUTUBE: "YouTube", TWITCH: "Twitch", REDDIT: "Reddit", NPM: "npm", HOMETOWN: "Hometown",
+});
+
+/**
+ * What a profile README says, for its code and for the preview of it.
+ * @param {Pick<UserDetail, "login" | "name" | "bio" | "company" | "location" | "website" | "top_repos" | "socials">} user
+ */
+export function readmeView(user) {
+  /** @type {{ label: string, url: string }[]} */
+  const links = [{ label: "GitHub", url: `https://github.com/${user.login}` }];
+  // Such as "t.me/ann", for the same address over http and https, and with or without "www." or a last "/".
+  const short = (/** @type {string} */ url) => url.replace(/^https?:\/\/(www\.)?/i, "").replace(/\/$/, "");
+  const add = (/** @type {string} */ label, /** @type {string | null} */ url) => {
+    if (url && !links.some((link) => short(link.url).toLowerCase() === short(url).toLowerCase())) links.push({ label, url });
+  };
+  add("Website", safeLink(user.website));
+  for (const { provider, url } of user.socials) {
+    const link = safeLink(url);
+    if (link) add(SOCIALS[provider] ?? short(link), link);
+  }
+  return {
+    greeting: `Hi, I’m ${user.name?.trim() || user.login}`,
+    about: { heading: "About me", text: user.bio?.trim() || README_ABOUT, missing: !user.bio?.trim() },
+    facts: [user.company?.trim() && `Works at ${user.company.trim()}`, user.location?.trim() && `Based in ${user.location.trim()}`].filter(
+      /** @returns {fact is string} */ (fact) => !!fact,
+    ),
+    repos: {
+      heading: "Top repositories",
+      list: user.top_repos.flatMap((repo) => {
+        const url = safeLink(repo.url);
+        return url ? [{ name: repo.name, url, description: repo.description?.replace(/\s+/g, " ").trim() || "", about: [`★ ${number(repo.stars)}`, ...(repo.language ? [repo.language] : [])].join(" · ") }] : [];
+      }),
+    },
+    contact: { heading: "Contact", links },
+  };
+}
+
+/** A link in Markdown, where a bracket in the label or the address would end it. @param {string} label @param {string} url */
+const mdLink = (label, url) => `[${label.replace(/[[\]]/g, "\\$&")}](${url.replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
+
 /** The card in a README, drawn by src/readme.ts. @param {string} login @param {"dark" | "light"} theme */
 export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=${theme}`;
 /** The card's size, so that the page keeps its place while it loads. */
 export const CARD_SIZE = { width: 860, height: 368 };
-/** What to paste into a GitHub profile README. GitHub picks the version for its own mode. @param {{ login: string }} user */
-export const readmeCode = ({ login }) => [
-  `<a href="${HOME}${userPath(login)}">`,
-  "  <picture>",
-  `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
-  `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
-  "  </picture>",
-  "</a>",
-].join("\n");
+/**
+ * What to paste into a GitHub profile README, in Markdown. GitHub picks the version of the card for its own mode.
+ * @param {Parameters<typeof readmeView>[0]} user
+ */
+export function readmeCode(user) {
+  const { greeting, about, facts, repos, contact } = readmeView(user);
+  const { login } = user;
+  return [
+    `# ${greeting}`,
+    `## ${about.heading}`,
+    about.text,
+    ...(facts.length ? [facts.map((fact) => `- ${fact}`).join("\n")] : []),
+    [
+      `<a href="${HOME}${userPath(login)}">`,
+      "  <picture>",
+      `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
+      `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
+      "  </picture>",
+      "</a>",
+    ].join("\n"),
+    ...(repos.list.length
+      ? [`## ${repos.heading}`, repos.list.map((repo) => `- ${mdLink(`**${repo.name}**`, repo.url)}${repo.description ? `: ${repo.description}` : ""} · ${repo.about}`).join("\n")]
+      : []),
+    `## ${contact.heading}`,
+    contact.links.map((link) => mdLink(link.label, link.url)).join(" · "),
+  ].join("\n\n");
+}
 
 /** @param {Days} days */
 export function monthsOf({ start, counts }) {
@@ -535,7 +599,7 @@ export const PRIVACY = [
   {
     heading: "If you are on the leaderboard",
     text: [
-      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, followers, number of repositories, join date and contribution counts. We also store any badge we gave you. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile.",
+      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge we gave you. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile.",
       "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture, badges and rank history too.",
       "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture, badges and rank history here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
       "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",

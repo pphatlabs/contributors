@@ -483,6 +483,19 @@ h1 + .claimed { width: 24px; height: 24px; }
 .readme .preview img { display: block; width: 100%; height: auto; border-radius: 22px; }
 .readme .preview .light, [data-theme="light"] .readme .preview .dark { display: none; }
 [data-theme="light"] .readme .preview .light { display: block; }
+/* The whole README, drawn the way GitHub draws Markdown. */
+.readme .doc { padding: 22px 24px 24px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); color: var(--body); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.readme .doc > * + * { margin-top: 14px; }
+.readme .doc .h1, .readme .doc .h2 { padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--text); font-weight: 600; line-height: 1.25; }
+.readme .doc .h1 { font-size: 26px; }
+.readme .doc .h2 { margin-top: 24px; font-size: 19px; }
+.readme .doc ul { padding-left: 22px; list-style: disc; }
+.readme .doc li + li { margin-top: 4px; }
+.readme .doc a { color: var(--accent); }
+.readme .doc b { font-weight: 600; }
+.readme .doc .missing { color: var(--faint); font-style: italic; }
+.readme .doc .preview { margin-top: 18px; }
+@media (max-width: 520px) { .readme .doc { padding: 16px; } .readme .doc .h1 { font-size: 22px; } }
 .readme .code { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 16px; background: rgb(0 0 0 / 0.28); box-shadow: inset 0 0 0 1px var(--line); }
 /* Lines wrap anywhere, as the addresses in them are long. Where it is narrow, the button goes under them. */
 .readme pre { flex: 1 1 320px; min-width: 0; padding: 8px 0; border-radius: 8px; }
