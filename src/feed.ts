@@ -2,7 +2,7 @@ import { html, raw } from "hono/html";
 import { countryName, day, plural, userPath } from "../public/shared.js";
 
 /** The RSS feed: the top 10 of each week, from the ranks saved on Mondays. */
-export const FEED = "/feed.xml";
+export const FEED = "/rss.xml";
 const TITLE = "TopContributor: the week’s top GitHub contributors";
 const DESCRIPTION = "Each Monday, the ten people on the leaderboard with the most GitHub contributions in the past 7 days.";
 const TOP = 10;
@@ -75,7 +75,7 @@ ${entries[0] && html`<lastBuildDate>${entries[0].at}</lastBuildDate>
 `}${entries.map(({ date, title, at, text }) => html`<item>
 <title>${title}</title>
 <link>${origin}/</link>
-<guid isPermaLink="false">${origin + FEED}#${date}</guid>
+<guid isPermaLink="false">topcontributor-week-${date}</guid>
 <pubDate>${at}</pubDate>
 <description>${text}</description>
 </item>

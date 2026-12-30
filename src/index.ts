@@ -61,6 +61,8 @@ app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSET
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", ["/faq", "/faq/"], (c) => send(c.env.ASSETS, c.req.url, faqPage()));
 app.get(FEED, async (c) => c.body(await feed(c.env.DB, originOf(c.req.url)), 200, { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=3600" }));
+// Where people and feed readers also look.
+app.on("GET", ["/feed.xml", "/feed", "/rss"], (c) => c.redirect(FEED, 301));
 app.get("/llms.txt", async (c) => c.text(await llms(c.env.DB, originOf(c.req.url)), 200, { "Cache-Control": "public, max-age=3600" }));
 app.get("/favicon.ico", (c) => c.redirect("/icons/favicon.svg", 301));
 app.get("/robots.txt", (c) =>
