@@ -163,7 +163,7 @@ export async function refreshUsers(env: Env, contributors: boolean) {
 			tally.refreshed++;
 		} catch (error) {
 			if (error instanceof NotFound) {
-				await env.DB.prepare("DELETE FROM users WHERE github_id = ?").bind(row.github_id).run();
+				await env.DB.batch(["users", "rank_history"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
 				tally.removed++;
 				console.log(JSON.stringify({ message: "removed: the account no longer exists", login: row.login }));
 				return;

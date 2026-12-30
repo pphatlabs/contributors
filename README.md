@@ -48,7 +48,8 @@ Workers Builds deploys `main` to the live site and every other branch to a previ
 - The two latest years are read on every refresh. Earlier years are read once and kept, because GitHub refuses to answer for many years at once on very active accounts.
 - A user's country is worked out from their GitHub location by `src/country.ts`. If the text doesn't say, they have none. To teach it a place, add it there; users move at their next refresh.
 - `REPO` and `CREATOR` in `src/users.ts` say who gets the Creator and Contributor badges. The contributors are read from GitHub once an hour, so a new one gets the badge within the hour.
-- A renamed account keeps its entry. A deleted one is removed at its next refresh.
+- Once a UTC day, normally at midnight, everyone's rank and count in each period is saved in `rank_history`. If that fails, the next hour tries again. Nothing shows it yet.
+- A renamed account keeps its entry. A deleted one is removed at its next refresh, with its history.
 
 ## Staying within D1's free plan
 
@@ -71,6 +72,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/github.ts`: reads a user from GitHub.
 - `src/board.ts`: everyone on the leaderboard, kept in memory.
 - `src/users.ts`: lists, ranks, adding and refreshing.
+- `src/history.ts`: saves everyone's rank once a day.
 - `src/index.ts`: the routes and the schedule.
 - `src/api.ts`: the types of what the API answers.
 - `src/pages.ts`: the pages without JavaScript, for search engines and link previews, and the sitemap.

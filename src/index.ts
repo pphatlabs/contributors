@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { DEFAULT_PERIOD, isPeriod } from "../public/shared.js";
 import { isCountry } from "./country";
 import { NotFound, RateLimited } from "./github";
+import { saveRanks } from "./history";
 import { listPage, notFound, originOf, send, sitemap, userPage } from "./pages";
 import { addUser, findLogin, getUser, listUsers, parseLogin, refreshUsers } from "./users";
 
@@ -84,7 +85,11 @@ app.onError(async (error, c) => {
 export default {
 	fetch: app.fetch,
 	async scheduled(event, env) {
+		const now = new Date(event.scheduledTime);
+		const hourly = now.getUTCMinutes() < 5;
+		// Before the refresh, which moves people on to the new day one by one.
+		if (hourly) await saveRanks(env.DB, now);
 		// The contributors rarely change, and matching them reads every row, so only the first run of each hour does.
-		await refreshUsers(env, new Date(event.scheduledTime).getUTCMinutes() < 5);
+		await refreshUsers(env, hourly);
 	},
 } satisfies ExportedHandler<Env>;
