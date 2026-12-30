@@ -96,8 +96,9 @@ amp-story-page[active] .digit:nth-last-child(2) i { animation-duration: 1.7s; }
 /* AMP writes the words of the panel's button in black, 32px from the bottom. This makes them a button. */
 .pill { position: absolute; bottom: 15px; left: 50%; width: 152px; height: 34px; margin-left: -76px; border-radius: 17px; background: #fff; }
 /* The panel that a swipe up opens. */
-/* AMP's own boxes, whose corners are much sharper than the cards inside. It insists on its border-radius, so these cut the corners instead. On a phone the panel comes up from the edge, so only its top is round. */
+/* AMP's own boxes, whose corners are much sharper than the cards inside. It insists on its border-radius, so these cut the corners instead. On desktops the outer box scrolls and can be taller than the panel, so the one inside is cut too. On a phone the panel comes up from the edge, so only its top is round. */
 amp-story-page amp-story-page-attachment > div > div > div { clip-path: inset(0 0 -40px round 32px 32px 0 0); }
+amp-story-page amp-story-page-attachment > div { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.4) transparent; }
 .profile { position: relative; min-height: 100%; overflow: hidden; color: #fff; font-family: Inter, Kantumruy, system-ui, sans-serif; }
 .profile .blur { transform: scale(1.5); }
 .profile .shade { background: linear-gradient(#202125, rgba(24, 22, 34, 0.55) 45%, rgba(24, 22, 34, 0.7)); }
@@ -109,7 +110,7 @@ amp-story-page amp-story-page-attachment > div > div > div { clip-path: inset(0 
 .who { display: flex; align-items: center; }
 .who div { flex: 1; min-width: 0; margin-left: 16px; }
 .who amp-img { flex: none; border-radius: 22px; }
-.bio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; margin-top: 16px; overflow: hidden; overflow-wrap: anywhere; }
+.bio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; margin-top: 16px; overflow: hidden; overflow-wrap: anywhere; }
 .facts { margin: 14px 0 0; padding: 0; list-style: none; color: #dedbe8; font-size: 15px; line-height: 1.65; }
 .facts li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cards table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
@@ -118,14 +119,29 @@ amp-story-page amp-story-page-attachment > div > div > div { clip-path: inset(0 
 .cards thead th { padding-top: 0; border: 0; color: #dedbe8; font-size: 14px; }
 .cards td:last-child, .cards .week th, .cards .week td { font-weight: 600; }
 .cards .week th, .cards .week td { color: #ffe08a; }
-.months { display: flex; align-items: flex-end; height: 104px; }
-.months div { flex: 1; min-height: 3px; margin-right: 5px; border-radius: 5px 5px 0 0; background: linear-gradient(#fff, rgba(255, 255, 255, 0.45)); }
+.about { display: flex; flex-direction: column; }
+.stats { display: flex; margin-top: auto; padding-top: 16px; }
+.stats p { flex: 1; min-width: 0; padding: 8px 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.12); color: #dedbe8; font-size: 13px; }
+.stats p + p { margin-left: 10px; }
+.stats b { display: block; color: #fff; font-size: 18px; line-height: 1.3; font-weight: 600; }
+.ranks { display: flex; flex-direction: column; }
+.ranks table { flex: 1; }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; }
+.top h3 { margin: 0 16px 0 0; }
+.top p { color: #dedbe8; font-size: 14px; }
+/* The number stands on the busiest month's bar, and the names hang below the bars. */
+.months { display: flex; align-items: flex-end; justify-content: space-between; height: 80px; margin: 30px 0 22px; }
+.months div { position: relative; flex: 1; max-width: 32px; min-height: 3px; margin-right: 5px; border-radius: 4px 4px 0 0; background: rgba(255, 255, 255, 0.38); }
 .months div:last-child { margin-right: 0; }
-.ends { display: flex; justify-content: space-between; margin-top: 8px; color: #dedbe8; font-size: 14px; }
-.streak { margin-top: 4px; color: #dedbe8; font-size: 14px; }
+.months .most { background: #fff; }
+.months b, .months span { position: absolute; left: 50%; width: 80px; margin-left: -40px; font-size: 13px; line-height: 18px; text-align: center; }
+.months b { bottom: 100%; margin-bottom: 3px; font-weight: 600; }
+.months span { top: 100%; margin-top: 6px; color: #dedbe8; }
 .full { display: block; align-self: end; padding: 13px 20px; border-radius: 25px; background: #fff; color: #14121f; font-size: 16px; line-height: 24px; font-weight: 600; text-align: center; text-decoration: none; }
+/* Too narrow for every name. */
+@media (max-width: 699px) { .months div:nth-child(even) span { display: none; } }
 @media (min-width: 700px) {
-.cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto; grid-gap: 16px 24px; padding: 24px 28px 28px; }
+.cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto; grid-gap: 16px 24px; padding: 20px 24px 24px; }
 .ranks { grid-column: 2; grid-row: 1 / 3; }
 .chart { grid-column: 1 / 3; grid-row: 3; }
 .full { grid-column: 1; grid-row: 2; }
@@ -133,7 +149,7 @@ amp-story-page amp-story-page-attachment > div > div > div { clip-path: none; }
 }
 @media (min-width: 700px) and (min-height: 600px) {
 .cards th, .cards td { padding: 11px 0; }
-amp-story-page amp-story-page-attachment > div { clip-path: inset(0 round 40px); }
+amp-story-page amp-story-page-attachment > div, amp-story-page amp-story-page-attachment > div > div { clip-path: inset(0 round 40px); }
 }
 .ask { max-width: 400px; padding: 36px 28px; }
 .ask h2 { font-size: 48px; line-height: 1.05; }
@@ -191,24 +207,24 @@ const layers = (content: unknown, avatar?: string) => html`<amp-story-grid-layer
 <amp-story-grid-layer template="vertical" class="stage">${content}</amp-story-grid-layer>`;
 
 /** The profile that slides over the page on a swipe up. */
-function panel(user: { login: string; name: string | null; avatar_url: string; country: string | null }, profile: Profile, link: string) {
+function panel(user: { rank: number; login: string; name: string | null; avatar_url: string; country: string | null }, profile: Profile, link: string) {
 	const { counts } = profile.days;
 	const months = monthsOf(profile.days);
 	const most = Math.max(1, ...months.map((month) => month.count));
+	const busiest = months.findIndex((month) => month.count === most);
 	const place = profile.location || (user.country && countryName(user.country));
-	const facts = [place, profile.company, `${plural(profile.followers, "follower")} · ${plural(profile.repos, "public repository", "public repositories")}`, `On GitHub since ${day(profile.joined_at, { month: "long", year: "numeric" })}`];
-	return html`<amp-story-page-attachment layout="nodisplay" theme="dark" cta-text="See the profile" title="@${user.login}"><div class="profile">
+	const facts = [place, profile.company, `On GitHub since ${day(profile.joined_at, { month: "long", year: "numeric" })}`];
+	return html`<amp-story-page-attachment layout="nodisplay" theme="dark" cta-text="See the profile" title="Number ${number(user.rank)} this week"><div class="profile">
 <div class="blur"><amp-img src="${avatarUrl(user.avatar_url, 32)}" layout="fill" object-fit="cover" alt=""></amp-img></div><div class="shade"></div>
 <div class="cards">
 <div class="about"><div class="who"><amp-img src="${avatarUrl(user.avatar_url, 80)}" width="80" height="80" layout="fixed" alt=""></amp-img><div><h2>${user.name ?? user.login}</h2><p>@${user.login}</p></div></div>
 ${profile.bio?.trim() && html`<p class="bio">${profile.bio.trim()}</p>`}
-<ul class="facts">${facts.filter(Boolean).map((fact) => html`<li>${fact}</li>`)}</ul></div>
+<ul class="facts">${facts.filter(Boolean).map((fact) => html`<li>${fact}</li>`)}</ul>
+<div class="stats"><p><b>${number(profile.followers)}</b> ${profile.followers === 1 ? "follower" : "followers"}</p><p><b>${number(profile.repos)}</b> ${profile.repos === 1 ? "public repository" : "public repositories"}</p></div></div>
 <div class="ranks glass"><h3>Contributions and rank</h3>
 <table><thead><tr><th>Period</th><th>Contributions</th><th>Rank</th></tr></thead><tbody>${profile.periods.map(({ period, count, rank }) => html`<tr class="${period === "7d" ? "week" : ""}"><th>${PERIODS[period]}</th><td>${number(count)}</td><td>${number(rank)}</td></tr>`)}</tbody></table></div>
-${months.length > 1 && html`<div class="chart glass"><h3>The past year, month by month</h3>
-<div class="months" role="img" aria-label="${months.map((month) => `${month.name}: ${number(month.count)}`).join(", ")}">${months.map((month) => html`<div style="height: ${Math.round((100 * month.count) / most)}%"></div>`)}</div>
-<p class="ends"><span>${months[0]!.name}</span><span>${months.at(-1)!.name}</span></p>
-<p class="streak">Current streak ${plural(currentStreak(counts), "day")} · longest ${plural(longestStreak(counts), "day")}</p></div>`}
+${months.length > 1 && html`<div class="chart glass"><div class="top"><h3>Contributions by month</h3><p>Current streak ${plural(currentStreak(counts), "day")} · longest ${plural(longestStreak(counts), "day")}</p></div>
+<div class="months" role="img" aria-label="${months.map((month) => `${month.name}: ${number(month.count)}`).join(", ")}">${months.map((month, i) => html`<div class="${i === busiest ? "most" : ""}" style="height: ${Math.round((100 * month.count) / most)}%">${i === busiest && html`<b>${number(month.count)}</b>`}<span>${month.label}</span></div>`)}</div></div>`}
 <a class="full" href="${link}">Open the full profile</a>
 </div></div></amp-story-page-attachment>`;
 }
