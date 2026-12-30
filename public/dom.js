@@ -1,4 +1,4 @@
-import { avatarUrl, CLAIMED, flagOf, ROLES } from "./shared.js";
+import { avatarUrl, CLAIMED, flagOf, listPath, medalOf, number, PERIODS, ROLES } from "./shared.js";
 
 /**
  * @import { Role } from "../src/api"
@@ -128,6 +128,13 @@ export const roleBadge = (role) => role && h("span", { class: `role ${role}`, ti
 
 /** Beside the name of who claimed their profile. @param {boolean} claimed */
 export const claimedMark = (claimed) => claimed && h("span", { class: "claimed", role: "img", "aria-label": "Claimed", title: CLAIMED });
+
+/** Someone's count and rank in one period. @param {import("../src/api").UserDetail["periods"][number]} place @param {number} tracked */
+export const kpi = ({ period, count, rank }, tracked) =>
+  h("div", { class: "kpi" },
+    h("dt", {}, PERIODS[period]),
+    h("dd", {}, number(count)),
+    h("dd", { class: "note" }, h("a", { class: medalOf({ count, rank }), href: listPath({ period }) }, `Rank ${number(rank)} of ${number(tracked)}`)));
 
 /** A bar for a count, next to the highest one. The number is always beside it, so it's hidden from screen readers. @param {number} share */
 export function bar(share) {

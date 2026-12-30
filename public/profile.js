@@ -1,7 +1,7 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, claimedMark, flag, h, icon, roleBadge } from "./dom.js";
+import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { listPath, medalOf, missingUser, number, PERIODS, plural, SITE, userPath, userView } from "./shared.js";
+import { listPath, missingUser, number, plural, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -67,11 +67,7 @@ export async function profile(login, openAdd) {
           h("p", { class: "mine" }, "Is this you? ", h("a", { href: "/claim" }, user.claimed ? "Manage your profile" : "Claim this profile"))),
         h("div", { class: "work" },
           h("dl", { class: "kpis" },
-            user.periods.map(({ period, count, rank }) =>
-              h("div", { class: "kpi" },
-                h("dt", {}, PERIODS[period]),
-                h("dd", {}, number(count)),
-                h("dd", { class: "note" }, h("a", { class: medalOf({ count, rank }), href: listPath({ period }) }, `Rank ${number(rank)} of ${number(user.tracked)}`)))),
+            user.periods.map((place) => kpi(place, user.tracked)),
             h("div", { class: `kpi${streak ? " accent" : ""}` },
               h("dt", {}, "Current streak"),
               h("dd", {}, plural(streak, "day"), streak > 0 && icon("flame")),
