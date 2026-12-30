@@ -108,6 +108,45 @@ export function longestStreak(counts) {
   return longest;
 }
 
+/**
+ * What someone has earned, best first. Worked out from the profile, so nothing is stored, and a badge goes when the numbers no longer reach it.
+ * @param {UserDetail} user
+ * @returns {{ icon: "crown" | "pin" | "flame" | "commit" | "joined", metal: string, name: string, note: string }[]}
+ */
+export function badgesOf(user) {
+  /** The best of three steps that `value` reaches. @param {number} value @param {number[]} steps */
+  const step = (value, steps) => steps.findIndex((least) => value >= least);
+  const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+  const [year, total] = [of("1y"), of("total")];
+  const streak = longestStreak(user.days.counts);
+  const active = Object.entries(user.years).filter(([, count]) => count > 0).map(([label]) => label);
+  const rank = year.count > 0 ? [1, 3, 10].findIndex((most) => year.rank <= most) : -1;
+  // Being first of two says little.
+  const country = year.count > 0 && user.country && user.country_rank && user.country_tracked >= 5 && user.country_rank <= 3 ? user.country_rank - 1 : -1;
+  const streaks = [365, 100, 30];
+  const totals = [50_000, 10_000, 1_000];
+  const years = [10, 5, 3];
+  const [byStreak, byTotal, byYears] = [step(streak, streaks), step(total.count, totals), step(active.length, years)];
+  return [
+    rank >= 0 && /** @type {const} */ ({ icon: "crown", metal: MEDALS[rank], name: ["Number 1", "Top 3", "Top 10"][rank], note: `Rank ${number(year.rank)} of ${number(user.tracked)} over the past year` }),
+    country >= 0 && /** @type {const} */ ({ icon: "pin", metal: MEDALS[country], name: `#${country + 1} in ${countryName(/** @type {string} */ (user.country))}`, note: `Of ${number(user.country_tracked)} people, over the past year` }),
+    byStreak >= 0 && /** @type {const} */ ({ icon: "flame", metal: MEDALS[byStreak], name: `${streaks[byStreak]}-day streak`, note: `Longest: ${plural(streak, "day")} in a row` }),
+    byTotal >= 0 && /** @type {const} */ ({ icon: "commit", metal: MEDALS[byTotal], name: `${number(totals[byTotal])}+ contributions`, note: `${number(total.count)} in total` }),
+    byYears >= 0 && /** @type {const} */ ({ icon: "joined", metal: MEDALS[byYears], name: `${years[byYears]}+ years active`, note: `${active.length} years with contributions` }),
+  ].filter((badge) => badge !== false);
+}
+
+export const HOME = "https://topcontributor.dev";
+
+/** What the badge for READMEs can show. */
+export const README_BADGES = { country: "Country rank", rank: "Rank", streak: "Streak", contributions: "Contributions" };
+/** @typedef {keyof typeof README_BADGES} ReadmeBadge */
+export const README_TEXT = "Show your rank in your GitHub README. It updates by itself and links to this page.";
+/** @param {string} login @param {ReadmeBadge} show */
+export const badgePath = (login, show) => `${userPath(login)}/badge.svg?show=${show}`;
+/** @param {string} login @param {ReadmeBadge} show */
+export const badgeCode = (login, show) => `[![TopContributor](${HOME}${badgePath(login, show)})](${HOME}${userPath(login)})`;
+
 /** @param {Days} days */
 export function monthsOf({ start, counts }) {
   const first = Date.parse(start);
@@ -275,6 +314,7 @@ export function userView(user) {
   return {
     name,
     place,
+    badges: badgesOf(user),
     title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub Commits, Contributions & Rank`,
     description: `${name} made ${plural(year.count, "GitHub commit and contribution", "GitHub commits and contributions")} in the past year, rank ${number(year.rank)} of ${number(user.tracked)} top contributors${place && user.country_rank ? ` (#${number(user.country_rank)} in ${place})` : ""}, and ${number(total.count)} in total${first < 0 ? "" : ` since ${years[first][0]}`}.`,
     path: userPath(user.login),

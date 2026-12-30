@@ -3,8 +3,9 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { DEFAULT_PERIOD, isPeriod } from "../public/shared.js";
+import { DEFAULT_PERIOD, HOME, isPeriod } from "../public/shared.js";
 import type { MailProblem } from "./api";
+import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
 import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, SESSION_DAYS, sessionOf, signOut, startSignIn, unlinkEmail } from "./claims";
 import { isCountry } from "./country";
@@ -18,9 +19,8 @@ import { addUser, findUser, getUser, listUsers, parseLogin, refreshUsers, Remove
 
 const app = new Hono<{ Bindings: Env }>();
 
-/** Where the site was, and where it is now. Search engines would count them as two sites. */
+/** Where the site was. It is at HOME now. Search engines would count them as two sites. */
 const OLD_HOST = "contributors.sophat.workers.dev";
-const HOME = "https://topcontributor.dev";
 
 // Not the API: a page still open at the old address may only ask its own.
 app.use(async (c, next) => {
@@ -88,6 +88,14 @@ app.get("/users/:login/preview.jpg", async (c) => {
 	const picture = await cardOf(c.env, c.req.param("login"), originOf(c.req.url));
 	return picture ? c.body(picture, 200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600" }) : c.redirect("/preview.png", 302);
 });
+app.get("/users/:login/badge.svg", async (c) =>
+	c.body(await badge(c.env.DB, c.req.param("login"), c.req.query("show") ?? ""), 200, {
+		"Content-Type": "image/svg+xml; charset=utf-8",
+		"Cache-Control": "public, max-age=3600",
+		"Content-Security-Policy": "default-src 'none'",
+		"X-Content-Type-Options": "nosniff",
+	}),
+);
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", ["/faq", "/faq/"], (c) => send(c.env.ASSETS, c.req.url, faqPage()));
 app.on("GET", ["/privacy", "/privacy/"], (c) => send(c.env.ASSETS, c.req.url, privacyPage()));

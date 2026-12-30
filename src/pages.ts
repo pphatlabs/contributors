@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, MAIL_STEPS, mailView, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, badgePath, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, MAIL_STEPS, mailView, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_TEXT, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { Account, Period, Role, UserDetail } from "./api";
@@ -305,7 +305,7 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
-	const { name, place, title, description, path, website, streak, years, months, ...text } = userView(user);
+	const { name, place, title, description, path, website, streak, years, months, badges, ...text } = userView(user);
 	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
 
 	return {
@@ -372,10 +372,12 @@ ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <p class="actions"><a class="btn primary" href="https://github.com/${user.login}" rel="noopener">View on GitHub</a>${website && html`<a class="btn" href="${website}" rel="noopener nofollow ugc">Website</a>`}</p>
 <ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><p class="mine">Is this you? <a href="/claim">${user.claimed ? "Manage your profile" : "Claim this profile"}</a></p></section>
 <div class="work"><dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
+${badges.length > 0 && html`<section class="card"><h2>Badges</h2><ul class="earned">${badges.map(({ metal, name, note }) => html`<li class="${metal}"><i aria-hidden="true"></i><span><b>${name}</b><small>${note}</small></span></li>`)}</ul></section>`}
 <section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
 <section class="card words"><h2>${text.about.heading}</h2>${text.about.text.map((line) => html`<p>${line}</p>`)}</section>
 ${user.nearby.users.length > 0 && html`<section class="card near"><div class="card-top"><h2>${text.nearby}</h2><p class="note">Contributions in the past year</p></div><ul>${user.nearby.users.map((other) => html`<li><a href="${userPath(other.login)}">${avatar(other.avatar_url, 36)}<span><b>${other.name ?? other.login}</b><small>Rank ${number(other.rank)} · ${number(other.count)}</small></span></a></li>`)}</ul></section>`}
+<section class="card readme"><h2>Badge for your README</h2><p class="note">${README_TEXT}</p><img src="${badgePath(user.login, user.country ? "country" : "rank")}" alt="" height="28" loading="lazy"></section>
 <p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p></div></div>`,
 	};
 }

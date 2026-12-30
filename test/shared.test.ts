@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestRank, currentStreak, listPath, longestStreak, medalOf, monthsOf, rankNote, safeLink } from "../public/shared.js";
+import { badgeCode, badgesOf, bestRank, currentStreak, listPath, longestStreak, medalOf, monthsOf, rankNote, safeLink } from "../public/shared.js";
 
 describe("what the Worker and the browser share", () => {
 	it("leaves the defaults out of an address", () => {
@@ -15,6 +15,27 @@ describe("what the Worker and the browser share", () => {
 		expect(currentStreak([])).toBe(0);
 		expect(longestStreak([1, 1, 0, 1, 1, 1, 0])).toBe(3);
 		expect(longestStreak([])).toBe(0);
+	});
+
+	it("gives badges for what the numbers reach", () => {
+		const user = (year: number, rank: number, streak: number, total: number, years: number, country_rank = 1, country_tracked = 5) =>
+			({
+				tracked: 120, country: "KH", country_rank, country_tracked,
+				periods: [{ period: "1y", count: year, rank }, { period: "total", count: total, rank: 1 }],
+				days: { start: "2026-01-01", counts: [0, ...Array(streak).fill(1)] },
+				years: Object.fromEntries(Array.from({ length: years }, (_, i) => [2010 + i, 1])),
+			}) as unknown as Parameters<typeof badgesOf>[0];
+		const names = (...of: Parameters<typeof user>) => badgesOf(user(...of)).map(({ metal, name }) => `${metal} ${name}`);
+		expect(names(9, 1, 365, 50_000, 10)).toEqual(["gold Number 1", "gold #1 in Cambodia", "gold 365-day streak", "gold 50,000+ contributions", "gold 10+ years active"]);
+		expect(names(9, 10, 364, 49_999, 9, 3)).toEqual(["bronze Top 10", "bronze #3 in Cambodia", "silver 100-day streak", "silver 10,000+ contributions", "silver 5+ years active"]);
+		expect(names(9, 11, 29, 999, 2, 4)).toEqual([]);
+		// First among too few people, or for doing nothing.
+		expect(names(9, 11, 0, 0, 0, 1, 4)).toEqual([]);
+		expect(names(0, 1, 0, 0, 0)).toEqual([]);
+	});
+
+	it("writes the code for a README", () => {
+		expect(badgeCode("ann", "country")).toBe("[![TopContributor](https://topcontributor.dev/users/ann/badge.svg?show=country)](https://topcontributor.dev/users/ann)");
 	});
 
 	it("adds up days by UTC month", () => {

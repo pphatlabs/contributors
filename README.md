@@ -62,6 +62,11 @@ A shared link to a profile shows a picture of that person's rank, contributions,
 - After a change to the design, raise `DESIGN`, so that every picture is drawn again.
 - Previews don't draw any and always show the site's picture. `pnpm dev` draws them with a Chrome of its own.
 
+## Badges
+
+- A profile shows what someone has earned: rank, rank in the country, longest streak, contributions and years active. `badgesOf` in `public/shared.js` has the steps. They are worked out from the numbers on each visit, so nothing is stored, and a badge goes when the numbers no longer reach it.
+- `/users/:login/badge.svg` is a live badge for a README, drawn by `src/badge.ts`. `show` is `country` (the default), `rank`, `streak` or `contributions`. The profile page has the code to copy. GitHub keeps its own copy for a while, so it can be some hours old there.
+
 ## The Web Story
 
 `/stories/top-contributors` is an AMP page, which Google can show in Search and Discover. It exists while at least 10 people were active in the past 7 days. If you change it, check it with `pnpm dlx amphtml-validator http://localhost:8787/stories/top-contributors`: Google leaves out a story that isn't valid AMP. Its Content-Security-Policy is its own, as AMP runs from `cdn.ampproject.org`.
@@ -120,6 +125,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/feed.ts`: the RSS feed at `/rss.xml`, with one entry a week from the ranks saved on Mondays.
 - `src/subscribers.ts`: subscribing, and sending the weekly email. `src/mail.ts` is what the emails look like.
 - `src/claims.ts`: signing in with GitHub, and what people can do with their own profile. `public/claim.js` is the page.
+- `src/badge.ts`: the badge for READMEs.
 - `src/card.ts`: the picture that a shared link to a profile shows.
 - `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 10 counted down, for Google. `scripts/story.html` draws its pictures and says how.
 - `public/faq.js`: the FAQ at `/faq`. Its questions are in `public/shared.js`. `/llms.txt`, which tells AI assistants about the site, repeats them, so a change to how counting works needs a change there.

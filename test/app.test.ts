@@ -1298,3 +1298,23 @@ describe("pictures of profiles", () => {
 		expect((await picture("ann")).status).toBe(302);
 	});
 });
+
+describe("badges for READMEs", () => {
+	const text = async (path: string) => (await (await send(path)).text()).match(/<title>(.*?)<\/title>/)![1];
+
+	it("shows live numbers, and says so if someone isn't listed", async () => {
+		accounts = [{ id: 1, login: "Ann", days: [5, 7], location: "Phnom Penh, Cambodia" }, { id: 2, login: "bob", days: [90] }];
+		for (const { login } of accounts) await submit(login);
+		const response = await send("/users/ann/badge.svg");
+		expect(response.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
+		expect(response.headers.get("Cache-Control")).toBe("public, max-age=3600");
+		expect(await response.text()).toContain('aria-label="TopContributor: #1 in Cambodia"');
+		expect(await text("/users/ann/badge.svg?show=rank")).toBe("TopContributor: #2 of 2");
+		expect(await text("/users/ann/badge.svg?show=streak")).toBe("TopContributor: 2-day streak");
+		expect(await text("/users/ann/badge.svg?show=contributions")).toBe("TopContributor: 12 contributions in a year");
+		// Without a country.
+		expect(await text("/users/bob/badge.svg?show=country")).toBe("TopContributor: #1 of 2");
+		expect(await text("/users/%3Cb%3E/badge.svg")).toBe("TopContributor: not on the list");
+		expect(await (await send("/users/bob")).text()).toContain('src="/users/bob/badge.svg?show=rank"');
+	});
+});
