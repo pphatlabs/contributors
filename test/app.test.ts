@@ -705,14 +705,14 @@ describe("pages", () => {
 
 		accounts.push(...[1, 2, 3, 4, 5, 6].map((n) => ({ id: 900 + n, login: `story${n}`, days: [1000 * n], location: n > 3 ? "Japan" : "Cambodia" })));
 		for (let n = 1; n <= 6; n++) expect((await submit(`story${n}`)).status).toBe(201);
-		await env.DB.prepare("UPDATE users SET name = ?1 WHERE login = 'story6'").bind(evil).run();
+		await env.DB.prepare("UPDATE users SET name = ?1, bio = ?1, company = ?1, location = ?1 WHERE login = 'story6'").bind(evil).run();
 		expect(await listed()).toBe(true);
 
 		const response = await send(STORY);
 		const text = await response.text();
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toContain("text/html");
-		expect([...text.matchAll(/@(story\d)/g)].map((match) => match[1])).toEqual(["story2", "story3", "story4", "story5", "story6"]);
+		expect([...new Set([...text.matchAll(/@(story\d)/g)].map((match) => match[1]))]).toEqual(["story2", "story3", "story4", "story5", "story6"]);
 		expect(text).toContain('aria-label="6,000"><span class="digit first6"><i>6</i></span><span>,</span><span class="digit d0"><i>0</i></span>');
 		expect(text).toMatch(/width: 100%"><\/div><p>Japan<\/p><p class="big roll " role="img" aria-label="1\d,\d{3}">/);
 		expect(text).not.toContain("<script>alert");
@@ -726,6 +726,19 @@ describe("pages", () => {
 		// AMP's server is allowed here and nowhere else.
 		expect(response.headers.get("Content-Security-Policy")).toContain("https://cdn.ampproject.org");
 		expect((await send("/")).headers.get("Content-Security-Policy") ?? "").not.toContain("ampproject");
+
+		// A swipe up shows the profile, or leads to it if the profiles can't be read.
+		expect(text.match(/<amp-story-page-attachment /g)).toHaveLength(5);
+		expect(text).toContain('<tr class="week"><th>7 days</th><td>6,000</td><td>1</td></tr>');
+		expect(text).toContain('<a class="full" href="https://example.com/users/story6">');
+		await env.DB.prepare("ALTER TABLE users RENAME TO away").run();
+		try {
+			const without = await (await ask(STORY)).text();
+			expect(without).not.toContain("<amp-story-page-attachment ");
+			expect(without).toContain('<amp-story-page-outlink layout="nodisplay"><a href="https://example.com/users/story6">');
+		} finally {
+			await env.DB.prepare("ALTER TABLE away RENAME TO users").run();
+		}
 	});
 
 	it("still sends the page when the database fails", async () => {

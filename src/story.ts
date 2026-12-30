@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
-import { avatarUrl, countryName, number, plural, userPath } from "../public/shared.js";
-import { listUsers } from "./users";
+import { avatarUrl, countryName, currentStreak, day, longestStreak, monthsOf, number, PERIODS, plural, userPath } from "../public/shared.js";
+import { listUsers, profilesOf, type Profile } from "./users";
 
 /**
  * The Web Story for Google: the week's top contributors, counted down. It is an AMP page, with AMP's own rules
@@ -93,6 +93,48 @@ amp-story-page[active] .digit:nth-last-child(2) i { animation-duration: 1.7s; }
 .bar { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.26)); }
 .land p { position: relative; font-size: 19px; font-weight: 600; }
 .land .big { margin-top: 4px; color: #fff; font-size: 48px; line-height: 1.1; letter-spacing: -0.045em; }
+/* AMP writes the words of the panel's button in black, 32px from the bottom. This makes them a button. */
+.pill { position: absolute; bottom: 15px; left: 50%; width: 152px; height: 34px; margin-left: -76px; border-radius: 17px; background: #fff; }
+/* The panel that a swipe up opens. */
+/* AMP's own boxes, whose corners are much sharper than the cards inside. It insists on its border-radius, so these cut the corners instead. On a phone the panel comes up from the edge, so only its top is round. */
+amp-story-page amp-story-page-attachment > div > div > div { clip-path: inset(0 0 -40px round 32px 32px 0 0); }
+.profile { position: relative; min-height: 100%; overflow: hidden; color: #fff; font-family: Inter, Kantumruy, system-ui, sans-serif; }
+.profile .blur { transform: scale(1.5); }
+.profile .shade { background: linear-gradient(#202125, rgba(24, 22, 34, 0.55) 45%, rgba(24, 22, 34, 0.7)); }
+.cards { position: relative; display: grid; grid-gap: 14px; max-width: 800px; margin: 0 auto; padding: 20px 20px 40px; }
+.cards > * { min-width: 0; }
+.cards .glass { padding: 18px 20px; border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.cards h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 26px; overflow: hidden; }
+.cards h3 { margin: 0 0 8px; font-size: 16px; line-height: 1.4; font-weight: 600; }
+.who { display: flex; align-items: center; }
+.who div { flex: 1; min-width: 0; margin-left: 16px; }
+.who amp-img { flex: none; border-radius: 22px; }
+.bio { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; margin-top: 16px; overflow: hidden; overflow-wrap: anywhere; }
+.facts { margin: 14px 0 0; padding: 0; list-style: none; color: #dedbe8; font-size: 15px; line-height: 1.65; }
+.facts li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cards table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.cards th, .cards td { padding: 7px 0; border-top: 1px solid rgba(255, 255, 255, 0.16); font-weight: 400; text-align: right; }
+.cards th:first-child { text-align: left; }
+.cards thead th { padding-top: 0; border: 0; color: #dedbe8; font-size: 14px; }
+.cards td:last-child, .cards .week th, .cards .week td { font-weight: 600; }
+.cards .week th, .cards .week td { color: #ffe08a; }
+.months { display: flex; align-items: flex-end; height: 104px; }
+.months div { flex: 1; min-height: 3px; margin-right: 5px; border-radius: 5px 5px 0 0; background: linear-gradient(#fff, rgba(255, 255, 255, 0.45)); }
+.months div:last-child { margin-right: 0; }
+.ends { display: flex; justify-content: space-between; margin-top: 8px; color: #dedbe8; font-size: 14px; }
+.streak { margin-top: 4px; color: #dedbe8; font-size: 14px; }
+.full { display: block; align-self: end; padding: 13px 20px; border-radius: 25px; background: #fff; color: #14121f; font-size: 16px; line-height: 24px; font-weight: 600; text-align: center; text-decoration: none; }
+@media (min-width: 700px) {
+.cards { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: 1fr auto auto; grid-gap: 16px 24px; padding: 24px 28px 28px; }
+.ranks { grid-column: 2; grid-row: 1 / 3; }
+.chart { grid-column: 1 / 3; grid-row: 3; }
+.full { grid-column: 1; grid-row: 2; }
+amp-story-page amp-story-page-attachment > div > div > div { clip-path: none; }
+}
+@media (min-width: 700px) and (min-height: 600px) {
+.cards th, .cards td { padding: 11px 0; }
+amp-story-page amp-story-page-attachment > div { clip-path: inset(0 round 40px); }
+}
 .ask { max-width: 400px; padding: 36px 28px; }
 .ask h2 { font-size: 48px; line-height: 1.05; }
 .ask p { margin-top: 18px; font-size: 18px; }
@@ -148,11 +190,39 @@ const layers = (content: unknown, avatar?: string) => html`<amp-story-grid-layer
 }</div></amp-story-grid-layer>
 <amp-story-grid-layer template="vertical" class="stage">${content}</amp-story-grid-layer>`;
 
+/** The profile that slides over the page on a swipe up. */
+function panel(user: { login: string; name: string | null; avatar_url: string; country: string | null }, profile: Profile, link: string) {
+	const { counts } = profile.days;
+	const months = monthsOf(profile.days);
+	const most = Math.max(1, ...months.map((month) => month.count));
+	const place = profile.location || (user.country && countryName(user.country));
+	const facts = [place, profile.company, `${plural(profile.followers, "follower")} · ${plural(profile.repos, "public repository", "public repositories")}`, `On GitHub since ${day(profile.joined_at, { month: "long", year: "numeric" })}`];
+	return html`<amp-story-page-attachment layout="nodisplay" theme="dark" cta-text="See the profile" title="@${user.login}"><div class="profile">
+<div class="blur"><amp-img src="${avatarUrl(user.avatar_url, 32)}" layout="fill" object-fit="cover" alt=""></amp-img></div><div class="shade"></div>
+<div class="cards">
+<div class="about"><div class="who"><amp-img src="${avatarUrl(user.avatar_url, 80)}" width="80" height="80" layout="fixed" alt=""></amp-img><div><h2>${user.name ?? user.login}</h2><p>@${user.login}</p></div></div>
+${profile.bio?.trim() && html`<p class="bio">${profile.bio.trim()}</p>`}
+<ul class="facts">${facts.filter(Boolean).map((fact) => html`<li>${fact}</li>`)}</ul></div>
+<div class="ranks glass"><h3>Contributions and rank</h3>
+<table><thead><tr><th>Period</th><th>Contributions</th><th>Rank</th></tr></thead><tbody>${profile.periods.map(({ period, count, rank }) => html`<tr class="${period === "7d" ? "week" : ""}"><th>${PERIODS[period]}</th><td>${number(count)}</td><td>${number(rank)}</td></tr>`)}</tbody></table></div>
+${months.length > 1 && html`<div class="chart glass"><h3>The past year, month by month</h3>
+<div class="months" role="img" aria-label="${months.map((month) => `${month.name}: ${number(month.count)}`).join(", ")}">${months.map((month) => html`<div style="height: ${Math.round((100 * month.count) / most)}%"></div>`)}</div>
+<p class="ends"><span>${months[0]!.name}</span><span>${months.at(-1)!.name}</span></p>
+<p class="streak">Current streak ${plural(currentStreak(counts), "day")} · longest ${plural(longestStreak(counts), "day")}</p></div>`}
+<a class="full" href="${link}">Open the full profile</a>
+</div></div></amp-story-page-attachment>`;
+}
+
 /** The story, or nothing if too few people were active. */
 export async function story(db: D1Database, origin: string): Promise<Response | undefined> {
 	const list = await listUsers(db, { period: "7d", search: "", page: 1, country: "" });
 	const top = list.users.filter((user) => user.count > 0).slice(0, TOP);
 	if (top.length < TOP) return;
+	// Without the profiles, a swipe up leads to the user's page instead.
+	const profiles = await profilesOf(db, top.map((user) => user.login)).catch((error) => {
+		console.error(JSON.stringify({ message: "story profiles not read", error: String(error) }));
+		return new Map<string, Profile>();
+	});
 	const countries = list.countries.filter((group) => group.count > 0).slice(0, 3);
 	const url = origin + STORY;
 	const poster = `${origin}/stories/poster.png`;
@@ -199,14 +269,14 @@ ${STYLE}
 ${layers(html`<div class="page"><div class="deck" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="glass">${TOP}</b></div>
 <div class="title"><h1>Top GitHub contributors <em>this week</em></h1><p>${plural(list.tracked, "user")} from ${plural(list.countries.length, "country", "countries")}. Here are the top ${TOP}.</p></div></div>`)}
 </amp-story-page>
-${top.toReversed().map((user, i) => html`<amp-story-page id="place-${TOP - i}">
+${top.toReversed().map((user, i) => ({ user, i, profile: profiles.get(user.login), link: origin + userPath(user.login) })).map(({ user, i, profile, link }) => html`<amp-story-page id="place-${TOP - i}">
 ${layers(html`<div class="page ${user.rank === 1 ? "first" : ""}"><div class="photo"><div><amp-img src="${avatarUrl(user.avatar_url, 230)}" layout="fill" object-fit="cover" alt="${user.name ?? user.login}"></amp-img></div></div>
 <div class="card glass"><p class="rank">Number ${number(user.rank)}</p>
 <h2>${user.name ?? user.login}</h2>
 <p>@${user.login}${user.country && ` · ${countryName(user.country)}`}</p>
 ${rolling(user.count, "count")}
-<p>${user.count === 1 ? "contribution" : "contributions"} in the past 7 days</p></div></div>`, user.avatar_url)}
-<amp-story-page-outlink layout="nodisplay"><a href="${origin + userPath(user.login)}">See the profile</a></amp-story-page-outlink>
+<p>${user.count === 1 ? "contribution" : "contributions"} in the past 7 days</p></div></div>${profile && html`<div class="pill"></div>`}`, user.avatar_url)}
+${profile ? panel(user, profile, link) : html`<amp-story-page-outlink layout="nodisplay"><a href="${link}">See the profile</a></amp-story-page-outlink>`}
 </amp-story-page>
 `)}${countries.length > 1 && html`<amp-story-page id="countries">
 ${layers(html`<div class="page list"><h2 class="bare">The busiest <em>countries</em></h2>${countries.map((group) => html`<div class="land glass"><div class="bar" style="width: ${Math.round((100 * group.count) / countries[0]!.count)}%"></div><p>${countryName(group.country)}</p>${rolling(group.count, "big")}</div>`)}</div>`)}
