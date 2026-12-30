@@ -20,7 +20,7 @@
   --bad: #ff9a90;
   --ring: inset 0 0 0 1px var(--rule), inset 0 -1px 0 0 var(--rule), inset 0 1px 0 0 rgb(var(--ink) / 0.04);
   /* Surfaces a step above the cards, the see-through bars, and tooltips. */
-  --raised: var(--raised);
+  --raised: #242424;
   --glass: 24 24 24;
   --shade: 18 21 27;
   --tip: #2a2a2a;
