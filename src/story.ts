@@ -35,6 +35,8 @@ const BOILERPLATE = raw(
 	`<style amp-boilerplate>body{-webkit-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-moz-animation:-amp-start 8s steps(1,end) 0s 1 normal both;-ms-animation:-amp-start 8s steps(1,end) 0s 1 normal both;animation:-amp-start 8s steps(1,end) 0s 1 normal both}@-webkit-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-moz-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-ms-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@-o-keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}@keyframes -amp-start{from{visibility:hidden}to{visibility:visible}}</style><noscript><style amp-boilerplate>body{-webkit-animation:none;-moz-animation:none;-ms-animation:none;animation:none}</style></noscript>`,
 );
 
+const strip = (name: string, before: number[]) => `.${name} { --steps: ${before.length}; }\n.${name} i::before { content: "${before.join("\\a ")}"; }\n`;
+
 const STYLE = raw(`<style amp-custom>
 @font-face { font-family: Inter; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Kantumruy; src: url(/fonts/kantumruy-pro-khmer-wght-normal.woff2) format("woff2"); font-weight: 100 700; font-display: swap; unicode-range: U+1780-17FF, U+19E0-19FF; }
@@ -65,6 +67,18 @@ p { color: #f0eef6; font-size: 16px; line-height: 1.4; }
 .rank { color: #fff; font-size: 17px; font-weight: 600; }
 .first .rank { color: #ffe08a; }
 .count { margin-top: auto; color: #fff; font-size: 84px; line-height: 1.05; font-weight: 600; letter-spacing: -0.055em; }
+.count.long { font-size: 72px; }
+/* Each digit ends a strip of the digits before it, and the strip rolls up when the page opens. The first digit climbs from 0 to itself. The others go round once more. */
+.roll { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.digit { display: inline-block; height: 1.1em; line-height: 1.1; clip-path: inset(0 -0.1em); }
+.digit i { position: relative; display: block; font-style: normal; }
+.digit i::before { position: absolute; right: 0; bottom: 100%; left: 0; white-space: pre; }
+${Array.from({ length: 10 }, (_, d) => strip(`d${d}`, [...Array(10).keys(), ...Array(d).keys()]) + strip(`first${d}`, [...Array(d).keys()])).join("")}
+amp-story-page[active] .digit i { animation: roll 1.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+amp-story-page[active] .digit:nth-last-child(1) i { animation-duration: 2s; }
+amp-story-page[active] .digit:nth-last-child(2) i { animation-duration: 1.7s; }
+@keyframes roll { from { transform: translateY(calc(var(--steps) * 1.1em)); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { amp-story-page[active] .digit i { animation: none; } }
 .deck { position: relative; flex: none; width: 310px; height: 384px; }
 .deck i { position: absolute; box-sizing: border-box; height: 14px; border: 1px solid rgba(255, 255, 255, 0.35); border-bottom: 0; border-radius: 14px 14px 0 0; background: rgba(255, 255, 255, 0.14); }
 .deck i:nth-child(1) { top: 0; right: 48px; left: 48px; }
@@ -88,6 +102,7 @@ p { color: #f0eef6; font-size: 16px; line-height: 1.4; }
 .photo div { width: 204px; height: 204px; }
 .card { height: 330px; padding: 20px 24px; }
 .count { font-size: 68px; }
+.count.long { font-size: 60px; }
 .deck { width: 260px; height: 300px; }
 .deck b { font-size: 210px; }
 .title { margin-top: 28px; }
@@ -110,7 +125,7 @@ p, .ask p, .land p { font-size: 14px; }
 .photo div { width: 224px; height: 224px; border-radius: 30px; }
 .card { width: 320px; height: 236px; margin-left: 16px; padding: 16px 20px; border-radius: 28px; }
 .card h2 { margin: 4px 0; }
-.count { font-size: 52px; }
+.count, .count.long { font-size: 52px; }
 .deck { width: 200px; height: 236px; }
 .deck b { font-size: 150px; }
 .title { width: 300px; margin-left: 36px; }
@@ -119,6 +134,11 @@ p, .ask p, .land p { font-size: 14px; }
 .ask { padding: 24px; }
 }
 </style>`);
+
+/** A number whose digits roll up from 0. The digits themselves are the real number. */
+const rolling = (count: number, name: string) => html`<p class="${name} roll ${count > 99_999 ? "long" : ""}" role="img" aria-label="${number(count)}">${[...number(count)].map((char, i) =>
+	/\d/.test(char) ? html`<span class="digit ${i ? "d" : "first"}${char}"><i>${char}</i></span>` : html`<span>${char}</span>`,
+)}</p>`;
 
 /** A page of the story. The background is the site's own picture, or a person's photo. */
 const layers = (content: unknown, avatar?: string) => html`<amp-story-grid-layer template="fill"><div class="back">${
@@ -184,12 +204,12 @@ ${layers(html`<div class="page ${user.rank === 1 ? "first" : ""}"><div class="ph
 <div class="card glass"><p class="rank">Number ${number(user.rank)}</p>
 <h2>${user.name ?? user.login}</h2>
 <p>@${user.login}${user.country && ` · ${countryName(user.country)}`}</p>
-<p class="count" animate-in="fly-in-bottom" animate-in-duration="0.5s">${number(user.count)}</p>
+${rolling(user.count, "count")}
 <p>${user.count === 1 ? "contribution" : "contributions"} in the past 7 days</p></div></div>`, user.avatar_url)}
 <amp-story-page-outlink layout="nodisplay"><a href="${origin + userPath(user.login)}">See the profile</a></amp-story-page-outlink>
 </amp-story-page>
 `)}${countries.length > 1 && html`<amp-story-page id="countries">
-${layers(html`<div class="page list"><h2 class="bare">The busiest <em>countries</em></h2>${countries.map((group) => html`<div class="land glass"><div class="bar" style="width: ${Math.round((100 * group.count) / countries[0]!.count)}%"></div><p>${countryName(group.country)}</p><p class="big">${number(group.count)}</p></div>`)}</div>`)}
+${layers(html`<div class="page list"><h2 class="bare">The busiest <em>countries</em></h2>${countries.map((group) => html`<div class="land glass"><div class="bar" style="width: ${Math.round((100 * group.count) / countries[0]!.count)}%"></div><p>${countryName(group.country)}</p>${rolling(group.count, "big")}</div>`)}</div>`)}
 </amp-story-page>
 `}<amp-story-page id="end">
 ${layers(html`<div class="page"><div class="ask glass"><h2>Where do <em>you stand?</em></h2><p>Add your GitHub username and see your rank. The board is open to everyone.</p></div></div>`)}
