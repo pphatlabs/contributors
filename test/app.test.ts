@@ -697,14 +697,18 @@ describe("pages", () => {
 		expect((await read("/")).status).toBe(200);
 	});
 
-	it("counts down the week's top 5 in a Web Story, once five people were active", async () => {
+	it("counts down the week's top 10 in a Web Story, once ten people were active", async () => {
 		const STORY = "/stories/top-contributors";
 		const listed = async () => (await (await send("/sitemap.xml")).text()).includes(STORY);
 		expect((await send(STORY)).status).toBe(404);
 		expect(await listed()).toBe(false);
 
-		accounts.push(...[1, 2, 3, 4, 5, 6].map((n) => ({ id: 900 + n, login: `story${n}`, days: [1000 * n], location: n > 3 ? "Japan" : "Cambodia" })));
-		for (let n = 1; n <= 6; n++) expect((await submit(`story${n}`)).status).toBe(201);
+		accounts.push(...Array.from({ length: 11 }, (_, i) => i + 1).map((n) => ({ id: 900 + n, login: `story${n}`, days: [1000 * n], location: n > 3 ? "Japan" : "Cambodia" })));
+		for (let n = 1; n <= 11; n++) {
+			// Fewer than ten people are too few.
+			if (n === 6) expect((await send(STORY)).status).toBe(404);
+			expect((await submit(`story${n}`)).status).toBe(201);
+		}
 		await env.DB.prepare("UPDATE users SET name = ?1, bio = ?1, company = ?1, location = ?1 WHERE login = 'story6'").bind(evil).run();
 		expect(await listed()).toBe(true);
 
@@ -712,9 +716,9 @@ describe("pages", () => {
 		const text = await response.text();
 		expect(response.status).toBe(200);
 		expect(response.headers.get("Content-Type")).toContain("text/html");
-		expect([...new Set([...text.matchAll(/@(story\d)/g)].map((match) => match[1]))]).toEqual(["story2", "story3", "story4", "story5", "story6"]);
+		expect([...new Set([...text.matchAll(/@(story\d+)/g)].map((match) => match[1]))]).toEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `story${n}`));
 		expect(text).toContain('aria-label="6,000"><span class="digit first6"><i>6</i></span><span>,</span><span class="digit d0"><i>0</i></span>');
-		expect(text).toMatch(/width: 100%"><\/div><p>Japan<\/p><p class="big roll " role="img" aria-label="1\d,\d{3}">/);
+		expect(text).toMatch(/width: 100%"><\/div><p>Japan<\/p><p class="big roll " role="img" aria-label="\d\d,\d{3}">/);
 		expect(text).not.toContain("<script>alert");
 		expect(text).not.toContain("<img");
 		// What Google and AMP ask of a story.
@@ -728,12 +732,12 @@ describe("pages", () => {
 		expect((await send("/")).headers.get("Content-Security-Policy") ?? "").not.toContain("ampproject");
 
 		// Every page but the last moves on by itself.
-		expect(text.match(/<amp-story-page id="[^"]+" auto-advance-after="7s">/g)).toHaveLength(7);
+		expect(text.match(/<amp-story-page id="[^"]+" auto-advance-after="7s">/g)).toHaveLength(12);
 		expect(text).toContain('<amp-story-page id="end">');
 
 		// A swipe up shows the profile, or leads to it if the profiles can't be read.
-		expect(text.match(/<amp-story-page-attachment /g)).toHaveLength(5);
-		expect(text).toContain('<tr class="week"><th>7 days</th><td>6,000</td><td>1</td></tr>');
+		expect(text.match(/<amp-story-page-attachment /g)).toHaveLength(10);
+		expect(text).toContain('<tr class="week"><th>7 days</th><td>6,000</td><td>6</td></tr>');
 		expect(text).toContain('<a class="full" href="https://example.com/users/story6">');
 		expect(text).toContain('title="Number 1 this week"');
 		// The chart gives one number, on the busiest month.
