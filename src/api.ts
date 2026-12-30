@@ -70,3 +70,6 @@ export interface UserDetail extends Person {
 	/** Who stands just above and below over the past year: in the user's country, or among everyone if `country` is null. */
 	nearby: { country: string | null; users: (Person & { count: number; rank: number })[] };
 }
+
+/** Why a subscription failed, as it stands in the address of the page that says so. */
+export type MailProblem = "email" | "busy" | "full" | "failed";

@@ -55,6 +55,19 @@ Workers Builds deploys `main` to the live site and every other branch to a previ
 
 `/stories/top-contributors` is an AMP page, which Google can show in Search and Discover. It exists while at least 10 people were active in the past 7 days. If you change it, check it with `pnpm dlx amphtml-validator http://localhost:8787/stories/top-contributors`: Google leaves out a story that isn't valid AMP. Its Content-Security-Policy is its own, as AMP runs from `cdn.ampproject.org`.
 
+## The weekly email
+
+People subscribe at `/subscribe` or in the footer, and get the top 10 after they confirm their address. It is sent from the ranks saved on Monday, the same ones as in the RSS feed. [Resend](https://resend.com) delivers it, as Cloudflare's own email service doesn't allow newsletters.
+
+1. Make a free Resend account, add the domain `topcontributor.dev` there and create the DNS records it asks for. For another domain, change `FROM` in `src/subscribers.ts`.
+2. Make an API key that can only send, then `pnpm wrangler secret put RESEND_API_KEY`. Without it, the form says that the email couldn't be sent.
+3. `pnpm migrate`
+
+- The free plan sends 100 emails a day and 3,000 a month. `CONFIRMS` and `WEEKLY` in `src/subscribers.ts` split them: 25 a day for confirmations and 70 for the weekly email. Beyond 70 subscribers, the rest get it on the days after Monday, which works for up to 490.
+- Leave click and open tracking off in Resend. The privacy policy doesn't mention any.
+- Previews have no key, so they send nothing. Neither does `pnpm dev` without `RESEND_API_KEY` in `.dev.vars`: it prints the confirmation email in the terminal, with its link.
+- The privacy policy is in `public/shared.js`. If what the site stores changes, change it too.
+
 ## Staying within D1's free plan
 
 The free plan allows 5 million rows read and 100,000 rows written a day, and D1 refuses to answer beyond that.
@@ -81,8 +94,10 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/api.ts`: the types of what the API answers.
 - `src/pages.ts`: the pages without JavaScript, for search engines and link previews, and the sitemap.
 - `src/feed.ts`: the RSS feed at `/rss.xml`, with one entry a week from the ranks saved on Mondays.
+- `src/subscribers.ts`: subscribing, and sending the weekly email. `src/mail.ts` is what the emails look like.
 - `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 10 counted down, for Google. `scripts/story.html` draws its pictures and says how.
 - `public/faq.js`: the FAQ at `/faq`. Its questions are in `public/shared.js`. `/llms.txt`, which tells AI assistants about the site, repeats them, so a change to how counting works needs a change there.
+- `public/mail.js`: the pages at `/subscribe`, `/unsubscribe` and `/privacy`.
 - `public/`: the pages. Plain JavaScript modules, no build step. Their types are in JSDoc comments, and `tsconfig.public.json` checks them.
 - `public/shared.js`: what the Worker and the browser both need: titles, descriptions and other text, periods, addresses, dates and the streak.
 - `public/countries.js`: the strip of countries that glides under the headline and filters the list.

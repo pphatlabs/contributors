@@ -2,7 +2,7 @@
  * What the Worker (src/pages.ts) and the scripts here both need, so that a page says the same before and
  * after they draw it. It runs in both, so nothing in it may touch the document or the Worker's own things.
  *
- * @import { Days, Period, RankDay, Role, UserDetail, UserList } from "../src/api"
+ * @import { Days, MailProblem, Period, RankDay, Role, UserDetail, UserList } from "../src/api"
  */
 
 export const SITE = "GitHub Top Contributors & Top Commits Leaderboard";
@@ -332,8 +332,105 @@ export const FAQ = [
     answer: "A streak is the number of UTC days in a row with at least one contribution, within the past year. Today doesn’t break it while it is still empty.",
   },
   {
+    question: "Can I get the top 10 by email?",
+    answer: "Yes. Subscribe with your email address and confirm it, and the week’s top 10 arrives every Monday, or in the days after if many people subscribe. Each email has a link to unsubscribe.",
+    link: { text: "Subscribe", href: "/subscribe" },
+  },
+  {
     question: "Is there an API?",
     answer: "Yes. The lists and profiles are available as JSON, without a key.",
     link: { text: "Read about the API", href: `${REPO_URL}#api` },
+  },
+];
+
+export const SUBSCRIBE_PAGE = {
+  path: "/subscribe",
+  title: "Weekly Email · Top 10 GitHub Contributors",
+  description: "Get the week’s top 10 GitHub contributors by email every Monday: who leads, how much they did and who moved up. Free, and one click to unsubscribe.",
+};
+
+/** @type {Record<MailProblem, string>} */
+const MAIL_PROBLEMS = {
+  email: "That isn’t an email address we can use. Check it, then try again.",
+  busy: "That’s a lot of tries at once. Wait a minute, then try again.",
+  full: "Many people subscribed today, and we can’t send more emails. Try again tomorrow.",
+  failed: "We couldn’t send the email. Try again later.",
+};
+
+/** From the form to the first email. */
+export const MAIL_STEPS = ["Enter your email", "Confirm it", "Read it on Monday"];
+
+/**
+ * What the pages about the weekly email say. `step` is where someone is in MAIL_STEPS, and one beyond them is done. The forms are sent by the browser itself, and src/index.ts answers
+ * with the address of the next page.
+ * @param {string} pathname
+ * @param {URLSearchParams} params
+ * @returns {{ title: string, description?: string, path?: string, heading: string, em: string, text: string, error?: string, step?: number, again?: boolean, form?: { action: string, button: string, email?: boolean } }}
+ */
+export function mailView(pathname, params) {
+  const token = params.get("token");
+  if (pathname.startsWith("/unsubscribe")) {
+    if (params.has("done")) return { title: "Unsubscribed", heading: "You’re", em: "unsubscribed.", text: "Your email address is deleted. You won’t get the weekly top 10 anymore." };
+    if (!token) return { title: "Unsubscribe", heading: "Which", em: "address?", text: "Open the unsubscribe link in one of our emails. It knows which address to delete." };
+    return { title: "Unsubscribe", heading: "Leave the", em: "weekly top 10?", text: "This deletes your email address. You can subscribe again at any time.", form: { action: `/unsubscribe?token=${encodeURIComponent(token)}`, button: "Unsubscribe" } };
+  }
+  if (pathname.startsWith("/subscribe/confirm")) {
+    if (!token) return { title: "Link expired", heading: "This link has", em: "expired.", text: "Enter your address again, and we’ll send you a new one.", step: 0, form: { action: "/subscribe", button: "Subscribe", email: true } };
+    return { title: "Confirm your email", heading: "One last", em: "click.", text: "Confirm that you want the week’s top 10 GitHub contributors by email.", step: 1, form: { action: `/subscribe/confirm?token=${encodeURIComponent(token)}`, button: "Confirm" } };
+  }
+  if (params.has("sent")) return { title: "Check your inbox", heading: "Check your", em: "inbox.", text: "If this address isn’t subscribed yet, an email is on its way. Open it and confirm. If you can’t find it, look in the spam folder.", step: 1, again: true };
+  if (params.has("confirmed")) return { title: "Subscribed", heading: "You’re", em: "subscribed.", text: "The next top 10 reaches you on Monday, or in the days after.", step: 2 };
+  const problem = params.get("problem") ?? "";
+  return {
+    title: SUBSCRIBE_PAGE.title,
+    description: SUBSCRIBE_PAGE.description,
+    path: params.size ? undefined : SUBSCRIBE_PAGE.path,
+    heading: "The top 10,",
+    em: "every Monday.",
+    text: "The week’s top GitHub contributors in one short email: who leads, how much they did and who moved up.",
+    error: Object.hasOwn(MAIL_PROBLEMS, problem) ? MAIL_PROBLEMS[/** @type {MailProblem} */ (problem)] : undefined,
+    step: 0,
+    form: { action: "/subscribe", button: "Subscribe", email: true },
+  };
+}
+
+export const PRIVACY_PAGE = {
+  path: "/privacy",
+  title: "Privacy Policy · TopContributor",
+  description: "What TopContributor stores about people on the leaderboard and about subscribers to the weekly email, who else sees it, and how to have it deleted.",
+  subtitle: "What we store, why, and how to have it deleted.",
+  updated: "2026-12-30",
+};
+
+/** Keep it true: if what the Worker stores or sends changes, change this and the date above. @type {{ heading: string, text: string[] }[]} */
+export const PRIVACY = [
+  {
+    heading: "If you subscribe to the weekly email",
+    text: [
+      "We store your email address, when you subscribed and confirmed it, and which email you got last and when. We use them only to send you the week’s top 10, and we never sell or share them for advertising.",
+      "You only get it after you confirm your address. An address that isn’t confirmed is deleted within 8 days.",
+      "Every weekly email has an unsubscribe link. Using it deletes your address from our database at once.",
+    ],
+  },
+  {
+    heading: "If you are on the leaderboard",
+    text: [
+      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, followers, number of repositories, join date and contribution counts. We work out a country from the location, and save ranks once a day.",
+      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, so is everything we stored about it. To be taken off the leaderboard while keeping your account, open an issue on GitHub.",
+    ],
+  },
+  {
+    heading: "If you just visit",
+    text: [
+      "There are no accounts, no ads and no analytics scripts, and we set no cookies.",
+      "Your IP address is used for a moment to limit how often one visitor can send a form. Our host also keeps technical logs of requests for a short time, to find errors.",
+    ],
+  },
+  {
+    heading: "Who else is involved",
+    text: [
+      "Cloudflare hosts the site and its database. Resend delivers the emails, so it receives subscribers’ addresses and keeps its own records of what it sent.",
+      "Profile photos load from GitHub, and the Web Story loads its player from Google’s AMP servers. Your browser asks them directly, so they see your IP address.",
+    ],
   },
 ];
