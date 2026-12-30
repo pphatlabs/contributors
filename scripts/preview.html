@@ -1,40 +1,35 @@
 <!doctype html>
-<!-- The picture for link previews. podium.py renders its podium. To make public/preview.png again, run in this folder:
+<!-- The picture for link previews. leaderboard.webp is the live front page, 1200 pixels wide, from the periods down, on a clear background.
+To make public/preview.png again, run in this folder:
 google-chrome --headless --allow-file-access-from-files --hide-scrollbars --window-size=1200,630 --virtual-time-budget=3000 --screenshot=../public/preview.png preview.html -->
 <meta charset="utf-8">
 <style>
 @font-face { font-family: Inter; src: url(../public/fonts/inter-latin-wght-normal.woff2); font-weight: 100 900; }
 @font-face { font-family: Instrument; src: url(../public/fonts/instrument-serif-latin-italic.woff2); font-style: italic; }
 * { margin: 0; box-sizing: border-box; }
-body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #000; color: #fff; font: 400 28px/1.4 Inter; }
-canvas { position: absolute; inset: 0; mix-blend-mode: screen; mask-image: linear-gradient(90deg, #000 35%, transparent 62%); }
-.text { position: absolute; left: 64px; top: 50%; translate: 0 -50%; }
-.brand { display: flex; align-items: center; gap: 14px; margin-bottom: 40px; font-weight: 500; }
-.brand img { width: 52px; border-radius: 13px; }
-h1 { font: 500 60px/1.1 Inter; letter-spacing: -0.035em; white-space: nowrap; }
-em { display: block; font: italic 400 78px/1.12 Instrument; letter-spacing: 0; background: linear-gradient(90deg, #fff, #a9dcf5 45%, #c9b6f2 75%, #fff); background-clip: text; color: transparent; padding-right: 8px; }
-p { margin-top: 30px; color: #b4b8be; }
-/* A 3D scene, see podium.py. */
-.podium { position: absolute; inset: 0; width: 100%; height: 100%; }
+body { position: relative; width: 1200px; height: 630px; overflow: hidden; background: #121212; color: #fff; text-align: center; font: 500 22px/1 Inter; }
+canvas { position: absolute; inset: 0; opacity: 0.8; }
+.brand { position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; padding-top: 26px; }
+.brand img { width: 40px; border-radius: 10px; }
+h1 { position: relative; margin-top: 18px; font: 500 64px/1.05 Inter; letter-spacing: -0.03em; }
+em { display: block; font: italic 400 77px/1.1 Instrument; letter-spacing: 0; background: linear-gradient(90deg, #fff 20%, #a9dcf5 42%, #c9b6f2 60%, #fff 80%); background-clip: text; color: transparent; }
+.board { position: absolute; left: 0; top: 242px; width: 1200px; }
 </style>
-<body><img class="podium" src="podium.webp" alt=""><canvas width="1200" height="630"></canvas>
-<div class="text">
+<body><canvas width="1200" height="630"></canvas>
 <div class="brand"><img src="../public/icons/logo.png" alt="">TopContributor</div>
 <h1>GitHub contributors, <em>ranked by their work.</em></h1>
-<p>24 hours · 7 days · 1 month · 1 year · all time</p>
-</div>
+<img class="board" src="leaderboard.webp" alt="">
 <script type="module">
 import land from "../public/land.js";
-
 const pen = document.querySelector("canvas").getContext("2d"), rad = Math.PI / 180, r = 580, tilt = -18 * rad, turn = -100 * rad;
-const ball = pen.createRadialGradient(420, 690, r * 0.6, 420, 690, r * 1.1);
-ball.addColorStop(0, "#04070b"); ball.addColorStop(0.9, "#0a1622"); ball.addColorStop(0.91, "#1a3348"); ball.addColorStop(1, "#000");
+const ball = pen.createRadialGradient(600, 640, r * 0.6, 600, 640, r * 1.1);
+ball.addColorStop(0, "#14181e"); ball.addColorStop(0.9, "#15202e"); ball.addColorStop(0.91, "#1c3044"); ball.addColorStop(1, "#121212");
 pen.fillStyle = ball; pen.fillRect(0, 0, 1200, 630);
 pen.fillStyle = "#55cfff";
 for (const dots of Object.values(land)) for (let i = 0; i < dots.length; i += 2) {
   const [lat, lon] = [dots[i] * rad, dots[i + 1] * rad + turn], y = Math.sin(lat), x = Math.cos(lat) * Math.sin(lon), z = Math.cos(lat) * Math.cos(lon);
   const near = y * Math.sin(tilt) + z * Math.cos(tilt);
   if (near < 0.02) continue;
-  pen.globalAlpha = 0.06 + near * 0.18; pen.beginPath(); pen.arc(420 + x * r, 690 - (y * Math.cos(tilt) - z * Math.sin(tilt)) * r, 1.8, 0, 7); pen.fill();
+  pen.globalAlpha = 0.08 + near * 0.2; pen.beginPath(); pen.arc(600 + x * r, 640 - (y * Math.cos(tilt) - z * Math.sin(tilt)) * r, 1.8, 0, 7); pen.fill();
 }
 </script>
