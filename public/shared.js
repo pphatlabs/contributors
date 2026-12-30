@@ -185,14 +185,23 @@ export const medalCount = (badges) =>
 
 export const HOME = "https://topcontributor.dev";
 
-/** What the badge for READMEs can show. */
-export const README_BADGES = { country: "Country rank", rank: "Rank", streak: "Streak", contributions: "Contributions" };
+/** What the badges for READMEs can show, in the order the README has them. */
+export const README_BADGES = { country: "Country rank", rank: "Rank", contributions: "Contributions", streak: "Streak", achievements: "Achievements" };
 /** @typedef {keyof typeof README_BADGES} ReadmeBadge */
-export const README_TEXT = "Show your rank in your GitHub README. It updates by itself and links to this page.";
+export const README_TITLE = "README for your profile";
+export const README_TEXT = "Copy this into your GitHub profile README. The badges update by themselves and link to this page.";
 /** @param {string} login @param {ReadmeBadge} show */
 export const badgePath = (login, show) => `${userPath(login)}/badge.svg?show=${show}`;
-/** @param {string} login @param {ReadmeBadge} show */
-export const badgeCode = (login, show) => `[![TopContributor](${HOME}${badgePath(login, show)})](${HOME}${userPath(login)})`;
+/** The badges for someone's README. Without a country, the country rank would only repeat the rank. @param {string | null} country */
+export const readmeBadges = (country) => /** @type {[ReadmeBadge, string][]} */ (Object.entries(README_BADGES)).filter(([kind]) => kind !== "country" || country);
+/** The section to paste into a GitHub profile README. @param {{ login: string, country: string | null }} user */
+export const readmeCode = ({ login, country }) => [
+  "### My GitHub contributions",
+  "",
+  ...readmeBadges(country).map(([kind, name]) => `[![TopContributor: ${name}](${HOME}${badgePath(login, kind)})](${HOME}${userPath(login)})`),
+  "",
+  `Counted by [TopContributor](${HOME}${userPath(login)}).`,
+].join("\n");
 
 /** @param {Days} days */
 export function monthsOf({ start, counts }) {

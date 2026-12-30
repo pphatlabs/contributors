@@ -1363,4 +1363,21 @@ describe("badges for READMEs", () => {
 		expect(await text("/users/%3Cb%3E/badge.svg")).toBe("TopContributor: not on the list");
 		expect(await (await send("/users/bob")).text()).toContain('src="/users/bob/badge.svg?show=rank"');
 	});
+
+	it("counts achievements as the profile does, and offers the whole README", async () => {
+		accounts = [{ id: 1, login: "ann", days: [5, 7], location: "Phnom Penh, Cambodia" }, { id: 2, login: "bob", days: [1200], years: { [YEAR]: 1200 } }];
+		for (const { login } of accounts) await submit(login);
+		expect(await text("/users/ann/badge.svg?show=achievements")).toBe("TopContributor: no achievements yet");
+		expect(await text("/users/bob/badge.svg?show=achievements")).toBe("TopContributor: 1 achievement · 1 bronze");
+		expect(await text("/users/nobody/badge.svg?show=achievements")).toBe("TopContributor: not on the list");
+
+		const ann = await (await send("/users/ann")).text();
+		expect(ann).toContain("<h2>README for your profile</h2>");
+		expect(ann).toContain("[![TopContributor: Country rank](https://topcontributor.dev/users/ann/badge.svg?show=country)](https://topcontributor.dev/users/ann)");
+		expect(ann).toContain('src="/users/ann/badge.svg?show=achievements"');
+		// Without a country, no country rank: it would only repeat the rank.
+		const bob = await (await send("/users/bob")).text();
+		expect(bob).not.toContain("show=country");
+		expect(bob).toContain("[![TopContributor: Rank](https://topcontributor.dev/users/bob/badge.svg?show=rank)](https://topcontributor.dev/users/bob)");
+	});
 });

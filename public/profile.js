@@ -1,11 +1,10 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { badgeCode, badgePath, levelText, listPath, medalCount, missingUser, number, plural, README_BADGES, README_TEXT, SITE, userPath, userView } from "./shared.js";
+import { badgePath, levelText, listPath, medalCount, missingUser, number, plural, README_TEXT, README_TITLE, readmeBadges, readmeCode, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
- * @import { ReadmeBadge } from "./shared.js"
  * @import { Child, IconName, OpenAdd, Page } from "./dom.js"
  */
 
@@ -96,26 +95,17 @@ export async function profile(login, openAdd) {
               h("li", {}, h("a", { href: userPath(other.login) },
                 avatar(other.avatar_url, 36),
                 h("span", {}, h("b", {}, other.name ?? other.login), h("small", {}, `Rank ${number(other.rank)} · ${number(other.count)}`))))))),
-          readmeBadge(user),
+          readme(user),
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };
 }
 
-/** Picks a badge for a README and copies its code. @param {UserDetail} user */
-function readmeBadge({ login, country }) {
-  const kinds = /** @type {[ReadmeBadge, string][]} */ (Object.entries(README_BADGES)).filter(([kind]) => kind !== "country" || country);
-  const image = h("img", { alt: "", height: 28 });
-  const code = h("code", { tabindex: 0 });
+/** The section for someone's GitHub profile README: what it will look like, and its Markdown to copy. @param {UserDetail} user */
+function readme(user) {
+  const code = h("code", {}, readmeCode(user));
+  const box = h("pre", { tabindex: 0, "aria-label": "Markdown for your README" }, code);
   const label = h("span", { role: "status" }, "Copy");
-  const buttons = kinds.map(([kind, name]) => h("button", { type: "button", onclick: () => pick(kind) }, name));
-  /** @param {ReadmeBadge} kind */
-  function pick(kind) {
-    image.src = badgePath(login, kind);
-    code.textContent = badgeCode(login, kind);
-    label.textContent = "Copy";
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(kinds[i][0] === kind)));
-  }
   async function copy() {
     try {
       await navigator.clipboard.writeText(code.textContent ?? "");
@@ -126,12 +116,11 @@ function readmeBadge({ login, country }) {
       label.textContent = "Press Ctrl+C";
     }
   }
-  pick(kinds[0][0]);
   return h("section", { class: "card readme" },
-    h("h2", {}, "Badge for your README"),
+    h("h2", {}, README_TITLE),
     h("p", { class: "note" }, README_TEXT),
-    h("div", { class: "row" }, h("div", { class: "pills", role: "group", "aria-label": "What the badge shows" }, buttons), image),
-    h("div", { class: "code" }, code, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)));
+    h("p", { class: "preview" }, readmeBadges(user.country).map(([kind, name]) => h("img", { src: badgePath(user.login, kind), alt: `TopContributor: ${name}`, height: 28, loading: "lazy" }))),
+    h("div", { class: "code" }, box, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)));
 }
 
 /**
