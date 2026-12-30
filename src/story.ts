@@ -39,30 +39,94 @@ const STYLE = raw(`<style amp-custom>
 @font-face { font-family: Inter; src: url(/fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Kantumruy; src: url(/fonts/kantumruy-pro-khmer-wght-normal.woff2) format("woff2"); font-weight: 100 700; font-display: swap; unicode-range: U+1780-17FF, U+19E0-19FF; }
 @font-face { font-family: Instrument; src: url(/fonts/instrument-serif-latin-italic.woff2) format("woff2"); font-style: italic; font-display: swap; }
-amp-story, amp-story-page { background: #121212; color: #fff; font-family: Inter, Kantumruy, system-ui, sans-serif; }
-.text { align-content: center; justify-items: center; padding: 48px 28px 96px; text-align: center; }
-h1, h2 { margin: 0; font-size: 36px; line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; overflow-wrap: anywhere; }
-em { font: italic 400 1.2em/1.1 Instrument, serif; letter-spacing: 0; color: #cfe6f5; }
-.line { display: block; }
-h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-p { margin: 0; color: #c4c8ce; font-size: 18px; line-height: 1.45; }
-.rank { color: #55cfff; font-size: 20px; font-weight: 500; }
-.first .rank, .first .count { color: #ffd566; }
-.face { position: relative; width: 176px; height: 176px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 4px rgba(85, 207, 255, 0.5); }
-.first .face { box-shadow: 0 0 0 5px #ffd566; }
-.count { color: #fff; font-size: 52px; line-height: 1; font-weight: 500; letter-spacing: -0.02em; }
-@media (max-height: 600px) {
-.text { grid-gap: 8px; padding: 24px 28px 72px; }
-h1, h2 { font-size: 24px; }
-p { font-size: 15px; }
-.rank { font-size: 16px; }
-.face { width: 72px; height: 72px; }
-.count { font-size: 32px; }
+amp-story, amp-story-page { background: #14121f; color: #fff; font-family: Inter, Kantumruy, system-ui, sans-serif; }
+h1, h2, p { margin: 0; }
+h1, h2 { font-size: 34px; line-height: 1.12; font-weight: 600; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+h1 { font-size: 44px; line-height: 1.05; }
+h1, .bare { text-shadow: 0 2px 20px rgba(0, 0, 0, 0.45); }
+em { display: block; font: italic 400 1.14em/1 Instrument, serif; letter-spacing: 0; }
+p { color: #f0eef6; font-size: 16px; line-height: 1.4; }
+/* A person's own photo, out of focus. The blur is on the inside and the movement on the outside, so that a phone blurs it only once. */
+.back { width: 100%; height: 100%; overflow: hidden; }
+.drift { position: absolute; top: 0; right: 0; bottom: 0; left: 0; animation: drift 9s ease-in-out infinite alternate; }
+.blur { position: absolute; top: 0; right: 0; bottom: 0; left: 0; filter: blur(38px) saturate(1.7); }
+.shade { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: linear-gradient(rgba(10, 8, 20, 0.25), rgba(10, 8, 20, 0.6)); }
+@keyframes drift { from { transform: scale(1.5); } to { transform: scale(1.8) rotate(8deg); } }
+@media (prefers-reduced-motion: reduce) { .drift { animation: none; transform: scale(1.5); } }
+.stage { grid-template-rows: 100%; align-content: stretch; padding: 0; }
+.page { display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; width: 100%; height: 100%; padding: 48px 20px 92px; }
+.glass { box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.32); border-radius: 34px; background: rgba(20, 18, 32, 0.5); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 24px 60px rgba(0, 0, 0, 0.3); }
+/* The photo stands behind the card, which covers its lower edge. */
+.photo { flex: none; box-sizing: border-box; width: 280px; height: 250px; padding: 8px 8px 0; border-radius: 48px 48px 0 0; overflow: hidden; }
+.photo div { position: relative; width: 264px; height: 264px; border-radius: 40px 40px 0 0; overflow: hidden; }
+.first .photo { background: conic-gradient(from 210deg, #ffd566, #ff8fd0, #8ab4ff, #7ff5e0, #fff3b0, #ffd566); }
+.card { display: flex; flex-direction: column; width: 100%; max-width: 400px; height: 372px; padding: 24px; }
+.card h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex: none; margin: 8px 0; padding-bottom: 2px; overflow: hidden; }
+.rank { color: #fff; font-size: 17px; font-weight: 600; }
+.first .rank { color: #ffe08a; }
+.count { margin-top: auto; color: #fff; font-size: 84px; line-height: 1.05; font-weight: 600; letter-spacing: -0.055em; }
+.deck { position: relative; flex: none; width: 310px; height: 384px; }
+.deck i { position: absolute; box-sizing: border-box; height: 14px; border: 1px solid rgba(255, 255, 255, 0.35); border-bottom: 0; border-radius: 14px 14px 0 0; background: rgba(255, 255, 255, 0.14); }
+.deck i:nth-child(1) { top: 0; right: 48px; left: 48px; }
+.deck i:nth-child(2) { top: 13px; right: 36px; left: 36px; }
+.deck i:nth-child(3) { top: 26px; right: 24px; left: 24px; }
+.deck i:nth-child(4) { top: 39px; right: 12px; left: 12px; }
+.deck b { position: absolute; top: 52px; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: 270px; line-height: 1; font-weight: 700; letter-spacing: -0.05em; }
+.title { width: 310px; margin-top: 40px; }
+.title p { margin-top: 14px; }
+.list { align-items: stretch; width: 100%; max-width: 440px; margin: 0 auto; }
+.land { position: relative; margin-top: 18px; padding: 18px 24px; border-radius: 30px; overflow: hidden; }
+.bar { position: absolute; top: 0; bottom: 0; left: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.26)); }
+.land p { position: relative; font-size: 19px; font-weight: 600; }
+.land .big { margin-top: 4px; color: #fff; font-size: 48px; line-height: 1.1; letter-spacing: -0.045em; }
+.ask { max-width: 400px; padding: 36px 28px; }
+.ask h2 { font-size: 48px; line-height: 1.05; }
+.ask p { margin-top: 18px; font-size: 18px; }
+@media (max-height: 740px) {
+.page { padding: 32px 20px 84px; }
+.photo { width: 220px; height: 196px; }
+.photo div { width: 204px; height: 204px; }
+.card { height: 330px; padding: 20px 24px; }
+.count { font-size: 68px; }
+.deck { width: 260px; height: 300px; }
+.deck b { font-size: 210px; }
+.title { margin-top: 28px; }
+.land { margin-top: 14px; padding: 12px 24px; }
+}
+/* Wide: side by side. */
+@media (min-aspect-ratio: 1/1) {
+.page { flex-direction: row; }
+.photo { width: 372px; height: 372px; padding: 8px; border-radius: 48px; }
+.photo div { width: 356px; height: 356px; border-radius: 40px; }
+.card { width: 400px; margin-left: 24px; }
+.title { width: 400px; margin: 0 0 0 56px; }
+.list { flex-direction: column; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 600px) {
+.page { padding: 28px 72px 72px; }
+h1, h2, .ask h2 { font-size: 26px; }
+p, .ask p, .land p { font-size: 14px; }
+.photo { width: 236px; height: 236px; padding: 6px; border-radius: 36px; }
+.photo div { width: 224px; height: 224px; border-radius: 30px; }
+.card { width: 320px; height: 236px; margin-left: 16px; padding: 16px 20px; border-radius: 28px; }
+.card h2 { margin: 4px 0; }
+.count { font-size: 52px; }
+.deck { width: 200px; height: 236px; }
+.deck b { font-size: 150px; }
+.title { width: 300px; margin-left: 36px; }
+.land { margin-top: 8px; padding: 6px 20px; border-radius: 18px; }
+.land .big { margin-top: 0; font-size: 26px; }
+.ask { padding: 24px; }
 }
 </style>`);
 
-const layer = (content: unknown, name = "") => html`<amp-story-grid-layer template="fill"><amp-img src="/stories/background.png" width="960" height="1280" layout="responsive" alt=""></amp-img></amp-story-grid-layer>
-<amp-story-grid-layer template="vertical" class="text ${name}">${content}</amp-story-grid-layer>`;
+/** A page of the story. The background is the site's own picture, or a person's photo. */
+const layers = (content: unknown, avatar?: string) => html`<amp-story-grid-layer template="fill"><div class="back">${
+	avatar
+		? html`<div class="drift"><div class="blur"><amp-img src="${avatarUrl(avatar, 32)}" layout="fill" object-fit="cover" alt=""></amp-img></div></div><div class="shade"></div>`
+		: html`<amp-img src="/stories/background.png" layout="fill" object-fit="cover" alt=""></amp-img>`
+}</div></amp-story-grid-layer>
+<amp-story-grid-layer template="vertical" class="stage">${content}</amp-story-grid-layer>`;
 
 /** The story, or nothing if too few people were active. */
 export async function story(db: D1Database, origin: string): Promise<Response | undefined> {
@@ -112,22 +176,23 @@ ${STYLE}
 <body>
 <amp-story standalone supports-landscape title="${TITLE}" publisher="${PUBLISHER}" publisher-logo-src="${logo}" poster-portrait-src="${poster}">
 <amp-story-page id="cover">
-${layer(html`<h1>Top GitHub contributors <em class="line">this week</em></h1><p>${plural(list.tracked, "user")} from ${plural(list.countries.length, "country", "countries")}. Here are the top ${TOP}.</p>`)}
+${layers(html`<div class="page"><div class="deck" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="glass">${TOP}</b></div>
+<div class="title"><h1>Top GitHub contributors <em>this week</em></h1><p>${plural(list.tracked, "user")} from ${plural(list.countries.length, "country", "countries")}. Here are the top ${TOP}.</p></div></div>`)}
 </amp-story-page>
 ${top.toReversed().map((user, i) => html`<amp-story-page id="place-${TOP - i}">
-${layer(html`<p class="rank">Number ${number(user.rank)}</p>
-<div class="face"><amp-img src="${avatarUrl(user.avatar_url, 230)}" layout="fill" alt="${user.name ?? user.login}"></amp-img></div>
+${layers(html`<div class="page ${user.rank === 1 ? "first" : ""}"><div class="photo"><div><amp-img src="${avatarUrl(user.avatar_url, 230)}" layout="fill" object-fit="cover" alt="${user.name ?? user.login}"></amp-img></div></div>
+<div class="card glass"><p class="rank">Number ${number(user.rank)}</p>
 <h2>${user.name ?? user.login}</h2>
 <p>@${user.login}${user.country && ` · ${countryName(user.country)}`}</p>
 <p class="count" animate-in="fly-in-bottom" animate-in-duration="0.5s">${number(user.count)}</p>
-<p>${user.count === 1 ? "contribution" : "contributions"} in the past 7 days</p>`, user.rank === 1 ? "first" : "")}
+<p>${user.count === 1 ? "contribution" : "contributions"} in the past 7 days</p></div></div>`, user.avatar_url)}
 <amp-story-page-outlink layout="nodisplay"><a href="${origin + userPath(user.login)}">See the profile</a></amp-story-page-outlink>
 </amp-story-page>
 `)}${countries.length > 1 && html`<amp-story-page id="countries">
-${layer(html`<h2>The busiest <em>countries</em></h2>${countries.map((group, i) => html`<p><b>${i + 1}. ${countryName(group.country)}</b><br>${plural(group.count, "contribution")}</p>`)}`)}
+${layers(html`<div class="page list"><h2 class="bare">The busiest <em>countries</em></h2>${countries.map((group) => html`<div class="land glass"><div class="bar" style="width: ${Math.round((100 * group.count) / countries[0]!.count)}%"></div><p>${countryName(group.country)}</p><p class="big">${number(group.count)}</p></div>`)}</div>`)}
 </amp-story-page>
 `}<amp-story-page id="end">
-${layer(html`<h2>Where do <em>you</em> stand?</h2><p>Add your GitHub username and see your rank. The board is open to everyone.</p>`)}
+${layers(html`<div class="page"><div class="ask glass"><h2>Where do <em>you stand?</em></h2><p>Add your GitHub username and see your rank. The board is open to everyone.</p></div></div>`)}
 <amp-story-page-outlink layout="nodisplay"><a href="${origin}/">Open the leaderboard</a></amp-story-page-outlink>
 </amp-story-page>
 </amp-story>
