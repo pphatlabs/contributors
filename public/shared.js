@@ -2,7 +2,7 @@
  * What the Worker (src/pages.ts) and the scripts here both need, so that a page says the same before and
  * after they draw it. It runs in both, so nothing in it may touch the document or the Worker's own things.
  *
- * @import { Days, MailProblem, Period, RankDay, Role, UserDetail, UserList } from "../src/api"
+ * @import { Account, Days, MailProblem, Period, RankDay, Role, UserDetail, UserList } from "../src/api"
  */
 
 export const SITE = "GitHub Top Contributors & Top Commits Leaderboard";
@@ -25,6 +25,9 @@ export const medalOf = ({ count, rank }) => (count > 0 ? MEDALS[rank - 1] : unde
 
 /** The people who build this project: the name of their badge, and what it means. @type {Record<Role, [string, string]>} */
 export const ROLES = { creator: ["Creator", "Created this leaderboard"], contributor: ["Contributor", "Contributed to this leaderboard's code"] };
+
+/** The mark beside a name. */
+export const CLAIMED = "Claimed: they signed in with GitHub to show that this profile is theirs";
 
 /** @param {number} n */
 export const number = (n) => n.toLocaleString("en");
@@ -304,6 +307,11 @@ export const FAQ = [
     link: { text: "Go to the leaderboard", href: "/" },
   },
   {
+    question: "Can I claim my profile, or leave the leaderboard?",
+    answer: "Yes, both. Sign in with GitHub to show that a profile is yours. It then gets a mark, and you can have your own rank in the weekly email, or take yourself off the leaderboard so that nobody can add you again.",
+    link: { text: "Claim your profile", href: "/claim" },
+  },
+  {
     question: "What counts as a contribution?",
     answer: "Whatever GitHub counts on a profile’s contribution calendar, such as commits, pull requests, issues and code reviews. The numbers come straight from GitHub.",
   },
@@ -369,6 +377,11 @@ export const MAIL_STEPS = ["Enter your email", "Confirm it", "Read it on Monday"
  */
 export function mailView(pathname, params) {
   const token = params.get("token");
+  if (pathname.startsWith("/claim")) {
+    if (params.has("done")) return { title: "Your rank by email", heading: "Your rank is", em: "on its way.", text: "It is in the next weekly email, on Monday or in the days after." };
+    if (!token) return { title: "Link expired", heading: "This link has", em: "expired.", text: "Sign in and enter the address again, and we’ll send a new one." };
+    return { title: "Confirm your rank by email", heading: "One last", em: "click.", text: "Confirm that you want this person’s rank in the weekly email to your address. If you aren’t subscribed yet, this also subscribes you.", form: { action: `/claim/email/confirm?token=${encodeURIComponent(token)}`, button: "Confirm" } };
+  }
   if (pathname.startsWith("/unsubscribe")) {
     if (params.has("done")) return { title: "Unsubscribed", heading: "You’re", em: "unsubscribed.", text: "Your email address is deleted. You won’t get the weekly top 10 anymore." };
     if (!token) return { title: "Unsubscribe", heading: "Which", em: "address?", text: "Open the unsubscribe link in one of our emails. It knows which address to delete." };
@@ -416,13 +429,22 @@ export const PRIVACY = [
     heading: "If you are on the leaderboard",
     text: [
       "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, followers, number of repositories, join date and contribution counts. We work out a country from the location, and save ranks once a day.",
-      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, so is everything we stored about it. To be taken off the leaderboard while keeping your account, open an issue on GitHub.",
+      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, so is everything we stored about it.",
+      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile and rank history here. We keep only your GitHub account number, so that nobody can add you again.",
+    ],
+  },
+  {
+    heading: "If you claim your profile",
+    text: [
+      "You sign in at GitHub, which tells us your account number and username. We get no access to your code, your email address or anything private, and don’t keep the key that GitHub gives us.",
+      "We store that the profile is claimed, and when. To keep you signed in, we set one cookie, which ends after 7 days or when you sign out. Another one lasts up to 10 minutes while you sign in.",
+      "If you ask for your rank in the weekly email, we store which GitHub account goes with that email address. We only do so after the address confirms it, and you can undo it at any time.",
     ],
   },
   {
     heading: "If you just visit",
     text: [
-      "There are no accounts, no ads and no analytics scripts, and we set no cookies.",
+      "There are no accounts, no ads and no analytics scripts, and we set no cookies unless you claim your profile.",
       "Your IP address is used for a moment to limit how often one visitor can send a form. Our host also keeps technical logs of requests for a short time, to find errors.",
     ],
   },
@@ -434,3 +456,23 @@ export const PRIVACY = [
     ],
   },
 ];
+
+/** @type {Record<string, string>} */
+const CLAIM_PROBLEMS = {
+  ...MAIL_PROBLEMS,
+  busy: "You asked for this a few times already. Try again tomorrow.",
+  signin: "The sign-in didn’t work or was cancelled. Try again.",
+  github: "GitHub didn’t answer. Try again in a moment.",
+  off: "Signing in isn’t available right now. Try again later.",
+};
+
+/** What the page at /claim says. @param {Account} account @param {URLSearchParams} params */
+export function claimView({ available, user }, params) {
+  const problem = params.get("problem") ?? "";
+  const title = "Claim your profile";
+  const error = Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : !user && !available ? CLAIM_PROBLEMS.off : undefined;
+  if (!user) return { title, error, notice: undefined, heading: "This profile", em: "is mine.", text: "Sign in with GitHub to claim your profile. It gets a mark, and you decide what happens with it. If you aren’t on the leaderboard yet, this adds you." };
+  if (!user.listed)
+    return { title: "You aren’t listed", error, notice: undefined, heading: "You aren’t", em: "on the list.", text: params.has("removed") ? "Your profile and its history are deleted. It can take up to an hour until every page shows it. Nobody else can add you again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
+  return { title: "Your profile", error, notice: params.has("sent") ? "Check your inbox and confirm. If there is no email, look in the spam folder. We write to an address once a day at most." : undefined, heading: "Hello,", em: `${user.name ?? user.login}.`, text: `@${user.login} is claimed, and everyone can see that it’s yours.` };
+}

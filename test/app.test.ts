@@ -28,6 +28,14 @@ let asked: { query: string; key: string }[] = [];
 /** Stands in for GitHub's GraphQL API. */
 function github(url: RequestInfo | URL, init?: RequestInit) {
 	if (String(url).includes("/repos/pphatlabs/contributors/contributors")) return Promise.resolve(contributors());
+	if (String(url) === "https://github.com/login/oauth/access_token") {
+		exchange = JSON.parse(init!.body as string);
+		return Promise.resolve(Response.json(signsIn ? { access_token: "user-token" } : { error: "bad_verification_code" }));
+	}
+	if (String(url) === "https://api.github.com/user") {
+		expect(new Headers(init!.headers).get("Authorization")).toBe("Bearer user-token");
+		return Promise.resolve(Response.json(signsIn));
+	}
 	if (String(url) === "https://api.resend.com/emails/batch") {
 		const answer = resend();
 		if (answer.ok) mails.push(...JSON.parse(init!.body as string));
@@ -69,6 +77,10 @@ function github(url: RequestInfo | URL, init?: RequestInit) {
 let mails: { from: string; to: string; subject: string; html: string; text: string; headers?: Record<string, string> }[] = [];
 let resend: () => Response = () => Response.json({ data: [] });
 
+/** Who GitHub says has signed in, and what the Worker sent to find out. */
+let signsIn: { id: number; login: string } | undefined;
+let exchange: Record<string, string> = {};
+
 let visitor = 0;
 const ask = (path: string, init?: RequestInit) => exports.default.fetch(new Request(`https://example.com${path}`, init));
 /** As the tests change the database directly, each request reads it anew. `ask` uses what the Worker kept. */
@@ -91,12 +103,15 @@ beforeAll(async () => {
 	await applyD1Migrations(env.DB, (env as unknown as { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).TEST_MIGRATIONS);
 });
 beforeEach(async () => {
-	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers", "claims", "removed", "sessions", "email_links"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 	accounts = [];
 	asked = [];
 	mails = [];
 	resend = () => Response.json({ data: [] });
 	env.RESEND_API_KEY = "test-key";
+	env.GITHUB_CLIENT_ID = "client";
+	env.GITHUB_CLIENT_SECRET = "secret";
+	signsIn = undefined;
 	intercept = () => undefined;
 	contributors = () => Response.json([]);
 	vi.spyOn(globalThis, "fetch").mockImplementation(github);
@@ -992,5 +1007,217 @@ describe("the weekly email", () => {
 		expect(page).toContain('<form class="signup" method="post" action="/subscribe">');
 		for (const { heading } of PRIVACY) expect(page).toContain(`<h2>${heading}</h2>`);
 		expect(await (await send("/subscribe")).text()).toContain('<link rel="canonical" href="https://example.com/subscribe">');
+	});
+});
+
+describe("claiming a profile", () => {
+	const ann = { id: 1, login: "ann" };
+	const cookieIn = (response: Response, name: string) => response.headers.getSetCookie().find((cookie) => cookie.startsWith(`__Host-${name}=`));
+	const start = async () => {
+		const response = await send("/auth/github", { redirect: "manual" });
+		return { response, to: new URL(response.headers.get("Location")!), cookie: cookieIn(response, "signin")?.split(";")[0] ?? "" };
+	};
+	const signIn = async (who: { id: number; login: string }) => {
+		signsIn = who;
+		const { to, cookie } = await start();
+		const response = await send(`/auth/github/callback?code=abc&state=${to.searchParams.get("state")}`, { redirect: "manual", headers: { Cookie: cookie } });
+		return { response, cookie: cookieIn(response, "session")!.split(";")[0]! };
+	};
+	const act = (action: string, cookie = "", fields: Record<string, string> = {}, Origin = "https://example.com") =>
+		send(`/claim/${action}`, { method: "POST", redirect: "manual", headers: { Cookie: cookie, Origin }, body: new URLSearchParams(fields) });
+	const account = async (cookie = ""): Promise<any> => (await send("/api/claim", { headers: { Cookie: cookie } })).json();
+	const count = async (table: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())!.n;
+	const tokenIn = (text: string) => text.match(/token=([a-f\d]{48})/)![1]!;
+
+	beforeEach(async () => {
+		accounts = [{ ...ann, name: "Ann Lee", days: [9] }, { id: 2, login: "bob", days: [5] }];
+		for (const { login } of accounts) await submit(login);
+	});
+
+	it("signs in with GitHub, asks for no access, and marks the profile", async () => {
+		expect((await get("/api/users/ann")).claimed).toBe(false);
+		const { response, to } = await start();
+		expect(to.origin + to.pathname).toBe("https://github.com/login/oauth/authorize");
+		expect(to.searchParams.get("redirect_uri")).toBe("https://example.com/auth/github/callback");
+		expect(to.searchParams.has("scope")).toBe(false);
+		expect(cookieIn(response, "signin")).toMatch(/; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
+
+		const { response: back, cookie } = await signIn(ann);
+		expect(back.headers.get("Location")).toBe("/claim");
+		expect(cookieIn(back, "session")).toMatch(/HttpOnly; Secure; SameSite=Lax$/);
+		// What proves that the same browser started this.
+		expect(exchange.code_verifier).toMatch(/^[a-f\d]{64}$/);
+		expect(await account(cookie)).toMatchObject({ available: true, user: { login: "ann", name: "Ann Lee", listed: true, weekly: false } });
+
+		expect((await get("/api/users/ann")).claimed).toBe(true);
+		expect((await get("/api/users")).users.map((user: any) => [user.login, user.claimed])).toEqual([["ann", true], ["bob", false]]);
+		expect((await (await send("/")).text()).match(/class="claimed"/g)).toHaveLength(1);
+		expect(await (await send("/users/ann")).text()).toContain("Manage your profile");
+		expect(await (await send("/users/bob")).text()).toContain('Is this you? <a href="/claim">Claim this profile</a>');
+	});
+
+	it("keeps no secrets that would let someone in", async () => {
+		const { cookie } = await signIn(ann);
+		const { results } = await env.DB.prepare("SELECT * FROM sessions").all();
+		const stored = JSON.stringify(results);
+		expect(stored).not.toContain(cookie.split("=")[1]);
+		expect(stored).not.toContain("user-token");
+	});
+
+	it("adds who isn't listed yet", async () => {
+		accounts.push({ id: 3, login: "cy", days: [1] });
+		await signIn({ id: 3, login: "cy" });
+		expect((await get("/api/users/cy")).claimed).toBe(true);
+	});
+
+	it("refuses a sign-in that this browser didn't start, or that GitHub doesn't confirm", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		signsIn = ann;
+		const { to, cookie } = await start();
+		const state = to.searchParams.get("state");
+		for (const [query, Cookie] of [[`code=abc&state=${state}`, ""], ["code=abc&state=other", cookie], ["code=abc", cookie], [`error=access_denied&state=${state}`, cookie]] as const) {
+			const response = await send(`/auth/github/callback?${query}`, { redirect: "manual", headers: { Cookie } });
+			expect(response.headers.get("Location")).toBe("/claim?problem=signin");
+			expect(cookieIn(response, "session")).toBeUndefined();
+		}
+		signsIn = undefined;
+		expect((await send(`/auth/github/callback?code=abc&state=${state}`, { redirect: "manual", headers: { Cookie: cookie } })).headers.get("Location")).toBe("/claim?problem=signin");
+		expect(await count("sessions")).toBe(0);
+		expect(await count("claims")).toBe(0);
+	});
+
+	it("does nothing without a session, or for a form on another site", async () => {
+		const { cookie } = await signIn(ann);
+		expect((await act("remove")).headers.get("Location")).toBe("/claim");
+		expect((await act("remove", "__Host-session=wrong")).headers.get("Location")).toBe("/claim");
+		expect((await act("remove", cookie, {}, "https://evil.example")).status).toBe(403);
+		expect((await send("/api/users/ann")).status).toBe(200);
+		await env.DB.prepare("UPDATE sessions SET expires_at = 1").run();
+		await act("remove", cookie);
+		expect((await send("/api/users/ann")).status).toBe(200);
+		expect((await account(cookie)).user).toBeNull();
+	});
+
+	it("never lets a page about one person be kept for another", async () => {
+		const { cookie } = await signIn(ann);
+		const page = await send("/claim", { headers: { Cookie: cookie } });
+		expect(page.headers.get("Cache-Control")).toBe("private, no-store");
+		expect(await page.text()).toContain('<meta name="robots" content="noindex">');
+		expect((await send("/api/claim")).headers.get("Cache-Control")).toBe("private, no-store");
+	});
+
+	it("takes someone off for good, until they come back themselves", async () => {
+		const save = () => worker.scheduled({ scheduledTime: Date.parse("2026-12-28T00:00:00Z") } as ScheduledController, env);
+		await save();
+		const { cookie } = await signIn(ann);
+		expect((await act("remove", cookie)).headers.get("Location")).toBe("/claim?removed");
+		expect((await send("/api/users/ann")).status).toBe(404);
+		expect(logins(await get("/api/users"))).toEqual(["bob"]);
+		expect(await env.DB.prepare("SELECT 1 FROM rank_history WHERE github_id = 1").first()).toBeNull();
+
+		// Nobody can add them, and signing in alone doesn't either.
+		const refused = await submit("ann");
+		expect(refused.status).toBe(403);
+		expect(await refused.json()).toEqual({ error: "ann asked not to be on the leaderboard." });
+		await signIn(ann);
+		expect((await account(cookie)).user).toMatchObject({ login: "ann", listed: false });
+
+		// GitHub fails: they stay off, and protected.
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		intercept = () => new Response("", { status: 502 });
+		expect((await act("add", cookie)).headers.get("Location")).toBe("/claim?problem=github");
+		intercept = () => undefined;
+		expect((await submit("ann")).status).toBe(403);
+
+		expect((await act("add", cookie)).headers.get("Location")).toBe("/claim");
+		expect((await get("/api/users/ann")).claimed).toBe(true);
+	});
+
+	it("doesn't bring back who leaves while a refresh is reading them", async () => {
+		const { cookie } = await signIn(ann);
+		let left: Promise<unknown> | undefined;
+		vi.mocked(globalThis.fetch).mockImplementation(async (url, init) => {
+			if (String(init?.body).includes("node-1")) await (left ??= act("remove", cookie));
+			return github(url as RequestInfo, init);
+		});
+		await refresh();
+		expect(left).toBeDefined();
+		expect((await send("/api/users/ann")).status).toBe(404);
+		expect(logins(await get("/api/users"))).toEqual(["bob"]);
+	});
+
+	it("puts someone's rank in the weekly email, once the address agrees", async () => {
+		const at = (time: string) => (forgetFeed(), worker.scheduled({ scheduledTime: Date.parse(time) } as ScheduledController, env));
+		await env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week) VALUES ('ann@example.com', 'a', 1, 1, '2026-12-28'), ('eve@example.com', 'b', 1, 1, '2026-12-28')").run();
+		await at("2026-12-28T00:00:00Z");
+		const { cookie } = await signIn(ann);
+		expect((await act("weekly", cookie, { email: "nope" })).headers.get("Location")).toBe("/claim?problem=email");
+		expect((await act("weekly", cookie, { email: "ANN@example.com" })).headers.get("Location")).toBe("/claim?sent");
+		expect(mails[0]).toMatchObject({ to: "ANN@example.com", subject: "Confirm your rank by email" });
+		expect(mails[0]!.text).toContain("@ann on GitHub");
+		// Asking again the same day sends nothing, and nothing has changed so far.
+		await act("weekly", cookie, { email: "ann@example.com" });
+		expect(mails).toHaveLength(1);
+		expect((await account(cookie)).user.weekly).toBe(false);
+
+		const token = tokenIn(mails[0]!.text);
+		expect(await (await send(`/claim/email?token=${token}`)).text()).toContain(`action="/claim/email/confirm?token=${token}"`);
+		expect((await account(cookie)).user.weekly).toBe(false);
+		expect((await act(`email/confirm?token=${token}`)).headers.get("Location")).toBe("/claim/email?done");
+		expect((await act(`email/confirm?token=${token}`)).headers.get("Location")).toBe("/claim/email");
+		expect((await account(cookie)).user.weekly).toBe(true);
+		expect(await count("subscribers")).toBe(2);
+
+		mails = [];
+		await env.DB.prepare("UPDATE users SET c_7d = 700 WHERE login = 'bob'").run();
+		await at("2027-01-04T00:00:00Z");
+		const to = (email: string) => mails.find((mail) => mail.to === email)!;
+		expect(to("ann@example.com").text).toContain("You: rank 2 of 2, 9 contributions [▼ 1]");
+		expect(to("ann@example.com").html).toContain("#2</span><br>of 2");
+		expect(to("eve@example.com").text).not.toContain("You: rank");
+		expect(to("eve@example.com").html).not.toContain(">You<");
+
+		mails = [];
+		await act("stop-weekly", cookie);
+		await at("2027-01-11T00:00:00Z");
+		expect(mails.map((mail) => mail.text.includes("You: rank"))).toEqual([false, false]);
+	});
+
+	it("subscribes a new address when it agrees, and limits how many one person can ask", async () => {
+		const { cookie } = await signIn(ann);
+		for (const n of [1, 2, 3]) expect((await act("weekly", cookie, { email: `n${n}@example.com` })).headers.get("Location")).toBe("/claim?sent");
+		expect((await act("weekly", cookie, { email: "n4@example.com" })).headers.get("Location")).toBe("/claim?problem=busy");
+		expect(await count("subscribers")).toBe(0);
+		await act(`email/confirm?token=${tokenIn(mails[0]!.text)}`);
+		expect((await env.DB.prepare("SELECT email, github_id, confirmed_at > 0 AS ok FROM subscribers").all()).results).toEqual([{ email: "n1@example.com", github_id: 1, ok: 1 }]);
+		// Leaving ends that too, but not the subscription.
+		await act("remove", cookie);
+		expect(await env.DB.prepare("SELECT github_id FROM subscribers").first()).toEqual({ github_id: null });
+		expect(await count("email_links")).toBe(0);
+	});
+
+	it("signs out, and forgets old sessions", async () => {
+		const { cookie } = await signIn(ann);
+		const response = await act("sign-out", cookie);
+		expect(cookieIn(response, "session")).toContain("Max-Age=0");
+		expect((await account(cookie)).user).toBeNull();
+		await signIn(ann);
+		await worker.scheduled({ scheduledTime: Date.now() + 8 * 86_400_000 - ((Date.now() + 8 * 86_400_000) % 3_600_000) } as ScheduledController, env);
+		expect(await count("sessions")).toBe(0);
+	});
+
+	it("still shows the lists when claims can't be read, and says when signing in isn't set up", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		await env.DB.prepare("ALTER TABLE claims RENAME TO away").run();
+		try {
+			expect(logins(await get("/api/users"))).toEqual(["ann", "bob"]);
+		} finally {
+			await env.DB.prepare("ALTER TABLE away RENAME TO claims").run();
+		}
+		env.GITHUB_CLIENT_ID = undefined;
+		expect((await send("/auth/github", { redirect: "manual" })).headers.get("Location")).toBe("/claim?problem=off");
+		const page = await (await send("/claim")).text();
+		expect(page).toContain("Signing in isn’t available right now.");
+		expect(page).not.toContain('href="/auth/github"');
 	});
 });

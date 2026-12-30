@@ -1,4 +1,5 @@
 import { api, h } from "./dom.js";
+import { claim } from "./claim.js";
 import { faq } from "./faq.js";
 import { leaderboard } from "./leaderboard.js";
 import { mail, privacy } from "./mail.js";
@@ -25,8 +26,9 @@ async function render() {
     if (user) page = await profile(user[1], openAdd);
     else if (pathname === "/") page = await leaderboard(new URLSearchParams(location.search), { go, openAdd });
     else if (pathname.replace(/\/$/, "") === FAQ_PAGE.path) page = faq();
+    else if (pathname === "/claim") page = await claim(new URLSearchParams(location.search));
     else if (pathname.replace(/\/$/, "") === PRIVACY_PAGE.path) page = privacy();
-    else if (["/subscribe", "/subscribe/confirm", "/unsubscribe"].includes(pathname)) page = mail(pathname, new URLSearchParams(location.search));
+    else if (["/subscribe", "/subscribe/confirm", "/unsubscribe", "/claim/email"].includes(pathname)) page = mail(pathname, new URLSearchParams(location.search));
     else page = { title: "Page not found", description: SITE, nodes: [h("div", { class: "empty page" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Go to the leaderboard"))] };
   } catch (err) {
     page = { title: "Something went wrong", nodes: [h("div", { class: "empty page" }, h("p", {}, err.message), h("button", { type: "button", class: "btn", onclick: render }, "Try again"))] };
@@ -132,7 +134,7 @@ document.addEventListener("click", (event) => {
   const target = /** @type {Element} */ (event.target);
   if (target.closest("[data-close]")) return dialog.close();
   const link = /** @type {HTMLAnchorElement | null} */ (target.closest("a[href]"));
-  if (!link || link.hasAttribute("data-more") || link.pathname.startsWith("/stories/") || link.pathname === "/rss.xml" || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!link || link.hasAttribute("data-more") || link.pathname.startsWith("/stories/") || link.pathname.startsWith("/auth/") || link.pathname === "/rss.xml" || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (link.hasAttribute("data-back") && history.state?.fromList) return history.back();
   go(link.href, { top: !link.hasAttribute("data-stay") });

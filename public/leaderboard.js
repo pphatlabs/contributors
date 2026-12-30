@@ -1,5 +1,5 @@
 import { countries } from "./countries.js";
-import { api, avatar, bar, flag, h, icon, roleBadge } from "./dom.js";
+import { api, avatar, bar, claimedMark, flag, h, icon, roleBadge } from "./dom.js";
 import { countryName, DEFAULT_PERIOD, isPeriod, listPath, listView, medalOf, number, PERIODS, SITE, userPath } from "./shared.js";
 
 /**
@@ -79,7 +79,7 @@ export async function leaderboard(params, { go, openAdd }) {
       h("td", { class: "who" },
         h("a", { href: userPath(user.login) },
           picture(user, 38),
-          h("span", {}, h("span", { class: "name" }, h("b", {}, user.name ?? user.login), roleBadge(user.role)), handle(user)))),
+          h("span", {}, h("span", { class: "name" }, h("b", {}, user.name ?? user.login), claimedMark(user.claimed), roleBadge(user.role)), handle(user)))),
       h("td", { class: "count" }, h("span", { class: "score" }, bar(user.count / (list.top || 1)), h("b", {}, number(user.count)))),
       h("td", { class: "go", "aria-hidden": "true" }, icon("arrow")));
   };
@@ -90,7 +90,7 @@ export async function leaderboard(params, { go, openAdd }) {
       h("a", { href: userPath(user.login) },
         picture(user, 96, true),
         h("span", { class: "spot" }, h("span", { class: "sr" }, "Rank "), number(user.rank)),
-        h("b", { class: "title" }, user.name ?? user.login),
+        h("b", { class: "title" }, user.name ?? user.login, claimedMark(user.claimed)),
         handle(user),
         h("span", { class: "total" }, h("b", {}, number(user.count)), h("small", {}, user.count === 1 ? "contribution" : "contributions")),
         roleBadge(user.role)));

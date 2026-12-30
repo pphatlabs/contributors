@@ -3,6 +3,12 @@ import { day, MAIL_STEPS, mailView, PRIVACY, PRIVACY_PAGE, REPO_URL, SUBSCRIBE_P
 
 /** @import { Page } from "./dom.js" */
 
+/** Puts the globe behind the page. Only a background, so the page doesn't wait for it, and works without. */
+export function globe() {
+  const earth = document.querySelector(".earth");
+  Promise.all([import("./globe.js"), api("/users")]).then(([{ showGlobe }, list]) => earth?.isConnected && showGlobe(earth, list.countries, "", false), () => {});
+}
+
 /** Subscribing, confirming and unsubscribing. @param {string} pathname @param {URLSearchParams} params @returns {Page} */
 export function mail(pathname, params) {
   const { title, description, path, heading, em, text, error, form, step, again } = mailView(pathname, params);
@@ -10,11 +16,7 @@ export function mail(pathname, params) {
     title,
     description,
     path,
-    ready() {
-      const earth = document.querySelector(".earth");
-      // Only a background, so the page doesn't wait for it, and works without.
-      Promise.all([import("./globe.js"), api("/users")]).then(([{ showGlobe }, list]) => earth?.isConnected && showGlobe(earth, list.countries, "", false), () => {});
-    },
+    ready: globe,
     nodes: [
       h("section", { class: "hero mail" },
         h("div", { class: "earth", "aria-hidden": "true" }),

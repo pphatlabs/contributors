@@ -75,32 +75,71 @@ ${button(href, "Confirm my email")}
 	};
 }
 
+/** Sent to an address that someone signed in with GitHub gave us. It may not be theirs, so it names them. */
+export async function linkMail(origin: string, token: string, login: string): Promise<Mail> {
+	const subject = "Confirm your rank by email";
+	const href = `${origin}/claim/email?token=${token}`;
+	const ask = `@${login} on GitHub wants their own rank in the weekly email to this address, next to the top 10.`;
+	const ignore = "If this isn’t you, ignore this email. Nothing changes without your confirmation, and this request is deleted within 8 days.";
+	return {
+		subject,
+		html: await frame({
+			origin,
+			title: subject,
+			preview: "One click, and your rank arrives every Monday.",
+			main: html`<tr><td class="pad" bgcolor="#181818" style="padding:36px 28px;background-color:#181818;border-radius:24px">
+<h1 class="big" style="margin:0;${FONT};font-size:36px;line-height:40px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">Your rank, <span style="${SERIF};letter-spacing:0">every Monday.</span></h1>
+<p style="margin:16px 0 26px;${FONT};font-size:16px;line-height:25px;color:#cfcfcf">${ask}</p>
+${button(href, "Confirm")}
+</td></tr>`,
+			foot: html`${ignore}<br>${link(`${origin}/privacy`, "Privacy policy")}`,
+		}),
+		text: `${ask}\n\nConfirm it:\n${href}\n\n${ignore}\n\nPrivacy policy: ${origin}/privacy\n`,
+	};
+}
+
+/** Where the reader stood that Monday, if they claimed their profile and asked for it. */
+export interface Standing {
+	login: string;
+	name: string | null;
+	rank: number;
+	count: number;
+	/** Their rank the Monday before. */
+	last: number | null;
+	tracked: number;
+}
+
 /** How someone moved since the week before. Nothing if that week wasn't saved. */
 function moveOf(place: Place, before: Place[]) {
 	if (!before.length) return null;
 	const last = before.find(({ login }) => login === place.login);
 	if (!last) return { text: "New", color: "#55cfff" };
-	const up = last.rank - place.rank;
+	return moved(last.rank, place.rank);
+}
+
+function moved(from: number, to: number) {
+	const up = from - to;
 	return up > 0 ? { text: `▲ ${up}`, color: "#6fdc8c" } : up < 0 ? { text: `▼ ${-up}`, color: "#ff9a90" } : { text: "Same", color: MUTED };
 }
 
 const MEDALS = ["#ffd566", "#d5dae2", "#e6a06f"];
 
-/** The week's top 10. The only thing in it that differs between readers is the token. */
-export async function weeklyMail(origin: string, token: string, { places, before }: { places: Place[]; before: Place[] }): Promise<Mail> {
+/** The week's top 10. Only the token and `me` differ between readers. */
+export async function weeklyMail(origin: string, token: string, { places, before, me }: { places: Place[]; before: Place[]; me?: Standing }): Promise<Mail> {
 	const date = day(places[0]!.day, { day: "numeric", month: "long", year: "numeric" });
 	const subject = `Top ${places.length} GitHub contributors, ${date}`;
 	const unsubscribe = `${origin}/unsubscribe?token=${token}`;
 	const total = places.reduce((sum, { count }) => sum + count, 0);
 	const [first, ...others] = places as [Place, ...Place[]];
-	const nameOf = ({ name, login }: Place) => name?.trim() || login;
+	const nameOf = ({ name, login }: Pick<Place, "name" | "login">) => name?.trim() || login;
 	const about = ({ login, country }: Place) => `@${login}${country ? ` · ${countryName(country)}` : ""}`;
 	const photo = (place: Place, size: number) =>
 		html`<img src="${avatarUrl(place.avatar_url, size)}" width="${size}" height="${size}" alt="" style="display:block;border:0;border-radius:50%;background-color:#2a2a2a">`;
 	const move = (place: Place) => {
-		const moved = moveOf(place, before);
-		return moved && html`<span style="color:${moved.color}">${moved.text}</span>`;
+		const step = moveOf(place, before);
+		return step && html`<span style="color:${step.color}">${step.text}</span>`;
 	};
+	const mine = me && me.last !== null ? moved(me.last, me.rank) : null;
 	const why = "You get this every week because you subscribed and confirmed this address.";
 	const span = "Contributions in the 7 days up to this date, as GitHub counts them.";
 
@@ -115,7 +154,14 @@ export async function weeklyMail(origin: string, token: string, { places, before
 <h1 class="big" style="margin:0;${FONT};font-size:40px;line-height:44px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">The week’s top ${places.length}, <span style="${SERIF};letter-spacing:0">ranked by their work.</span></h1>
 <p style="margin:14px 0 0;${FONT};font-size:15px;line-height:23px;color:${MUTED}">Together they made ${plural(total, "contribution")} in 7 days.</p>
 </td></tr>
-<tr><td class="pad" bgcolor="#221f16" style="padding:24px 28px;background-color:#221f16;border-radius:24px">
+${me && html`<tr><td class="pad" bgcolor="#13242d" style="padding:20px 28px;background-color:#13242d;border-radius:24px">
+<table ${TABLE}><tr>
+<td style="${FONT};font-size:13px;line-height:19px;color:${MUTED}"><span style="color:#55cfff;font-weight:600">You</span><br><a href="${origin + userPath(me.login)}" style="font-size:17px;line-height:24px;font-weight:600;color:#ffffff;text-decoration:none;word-break:break-word">${nameOf(me)}</a><br>${plural(me.count, "contribution")}</td>
+<td align="right" style="${FONT};font-size:12px;line-height:18px;color:${MUTED};white-space:nowrap"><span style="font-size:30px;line-height:36px;font-weight:600;letter-spacing:-0.03em;color:#ffffff">#${number(me.rank)}</span><br>of ${number(me.tracked)}${mine && html` &nbsp;<span style="color:${mine.color}">${mine.text}</span>`}</td>
+</tr></table>
+</td></tr>
+<tr><td height="12" style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr>
+`}<tr><td class="pad" bgcolor="#221f16" style="padding:24px 28px;background-color:#221f16;border-radius:24px">
 <table ${TABLE}><tr>
 <td width="84" valign="middle"><a href="${origin + userPath(first.login)}">${photo(first, 68)}</a></td>
 <td valign="middle" style="${FONT};font-size:13px;line-height:19px;color:${MUTED}"><span style="color:${MEDALS[0]};font-weight:600">Number 1</span> ${move(first)}<br><a href="${origin + userPath(first.login)}" style="font-size:20px;line-height:27px;font-weight:600;color:#ffffff;text-decoration:none;word-break:break-word">${nameOf(first)}</a><br>${about(first)}</td>
@@ -137,10 +183,10 @@ ${others.length > 0 && html`<tr><td height="12" style="height:12px;font-size:0;l
 			foot: html`${span}<br><br>${why}<br>${link(unsubscribe, "Unsubscribe")} &nbsp;·&nbsp; ${link(`${origin}/privacy`, "Privacy policy")}`,
 		}),
 		text: clean(
-			`The week's top ${places.length} GitHub contributors, ${date}\n\n${places
+			`The week's top ${places.length} GitHub contributors, ${date}\n\n${me ? `You: rank ${number(me.rank)} of ${number(me.tracked)}, ${plural(me.count, "contribution")}${mine ? ` [${mine.text}]` : ""}\n\n` : ""}${places
 				.map((place) => {
-					const moved = moveOf(place, before);
-					return `${place.rank}. ${nameOf(place)} (@${place.login}${place.country ? `, ${countryName(place.country)}` : ""}): ${plural(place.count, "contribution")}${moved ? ` [${moved.text}]` : ""}`;
+					const step = moveOf(place, before);
+					return `${place.rank}. ${nameOf(place)} (@${place.login}${place.country ? `, ${countryName(place.country)}` : ""}): ${plural(place.count, "contribution")}${step ? ` [${step.text}]` : ""}`;
 				})
 				.join("\n")}\n\nThe full leaderboard: ${origin}/\n\n${span}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
 		),

@@ -1,9 +1,9 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, bestRank, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, MAIL_STEPS, mailView, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, bestRank, CLAIMED, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, MAIL_STEPS, mailView, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
-import type { Period, Role } from "./api";
+import type { Account, Period, Role } from "./api";
 import { everyone } from "./board";
 import { isCountry } from "./country";
 import { FEED } from "./feed";
@@ -24,6 +24,8 @@ interface Page {
 	prev?: string;
 	next?: string;
 	modified?: number;
+	/** Differs between visitors, so nothing may keep it. */
+	personal?: boolean;
 	image?: { url: string; card: "summary" | "summary_large_image"; alt: string; type?: string; width?: number; height?: number };
 	type?: "website" | "profile";
 	profileUsername?: string;
@@ -67,6 +69,8 @@ function avatar(url: string, size: number, { alt = "", eager = false } = {}) {
 
 const roleBadge = (role: Role | null) =>
 	role ? html`<span class="role ${role}" title="${ROLES[role][1]}">${ROLES[role][0]}</span>` : "";
+
+const claimedMark = (claimed: boolean) => (claimed ? html`<span class="claimed" role="img" aria-label="Claimed" title="${CLAIMED}">✓</span>` : "");
 
 export async function listPage(db: D1Database, query: URLSearchParams): Promise<Page> {
 	const asked = query.get("period") ?? "";
@@ -172,8 +176,8 @@ ${place ? html`<h1>Top GitHub contributors <em>in ${place}.</em></h1>` : html`<h
 <ul class="strip">${list.countries.map((group) => html`<li><a href="${link(period, group.country!)}"${group.country === country ? raw(' aria-current="true"') : ""}><span class="flag" aria-hidden="true">${flagOf(group.country!)}</span><span><b>${countryName(group.country!)}</b><small>${plural(group.users, "user")}</small></span></a></li>`)}</ul></nav>
 </section>
 <div class="toolbar"><nav class="pills" aria-label="Period">${Object.entries(PERIODS).map(([key, name]) => html`<a href="${link(key as Period)}"${key === period ? raw(' aria-current="true"') : ""}>${name}</a>`)}</nav>${place && html`<a class="chosen" href="${link(period, "")}"><span class="flag" aria-hidden="true">${flagOf(country)}</span><span>${place}</span></a>`}</div>
-<section id="board" aria-label="${text.label}">${podium.length > 0 && html`<ol class="podium" aria-label="Top three">${podium.map((user) => html`<li class="step ${medalOf(user)}"><a href="${userPath(user.login)}">${avatar(user.avatar_url, 96, { eager: true })}<span class="spot"><span class="sr">Rank </span>${number(user.rank)}</span><b class="title">${user.name ?? user.login}</b><small>@${user.login}</small><span class="total"><b>${number(user.count)}</b><small>${user.count === 1 ? "contribution" : "contributions"}</small></span>${roleBadge(user.role)}</a></li>`)}</ol>`}<div class="panel">${rows.length > 0 ? html`<table class="board"><caption class="sr">${text.caption}</caption><thead><tr><th scope="col" class="rank">Rank</th><th scope="col" class="who">User</th><th scope="col" class="count">Contributions</th></tr></thead>
-<tbody>${rows.map((user) => html`<tr><td class="rank"><span>${number(user.rank)}</span></td><td class="who"><a href="${userPath(user.login)}">${avatar(user.avatar_url, 38)}<span><span class="name"><b>${user.name ?? user.login}</b>${roleBadge(user.role)}</span><small>@${user.login}</small></span></a></td><td class="count">${number(user.count)}</td></tr>`)}</tbody></table>` : !podium.length && html`<div class="empty"><p>${text.empty}</p></div>`}<div class="panel-foot"><p role="status">${list.matches > 0 ? (page > 1 ? html`<b>${number(startRank)}–${number(endRank)}</b> of ${number(list.matches)} ${list.matches === 1 ? "user" : "users"}${place && ` in ${place}`}` : html`<b>${number(endRank)}</b>${hasMore ? ` of ${number(list.matches)}` : ""} ${list.matches === 1 ? "user" : "users"}${place && ` in ${place}`}`) : html`<b>0</b> users${place && ` in ${place}`}`}</p>${(page > 1 || hasMore) && html`<div class="actions">${page > 1 && html`<a class="btn" href="${link(period, country, page - 1)}">Previous</a>`}${hasMore && html`<a class="btn" href="${link(period, country, page + 1)}" data-more>Show more</a>`}</div>`}</div></div></section>
+<section id="board" aria-label="${text.label}">${podium.length > 0 && html`<ol class="podium" aria-label="Top three">${podium.map((user) => html`<li class="step ${medalOf(user)}"><a href="${userPath(user.login)}">${avatar(user.avatar_url, 96, { eager: true })}<span class="spot"><span class="sr">Rank </span>${number(user.rank)}</span><b class="title">${user.name ?? user.login}${claimedMark(user.claimed)}</b><small>@${user.login}</small><span class="total"><b>${number(user.count)}</b><small>${user.count === 1 ? "contribution" : "contributions"}</small></span>${roleBadge(user.role)}</a></li>`)}</ol>`}<div class="panel">${rows.length > 0 ? html`<table class="board"><caption class="sr">${text.caption}</caption><thead><tr><th scope="col" class="rank">Rank</th><th scope="col" class="who">User</th><th scope="col" class="count">Contributions</th></tr></thead>
+<tbody>${rows.map((user) => html`<tr><td class="rank"><span>${number(user.rank)}</span></td><td class="who"><a href="${userPath(user.login)}">${avatar(user.avatar_url, 38)}<span><span class="name"><b>${user.name ?? user.login}</b>${claimedMark(user.claimed)}${roleBadge(user.role)}</span><small>@${user.login}</small></span></a></td><td class="count">${number(user.count)}</td></tr>`)}</tbody></table>` : !podium.length && html`<div class="empty"><p>${text.empty}</p></div>`}<div class="panel-foot"><p role="status">${list.matches > 0 ? (page > 1 ? html`<b>${number(startRank)}–${number(endRank)}</b> of ${number(list.matches)} ${list.matches === 1 ? "user" : "users"}${place && ` in ${place}`}` : html`<b>${number(endRank)}</b>${hasMore ? ` of ${number(list.matches)}` : ""} ${list.matches === 1 ? "user" : "users"}${place && ` in ${place}`}`) : html`<b>0</b> users${place && ` in ${place}`}`}</p>${(page > 1 || hasMore) && html`<div class="actions">${page > 1 && html`<a class="btn" href="${link(period, country, page - 1)}">Previous</a>`}${hasMore && html`<a class="btn" href="${link(period, country, page + 1)}" data-more>Show more</a>`}</div>`}</div></div></section>
 ${text.about.length > 0 && html`<section class="about" aria-label="About this leaderboard">${text.about.map((part) => html`<div><h2>${part.heading}</h2><p>${part.text}</p></div>`)}</section>`}`,
 	};
 }
@@ -212,6 +216,27 @@ export function privacyPage(): Page {
 		image: PREVIEW,
 		preload: ["/fonts/instrument-serif-latin-italic.woff2"],
 		main: html`<div class="faq policy"><h1>Privacy <em>policy</em></h1><p class="subtitle">${subtitle}</p>${PRIVACY.map(({ heading, text }) => html`<section class="card"><h2>${heading}</h2>${text.map((line) => html`<p>${line}</p>`)}</section>`)}<p class="ask">Last changed on ${day(updated)}. A question? <a href="${REPO_URL}/issues" rel="noopener">Ask on GitHub</a>, where everyone can read it.</p></div>`,
+	};
+}
+
+/** Claiming a profile, and then managing it. */
+export function claimPage(account: Account, params: URLSearchParams): Page {
+	const { title, heading, em, text, error, notice } = claimView(account, params);
+	const { user } = account;
+	const signOut = html`<form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form>`;
+	return {
+		status: 200,
+		title,
+		description: SITE,
+		personal: true,
+		image: PREVIEW,
+		preload: ["/fonts/instrument-serif-latin-italic.woff2"],
+		data: { path: "/claim", json: account },
+		main: html`<section class="hero mail claim">${user ? html`<img class="avatar letter" src="${avatarUrl(user.avatar_url, 88)}" alt="" width="88" height="88">` : html`<span class="badge"><b>Claim your profile</b></span>`}<h1>${heading} <em>${em}</em></h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user
+			? html`${account.available && html`<a class="btn primary" href="/auth/github">Sign in with GitHub</a>`}<p class="note">We only learn who you are, and get no access to your code or email. See the <a href="${PRIVACY_PAGE.path}">privacy policy</a>.</p>`
+			: user.listed
+				? html`<p class="actions"><a class="btn primary" href="${userPath(user.login)}">See your profile</a></p><div class="choices"><section class="card"><h2>Your rank by email</h2>${user.weekly ? html`<p>Your rank and count are in your weekly email.</p><form method="post" action="/claim/stop-weekly"><button class="btn">Leave them out</button></form>` : html`<p>Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.</p><form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn">Get it</button></form>`}</section><section class="card"><h2>Leave the leaderboard</h2><p>This deletes your profile and its rank history here. Nobody can add you again, except yourself.</p><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn">Remove me</button></form></section></div>${signOut}`
+				: html`<div class="actions"><form method="post" action="/claim/add"><button class="btn primary">Add me to the leaderboard</button></form>${signOut}</div>`}</section>`,
 	};
 }
 
@@ -335,11 +360,11 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a>${place && html`<span class="sep" aria-hidden="true">/</span><a href="/?country=${user.country}"><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span> ${place}</a>`}</nav>
 <div class="profile"><section class="panel person" aria-label="Profile">${avatar(user.avatar_url, 128, { alt: name, eager: true })}
-<div class="name"><h1>${name}</h1>${roleBadge(user.role)}</div>
+<div class="name"><h1>${name}</h1>${claimedMark(user.claimed)}${roleBadge(user.role)}</div>
 <p class="handle">@${user.login}</p>
 ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <p class="actions"><a class="btn primary" href="https://github.com/${user.login}" rel="noopener">View on GitHub</a>${website && html`<a class="btn" href="${website}" rel="noopener nofollow ugc">Website</a>`}</p>
-<ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul></section>
+<ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><p class="mine">Is this you? <a href="/claim">${user.claimed ? "Manage your profile" : "Claim this profile"}</a></p></section>
 <div class="work"><dl class="kpis">${user.periods.map(({ period, count, rank }) => html`<div class="kpi"><dt>${PERIODS[period]}</dt><dd>${number(count)}</dd><dd class="note"><a href="${listPath({ period })}">Rank ${number(rank)} of ${number(user.tracked)}</a></dd></div>`)}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
 <section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
@@ -408,7 +433,7 @@ ${page.path && page.about && html`<script type="application/ld+json">${json(page
 		})
 		.transform(new Response(frame.body, { status: page.status, headers: frame.headers }));
 	filled.headers.delete("ETag");
-	filled.headers.set("Cache-Control", "public, max-age=0, must-revalidate");
+	filled.headers.set("Cache-Control", page.personal ? "private, no-store" : "public, max-age=0, must-revalidate");
 	filled.headers.set("Content-Language", "en");
 	if (page.modified) filled.headers.set("Last-Modified", new Date(page.modified).toUTCString());
 	return filled;
