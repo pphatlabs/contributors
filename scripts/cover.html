@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- The cover of the README. To make public/cover.png again, run in this folder:
+google-chrome --headless --allow-file-access-from-files --hide-scrollbars --window-size=1280,640 --force-device-scale-factor=1.5 --virtual-time-budget=3000 --screenshot=../public/cover.png cover.html -->
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Inter; src: url(../public/fonts/inter-latin-wght-normal.woff2); font-weight: 100 900; }
+@font-face { font-family: Instrument; src: url(../public/fonts/instrument-serif-latin-italic.woff2); font-style: italic; }
+* { margin: 0; box-sizing: border-box; }
+body { position: relative; width: 1280px; height: 640px; overflow: hidden; background: #121212; color: #fff; font: 400 22px/1.45 Inter; }
+canvas { position: absolute; inset: 0; opacity: 0.8; }
+.text { position: absolute; left: 72px; top: 50%; translate: 0 -50%; width: 470px; }
+.brand { display: flex; align-items: center; gap: 12px; margin-bottom: 30px; font-weight: 500; font-size: 20px; }
+.brand img { width: 40px; border-radius: 10px; }
+h1 { font: 500 54px/1.08 Inter; letter-spacing: -0.03em; }
+em { display: block; font: italic 400 63px/1.12 Instrument; letter-spacing: 0; color: #cfe6f5; white-space: nowrap; }
+p { margin-top: 24px; color: #b4b8be; }
+.shot { position: absolute; background: #121212 top / 100% auto no-repeat; }
+.computer { left: 600px; top: 84px; width: 800px; height: 520px; border-radius: 16px; background-image: url(../public/screenshots/profile-desktop.webp); background-size: 108% auto; background-position: 50% 0; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14), 0 40px 90px rgb(0 0 0 / 0.65), 0 0 120px rgb(85 207 255 / 0.12); }
+.phone { left: 1010px; top: 218px; width: 208px; height: 480px; border: 6px solid #26282c; border-radius: 34px; background-image: url(../public/screenshots/profile-mobile.webp); box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18), 0 30px 70px rgb(0 0 0 / 0.8); }
+</style>
+<body><canvas width="1280" height="640"></canvas>
+<div class="text">
+<div class="brand"><img src="../public/icons/logo.png" alt="">TopContributor</div>
+<h1>GitHub contributors, <em>ranked by their work.</em></h1>
+<p>24 hours · 7 days · 1 month · 1 year · all time</p>
+</div>
+<div class="shot computer"></div><div class="shot phone"></div>
+<script type="module">
+import land from "../public/land.js";
+const pen = document.querySelector("canvas").getContext("2d"), rad = Math.PI / 180, r = 620, tilt = -18 * rad, turn = -100 * rad;
+const ball = pen.createRadialGradient(460, 720, r * 0.6, 460, 720, r * 1.1);
+ball.addColorStop(0, "#14181e"); ball.addColorStop(0.9, "#15202e"); ball.addColorStop(0.91, "#1c3044"); ball.addColorStop(1, "#121212");
+pen.fillStyle = ball; pen.fillRect(0, 0, 1280, 640);
+pen.fillStyle = "#55cfff";
+for (const dots of Object.values(land)) for (let i = 0; i < dots.length; i += 2) {
+  const [lat, lon] = [dots[i] * rad, dots[i + 1] * rad + turn], y = Math.sin(lat), x = Math.cos(lat) * Math.sin(lon), z = Math.cos(lat) * Math.cos(lon);
+  const near = y * Math.sin(tilt) + z * Math.cos(tilt);
+  if (near < 0.02) continue;
+  pen.globalAlpha = 0.08 + near * 0.2; pen.beginPath(); pen.arc(460 + x * r, 720 - (y * Math.cos(tilt) - z * Math.sin(tilt)) * r, 1.8, 0, 7); pen.fill();
+}
+</script>

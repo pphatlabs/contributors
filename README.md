@@ -1,5 +1,7 @@
 # contributors
 
+[![TopContributor: GitHub contributors, ranked by their work. A profile on a computer and on a phone.](public/cover.png)](https://topcontributor.dev)
+
 A leaderboard of GitHub users, ranked by their contributions over 24 hours, 7 days, 1 month, 1 year and all time. Anyone can add a user. One Cloudflare Worker serves the pages and the API, with a D1 database behind it.
 
 ## Commands
