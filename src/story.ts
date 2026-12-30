@@ -12,6 +12,8 @@ const TITLE = "This week’s top 5 GitHub contributors";
 const DESCRIPTION = "A countdown of the five people with the most GitHub contributions in the past 7 days.";
 const PUBLISHER = "TopContributor";
 const TOP = 5;
+/** How long a page stays before the next one. The numbers take 2 seconds to count up. The last page has no time, so it stays. */
+const STAY = raw('auto-advance-after="7s"');
 
 /** Whether enough people were active in the past 7 days to count down. */
 export const hasStory = (all: { c_7d: number }[]) => all.filter((user) => user.c_7d > 0).length >= TOP;
@@ -281,11 +283,11 @@ ${STYLE}
 </head>
 <body>
 <amp-story standalone supports-landscape title="${TITLE}" publisher="${PUBLISHER}" publisher-logo-src="${logo}" poster-portrait-src="${poster}">
-<amp-story-page id="cover">
+<amp-story-page id="cover" ${STAY}>
 ${layers(html`<div class="page"><div class="deck" aria-hidden="true"><i></i><i></i><i></i><i></i><b class="glass">${TOP}</b></div>
 <div class="title"><h1>Top GitHub contributors <em>this week</em></h1><p>${plural(list.tracked, "user")} from ${plural(list.countries.length, "country", "countries")}. Here are the top ${TOP}.</p></div></div>`)}
 </amp-story-page>
-${top.toReversed().map((user, i) => ({ user, i, profile: profiles.get(user.login), link: origin + userPath(user.login) })).map(({ user, i, profile, link }) => html`<amp-story-page id="place-${TOP - i}">
+${top.toReversed().map((user, i) => ({ user, i, profile: profiles.get(user.login), link: origin + userPath(user.login) })).map(({ user, i, profile, link }) => html`<amp-story-page id="place-${TOP - i}" ${STAY}>
 ${layers(html`<div class="page ${user.rank === 1 ? "first" : ""}"><div class="photo"><div><amp-img src="${avatarUrl(user.avatar_url, 230)}" layout="fill" object-fit="cover" alt="${user.name ?? user.login}"></amp-img></div></div>
 <div class="card glass"><p class="rank">Number ${number(user.rank)}</p>
 <h2>${user.name ?? user.login}</h2>
@@ -294,7 +296,7 @@ ${rolling(user.count, "count")}
 <p>${user.count === 1 ? "contribution" : "contributions"} in the past 7 days</p></div></div>${profile && html`<div class="pill"></div>`}`, user.avatar_url)}
 ${profile ? panel(user, profile, link) : html`<amp-story-page-outlink layout="nodisplay"><a href="${link}">See the profile</a></amp-story-page-outlink>`}
 </amp-story-page>
-`)}${countries.length > 1 && html`<amp-story-page id="countries">
+`)}${countries.length > 1 && html`<amp-story-page id="countries" ${STAY}>
 ${layers(html`<div class="page list"><h2 class="bare">The busiest <em>countries</em></h2>${countries.map((group) => html`<div class="land glass"><div class="bar" style="width: ${Math.round((100 * group.count) / countries[0]!.count)}%"></div><p>${countryName(group.country)}</p>${rolling(group.count, "big")}</div>`)}</div>`)}
 </amp-story-page>
 `}<amp-story-page id="end">
