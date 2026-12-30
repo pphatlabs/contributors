@@ -429,22 +429,23 @@ export const PRIVACY = [
     heading: "If you are on the leaderboard",
     text: [
       "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, followers, number of repositories, join date and contribution counts. We work out a country from the location, and save ranks once a day.",
-      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, so is everything we stored about it.",
-      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile and rank history here. We keep only your GitHub account number, so that nobody can add you again.",
+      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile and rank history too.",
+      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile and rank history here. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
+      "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",
     ],
   },
   {
     heading: "If you claim your profile",
     text: [
       "You sign in at GitHub, which tells us your account number and username. We get no access to your code, your email address or anything private, and don’t keep the key that GitHub gives us.",
-      "We store that the profile is claimed, and when. To keep you signed in, we set one cookie, which ends after 7 days or when you sign out. Another one lasts up to 10 minutes while you sign in.",
-      "If you ask for your rank in the weekly email, we store which GitHub account goes with that email address. We only do so after the address confirms it, and you can undo it at any time.",
+      "We store that the profile is claimed, and when. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
+      "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, you can undo the link at any time.",
     ],
   },
   {
     heading: "If you just visit",
     text: [
-      "There are no accounts, no ads and no analytics scripts, and we set no cookies unless you claim your profile.",
+      "There are no ads and no analytics scripts, and we set no cookies unless you claim your profile.",
       "Your IP address is used for a moment to limit how often one visitor can send a form. Our host also keeps technical logs of requests for a short time, to find errors.",
     ],
   },
