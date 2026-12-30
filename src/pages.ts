@@ -70,7 +70,7 @@ function avatar(url: string, size: number, { alt = "", eager = false } = {}) {
 const roleBadge = (role: Role | null) =>
 	role ? html`<span class="role ${role}" title="${ROLES[role][1]}">${ROLES[role][0]}</span>` : "";
 
-const claimedMark = (claimed: boolean) => (claimed ? html`<span class="claimed" role="img" aria-label="Claimed" title="${CLAIMED}">✓</span>` : "");
+const claimedMark = (claimed: boolean) => (claimed ? html`<span class="claimed" role="img" aria-label="Claimed" title="${CLAIMED}"></span>` : "");
 
 export async function listPage(db: D1Database, query: URLSearchParams): Promise<Page> {
 	const asked = query.get("period") ?? "";
