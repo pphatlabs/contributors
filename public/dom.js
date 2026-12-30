@@ -1,4 +1,4 @@
-import { avatarUrl, CLAIMED, flagOf, listPath, medalOf, number, PERIODS, ROLES } from "./shared.js";
+import { avatarUrl, claimedBy, flagOf, listPath, medalOf, number, PERIODS, ROLES } from "./shared.js";
 
 /**
  * @import { Role } from "../src/api"
@@ -126,8 +126,8 @@ export const icon = (name) =>
 /** Marks the people who build this project. Nothing for everyone else. @param {Role | null} role */
 export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, ROLES[role][0]);
 
-/** Beside the name of who claimed their profile. @param {boolean} claimed */
-export const claimedMark = (claimed) => claimed && h("span", { class: "claimed", role: "img", "aria-label": "Claimed", title: CLAIMED });
+/** Beside the name of who claimed their profile. The label also shows on hover, see style.css. @param {{ login: string, claimed: boolean }} user */
+export const claimedMark = ({ login, claimed }) => claimed && h("span", { class: "claimed", role: "img", "aria-label": claimedBy(login) });
 
 /** Someone's count and rank in one period. @param {import("../src/api").UserDetail["periods"][number]} place @param {number} tracked */
 export const kpi = ({ period, count, rank }, tracked) =>
