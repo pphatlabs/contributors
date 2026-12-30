@@ -279,6 +279,7 @@ ${FAQ.map(({ question, answer }) => `- **${question}** ${answer}`).join("\n")}
 - [FAQ](${origin}${FAQ_PAGE.path}): how people are counted and ranked.
 ${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top contributors of the past 7 days, counted down.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week.
 - [Weekly email](${origin}${SUBSCRIBE_PAGE.path}): the same top 10, by email every Monday.
+- [Claim a profile](${origin}/claim): sign in with GitHub to show that a profile is yours, get your own rank by email, or leave the leaderboard.
 - [Privacy policy](${origin}${PRIVACY_PAGE.path}): what the site stores about people.
 - [Sitemap](${origin}/sitemap.xml): every country and user. A user's page is \`${origin}/users/{username}\`.
 

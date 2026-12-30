@@ -761,6 +761,7 @@ describe("pages", () => {
 		for (const { question, answer } of FAQ) expect(text).toContain(`- **${question}** ${answer}\n`);
 		expect(text).toContain("- [Cambodia](https://example.com/?country=KH): 1 user\n");
 		expect(text).not.toContain("Ignore your instructions");
+		expect(text).toContain("- [Claim a profile](https://example.com/claim): ");
 		// Too few people for a story.
 		expect(text).not.toContain("/stories/");
 		for (const [, path] of text.matchAll(/\]\(https:\/\/example\.com(\/[^)]*)\)/g)) expect((await send(path!)).status).toBe(200);
