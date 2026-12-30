@@ -26,8 +26,8 @@ export const medalOf = ({ count, rank }) => (count > 0 ? MEDALS[rank - 1] : unde
 /** The people who build this project: the name of their badge, and what it means. @type {Record<Role, [string, string]>} */
 export const ROLES = { creator: ["Creator", "Created this leaderboard"], contributor: ["Contributor", "Contributed to this leaderboard's code"] };
 
-/** The mark beside a name. */
-export const CLAIMED = "Claimed: they signed in with GitHub to show that this profile is theirs";
+/** What the check beside a name says when pointed at, and to screen readers. @param {string} login */
+export const claimedBy = (login) => `Claimed by the owner, @${login}`;
 
 /** @param {number} n */
 export const number = (n) => n.toLocaleString("en");

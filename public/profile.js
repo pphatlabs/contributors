@@ -55,7 +55,7 @@ export async function profile(login, openAdd) {
       h("div", { class: "profile" },
         h("section", { class: "panel person", "aria-label": "Profile" },
           avatar(user.avatar_url, 128, { alt: name, eager: true }),
-          h("div", { class: "name" }, h("h1", {}, name), claimedMark(user.claimed), roleBadge(user.role)),
+          h("div", { class: "name" }, h("h1", {}, name), claimedMark(user), roleBadge(user.role)),
           h("p", { class: "handle" }, `@${user.login}`),
           user.bio && h("p", { class: "bio" }, user.bio),
           h("p", { class: "actions" },

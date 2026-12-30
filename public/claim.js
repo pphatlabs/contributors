@@ -53,7 +53,7 @@ export async function claim(params) {
     nodes: [
       h("section", { class: "hero mail claim" },
         h("div", { class: "earth", "aria-hidden": "true" }),
-        user ? h("span", { class: "letter face" }, avatar(user.avatar_url, 96, { eager: true }), claimedMark(user.listed)) : h("span", { class: "badge" }, h("b", {}, "Claim your profile")),
+        user ? h("span", { class: "letter face" }, avatar(user.avatar_url, 96, { eager: true }), claimedMark({ login: user.login, claimed: user.listed })) : h("span", { class: "badge" }, h("b", {}, "Claim your profile")),
         h("h1", {}, `${heading} `, h("em", {}, em)),
         h("p", { class: "subtitle" }, text),
         error && h("p", { class: "error", role: "alert" }, error),

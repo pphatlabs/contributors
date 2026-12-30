@@ -79,7 +79,7 @@ export async function leaderboard(params, { go, openAdd }) {
       h("td", { class: "who" },
         h("a", { href: userPath(user.login) },
           picture(user, 38),
-          h("span", {}, h("span", { class: "name" }, h("b", {}, user.name ?? user.login), claimedMark(user.claimed), roleBadge(user.role)), handle(user)))),
+          h("span", {}, h("span", { class: "name" }, h("b", {}, user.name ?? user.login), claimedMark(user), roleBadge(user.role)), handle(user)))),
       h("td", { class: "count" }, h("span", { class: "score" }, bar(user.count / (list.top || 1)), h("b", {}, number(user.count)))),
       h("td", { class: "go", "aria-hidden": "true" }, icon("arrow")));
   };
@@ -90,7 +90,7 @@ export async function leaderboard(params, { go, openAdd }) {
       h("a", { href: userPath(user.login) },
         picture(user, 96, true),
         h("span", { class: "spot" }, h("span", { class: "sr" }, "Rank "), number(user.rank)),
-        h("b", { class: "title" }, user.name ?? user.login, claimedMark(user.claimed)),
+        h("span", { class: "title" }, h("b", {}, user.name ?? user.login), claimedMark(user)),
         handle(user),
         h("span", { class: "total" }, h("b", {}, number(user.count)), h("small", {}, user.count === 1 ? "contribution" : "contributions")),
         roleBadge(user.role)));
