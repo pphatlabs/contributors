@@ -66,7 +66,7 @@ export async function leaderboard(params, { go, openAdd }) {
   /** @param {RankedUser} user @param {number} size */
   const picture = (user, size, eager = false) => {
     const image = avatar(user.avatar_url, size, { eager });
-    return medalOf(user) ? h("i", { class: "ring" }, image, user.rank === 1 && icon("crown")) : image;
+    return medalOf(user) ? h("i", { class: "ring" }, image, icon("crown")) : image;
   };
   /** @param {RankedUser} user */
   const handle = (user) => h("small", {}, `@${user.login}`, user.country && !country && flag(user.country, { role: "img", "aria-label": countryName(user.country), title: countryName(user.country) }));
