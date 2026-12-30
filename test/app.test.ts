@@ -1361,6 +1361,30 @@ describe("badges for READMEs", () => {
 		// Without a country.
 		expect(await text("/users/bob/badge.svg?show=country")).toBe("TopContributor: #1 of 2");
 		expect(await text("/users/%3Cb%3E/badge.svg")).toBe("TopContributor: not on the list");
-		expect(await (await send("/users/bob")).text()).toContain('src="/users/bob/badge.svg?show=rank"');
+	});
+
+	it("draws a card for a profile README in GitHub's dark and light modes, and offers its code", async () => {
+		accounts = [{ id: 1, login: "ann", days: [5, 7], location: "Phnom Penh, Cambodia" }, { id: 2, login: "bob", days: [1200], years: { [YEAR]: 1200 } }];
+		for (const { login } of accounts) await submit(login);
+		const response = await send("/users/ann/card.svg?theme=light");
+		expect(response.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
+		expect(response.headers.get("Content-Security-Policy")).toBe("default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+		const light = await response.text();
+		expect(light).toContain("<title>ann on TopContributor: rank 2 of 2, #1 in Cambodia, 12 contributions in the past year");
+		expect(light).toContain(">Rank in Cambodia</text>");
+		expect(light).toContain('fill="#ffffff"');
+		// Anything else is the dark one.
+		expect(await (await send("/users/ann/card.svg?theme=sepia")).text()).toContain('fill="#121212"');
+		// Achievements as on the profile, and without a country, no rank in one.
+		const bob = await (await send("/users/bob/card.svg")).text();
+		expect(bob).toContain("1 achievement");
+		expect(bob).toContain(">1K contributions</text>");
+		expect(bob).not.toContain("Rank in ");
+		expect(await (await send("/users/nobody/card.svg")).text()).toContain("<title>TopContributor: nobody is not on the list</title>");
+
+		const page = await (await send("/users/ann")).text();
+		expect(page).toContain("<h2>README for your profile</h2>");
+		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
 	});
 });

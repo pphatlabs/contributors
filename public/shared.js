@@ -185,14 +185,21 @@ export const medalCount = (badges) =>
 
 export const HOME = "https://topcontributor.dev";
 
-/** What the badge for READMEs can show. */
-export const README_BADGES = { country: "Country rank", rank: "Rank", streak: "Streak", contributions: "Contributions" };
-/** @typedef {keyof typeof README_BADGES} ReadmeBadge */
-export const README_TEXT = "Show your rank in your GitHub README. It updates by itself and links to this page.";
-/** @param {string} login @param {ReadmeBadge} show */
-export const badgePath = (login, show) => `${userPath(login)}/badge.svg?show=${show}`;
-/** @param {string} login @param {ReadmeBadge} show */
-export const badgeCode = (login, show) => `[![TopContributor](${HOME}${badgePath(login, show)})](${HOME}${userPath(login)})`;
+export const README_TITLE = "README for your profile";
+export const README_TEXT = "Copy this into your GitHub profile README. The card updates by itself, follows GitHub’s light or dark mode, and links to this page.";
+/** The card in a README, drawn by src/readme.ts. @param {string} login @param {"dark" | "light"} theme */
+export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=${theme}`;
+/** The card's size, so that the page keeps its place while it loads. */
+export const CARD_SIZE = { width: 860, height: 368 };
+/** What to paste into a GitHub profile README. GitHub picks the version for its own mode. @param {{ login: string }} user */
+export const readmeCode = ({ login }) => [
+  `<a href="${HOME}${userPath(login)}">`,
+  "  <picture>",
+  `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
+  `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
+  "  </picture>",
+  "</a>",
+].join("\n");
 
 /** @param {Days} days */
 export function monthsOf({ start, counts }) {

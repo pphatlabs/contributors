@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeCode, badgesOf, bestRank, currentStreak, listPath, longestStreak, medalOf, monthsOf, rankNote, safeLink, userView } from "../public/shared.js";
+import { badgesOf, bestRank, currentStreak, listPath, longestStreak, medalOf, monthsOf, rankNote, readmeCode, safeLink, userView } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -70,8 +70,17 @@ describe("what the Worker and the browser share", () => {
 		expect(crown([0, 1])).toBeUndefined();
 	});
 
-	it("writes the code for a README", () => {
-		expect(badgeCode("ann", "country")).toBe("[![TopContributor](https://topcontributor.dev/users/ann/badge.svg?show=country)](https://topcontributor.dev/users/ann)");
+	it("writes the README code, with a version of the card for each of GitHub's modes", () => {
+		expect(readmeCode({ login: "ann" })).toBe(
+			[
+				'<a href="https://topcontributor.dev/users/ann">',
+				"  <picture>",
+				'    <source media="(prefers-color-scheme: dark)" srcset="https://topcontributor.dev/users/ann/card.svg?theme=dark">',
+				'    <img alt="@ann on TopContributor: ranks, contributions, streak and achievements" src="https://topcontributor.dev/users/ann/card.svg?theme=light">',
+				"  </picture>",
+				"</a>",
+			].join("\n"),
+		);
 	});
 
 	it("adds up days by UTC month", () => {
