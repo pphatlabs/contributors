@@ -5,6 +5,7 @@ import {
 } from "../public/shared.js";
 import type { Account, Period, Role, UserDetail } from "./api";
 import { everyone } from "./board";
+import { cardAlt, cardPath, HEIGHT, WIDTH } from "./card";
 import { isCountry } from "./country";
 import { FEED } from "./feed";
 import { hasStory, STORY } from "./story";
@@ -313,7 +314,7 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		description,
 		path,
 		modified: user.refreshed_at,
-		image: { url: user.avatar_url, card: "summary", alt: `${name} (@${user.login})` },
+		image: { url: cardPath(user.login), card: "summary_large_image", alt: cardAlt(user), type: "image/jpeg", width: WIDTH, height: HEIGHT },
 		type: "profile",
 		profileUsername: user.login,
 		// Without GitHub's numbers, such as followers: Google only wants those of the site that the page is on.

@@ -1,5 +1,5 @@
 import { h } from "./dom.js";
-import { day, number } from "./shared.js";
+import { day, levelsOf, number } from "./shared.js";
 
 /** @import { Days } from "../src/api" */
 
@@ -12,11 +12,7 @@ export function calendar({ start, counts }) {
   const offset = new Date(first).getUTCDay();
   const days = counts.map((count, i) => ({ count, date: first + i * DAY }));
   const weeks = Math.ceil((offset + days.length) / 7);
-  // The steps are the quarters of this person's active days, so one huge day doesn't wash out the rest.
-  const active = counts.filter(Boolean).sort((a, b) => a - b);
-  const cuts = [0.25, 0.5, 0.75].map((share) => active[Math.floor(share * active.length)]);
-  /** @param {number} count */
-  const level = (count) => (count ? 1 + cuts.filter((cut) => count > cut).length : 0);
+  const active = counts.filter(Boolean).length;
 
   /** @type {HTMLElement[]} */
   const labels = [];
@@ -29,7 +25,7 @@ export function calendar({ start, counts }) {
     }
   });
 
-  const cells = days.map(({ count }, i) => h("i", { class: `cell l${level(count)}`, "data-i": i }));
+  const cells = levelsOf(counts).map((level, i) => h("i", { class: `cell l${level}`, "data-i": i }));
   cells[0].style.gridRowStart = String(offset + 1);
 
   const readout = h("p", {});
@@ -41,7 +37,7 @@ export function calendar({ start, counts }) {
 
   const total = counts.reduce((a, b) => a + b, 0);
   const grid = h("div", {
-    class: "weeks", role: "img", "aria-label": `${number(total)} contributions in the past year, on ${number(active.length)} days. The counts for each month are listed below.`,
+    class: "weeks", role: "img", "aria-label": `${number(total)} contributions in the past year, on ${number(active)} days. The counts for each month are listed below.`,
     /** @param {PointerEvent} event */
     onpointerover: (event) => {
       const { i } = /** @type {HTMLElement} */ (event.target).dataset;

@@ -15,6 +15,9 @@
   },
   // No database_id: the first deploy creates the database.
   "d1_databases": [{ "binding": "DB", "database_name": "contributors", "migrations_dir": "migrations" }],
+  // The link preview pictures of profiles, see src/card.ts. No id: the first deploy creates the namespace.
+  "kv_namespaces": [{ "binding": "CARDS" }],
+  "browser": { "binding": "BROWSER" },
   "ratelimits": [{ "name": "SUBMIT_LIMIT", "namespace_id": "7402", "simple": { "limit": 10, "period": 60 } }],
   "triggers": { "crons": ["*/5 * * * *"] },
   "observability": {
@@ -24,6 +27,7 @@
   },
   // For `wrangler preview`, which Workers Builds runs on every branch but main. Previews share one
   // database of their own, never the live one, and have no schedule.
+  // They have no pictures of profiles either, as those would use up the browser's free time.
   "previews": {
     "vars": { "PREVIEW": "true" },
     "d1_databases": [

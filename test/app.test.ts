@@ -23,6 +23,9 @@ let accounts: Account[] = [];
 /** Lets a test make GitHub fail: return a response to answer with that instead. */
 let intercept: (request: { query: string; key: string }) => Response | undefined = () => undefined;
 let contributors: () => Response = () => Response.json([]);
+/** Stands in for the browser that draws pictures: the pages it was given, and what it answers. */
+let shots: string[] = [];
+let browser = () => new Response("picture");
 let asked: { query: string; key: string }[] = [];
 
 /** Stands in for GitHub's GraphQL API. */
@@ -108,6 +111,15 @@ beforeEach(async () => {
 	asked = [];
 	mails = [];
 	resend = () => Response.json({ data: [] });
+	shots = [];
+	browser = () => new Response("picture");
+	env.BROWSER = {
+		quickAction: async (_action: string, options: { html: string }) => {
+			shots.push(options.html);
+			return browser();
+		},
+	} as unknown as Env["BROWSER"];
+	for (const { name } of (await env.CARDS.list()).keys) await env.CARDS.delete(name);
 	env.RESEND_API_KEY = "test-key";
 	env.GITHUB_CLIENT_ID = "client";
 	env.GITHUB_CLIENT_SECRET = "secret";
@@ -536,7 +548,7 @@ describe("pages", () => {
 		expect(page.main).toContain("<h2>By month</h2>");
 		expect(page.main).toContain('alt="Ann Lee"');
 		expect(page.main).toContain('fetchpriority="high"');
-		expect(page.html).toContain('<meta property="og:image" content="https://avatars.githubusercontent.com/u/1">');
+		expect(page.html).toContain('<meta property="og:image" content="https://example.com/users/Ann/preview.jpg">');
 		expect(page.html).toContain('<meta property="profile:username" content="Ann">');
 		expect(page.html).toContain('<meta name="twitter:title" content="Ann Lee (@Ann) · GitHub Commits, Contributions &amp; Rank">');
 		expect(page.html).not.toContain("instrument-serif-latin-italic.woff2");
@@ -1114,8 +1126,11 @@ describe("claiming a profile", () => {
 		const save = () => worker.scheduled({ scheduledTime: Date.parse("2026-12-28T00:00:00Z") } as ScheduledController, env);
 		await save();
 		const { cookie } = await signIn(ann);
+		await send("/users/ann/preview.jpg");
+		expect(await env.CARDS.get("1")).toBe("picture");
 		expect((await act("remove", cookie)).headers.get("Location")).toBe("/claim?removed");
 		expect((await send("/api/users/ann")).status).toBe(404);
+		expect(await env.CARDS.get("1")).toBeNull();
 		expect(logins(await get("/api/users"))).toEqual(["bob"]);
 		expect(await env.DB.prepare("SELECT 1 FROM rank_history WHERE github_id = 1").first()).toBeNull();
 
@@ -1223,5 +1238,63 @@ describe("claiming a profile", () => {
 		const page = await (await send("/claim")).text();
 		expect(page).toContain("Signing in isn’t available right now.");
 		expect(page).not.toContain('href="/auth/github"');
+	});
+});
+
+describe("pictures of profiles", () => {
+	const picture = (login: string) => send(`/users/${login}/preview.jpg`, { redirect: "manual" });
+	const kept = async () => (await env.CARDS.list()).keys.map(({ name }) => name).sort();
+
+	beforeEach(async () => {
+		accounts = [{ id: 1, login: "Ann", name: "Ann <b>Lee</b>", days: [5, 7], location: "Phnom Penh, Cambodia" }, { id: 2, login: "bob", days: [1] }];
+		for (const { login } of accounts) await submit(login);
+	});
+
+	it("draws one when it is first asked for, and keeps it", async () => {
+		const first = await picture("ann");
+		expect(first.status).toBe(200);
+		expect(first.headers.get("Content-Type")).toBe("image/jpeg");
+		expect(new TextDecoder().decode(await first.arrayBuffer())).toBe("picture");
+		expect((await (await picture("Ann")).arrayBuffer()).byteLength).toBe("picture".length);
+		expect(shots).toHaveLength(1);
+		expect(shots[0]).toContain("Ann &lt;b&gt;Lee&lt;/b&gt;");
+		expect(shots[0]).toContain("Rank 1 of 2");
+		expect(shots[0]).toContain("#1 of 1 in Cambodia");
+		expect(shots[0]).toContain("12 contributions in the past year");
+	});
+
+	it("shows the site's picture if there can't be one", async () => {
+		browser = () => new Response("Rate limit exceeded", { status: 429 });
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		for (const login of ["ann", "nobody"]) {
+			const response = await picture(login);
+			expect(response.status).toBe(302);
+			expect(response.headers.get("Location")).toBe("/preview.png");
+		}
+		expect(shots).toHaveLength(1);
+		expect(await kept()).toEqual([]);
+	});
+
+	it("draws one every 10 minutes, and again only after a day", async () => {
+		await refresh(10);
+		expect(await kept()).toHaveLength(1);
+		await refresh(15);
+		expect(shots).toHaveLength(1);
+		await refresh(20);
+		expect(await kept()).toEqual(["1", "2"]);
+		await refresh(30);
+		expect(shots).toHaveLength(2);
+		vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86_400_000);
+		await refresh(40);
+		expect(shots).toHaveLength(3);
+	});
+
+	it("deletes the picture of an account that is gone", async () => {
+		await picture("ann");
+		await picture("bob");
+		accounts = accounts.filter(({ id }) => id !== 1);
+		await refresh(5);
+		expect(await kept()).toEqual(["2"]);
+		expect((await picture("ann")).status).toBe(302);
 	});
 });
