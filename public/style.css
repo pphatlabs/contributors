@@ -206,6 +206,21 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .who b { color: var(--body); line-height: 20px; }
 .who small { color: var(--faint); font-size: 12px; line-height: 17px; }
 .avatar { flex: none; border-radius: 50%; background: #131313; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1); }
+.faq { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; }
+.faq h1 { font-size: clamp(34px, 6vw, 52px); line-height: 1.1; letter-spacing: -0.03em; }
+.faq em { font: italic 400 1.12em/1 Instrument, serif; letter-spacing: 0; }
+.faq .subtitle { margin-bottom: 20px; color: var(--muted); font-size: 16px; line-height: 24px; }
+.faq .card { padding: 0 24px; }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 16px 0; border-radius: 8px; list-style: none; cursor: pointer; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--faint); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 150ms ease; }
+.faq [open] summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.faq h2 { line-height: 22px; }
+.faq details p { max-width: 64ch; margin-bottom: 12px; color: var(--muted); }
+.faq details p:last-child { margin-bottom: 20px; }
+.faq p a { color: var(--body); text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.3); text-underline-offset: 3px; }
+.faq .ask { margin-top: 12px; color: var(--muted); }
+
 .empty { display: grid; justify-items: center; gap: 16px; padding: 56px 16px; color: var(--muted); text-align: center; }
 .empty h1 { color: var(--text); }
 .empty.page { align-content: center; min-height: 60svh; }
