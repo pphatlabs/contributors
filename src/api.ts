@@ -89,5 +89,8 @@ export interface Account {
 		listed: boolean;
 		/** Whether their own rank is in a weekly email. */
 		weekly: boolean;
+		/** How many people are on the leaderboard, and where this one stands. Empty if they aren't listed. */
+		tracked: number;
+		periods: UserDetail["periods"];
 	} | null;
 }

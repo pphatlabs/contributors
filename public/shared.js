@@ -466,6 +466,13 @@ const CLAIM_PROBLEMS = {
   off: "Signing in isn’t available right now. Try again later.",
 };
 
+/** What people can do with their profile. */
+export const CLAIM_TEXT = {
+  weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
+  weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
+  leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
+};
+
 /** What the page at /claim says. @param {Account} account @param {URLSearchParams} params */
 export function claimView({ available, user }, params) {
   const problem = params.get("problem") ?? "";

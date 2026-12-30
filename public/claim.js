@@ -1,6 +1,6 @@
-import { api, avatar, h } from "./dom.js";
+import { api, avatar, claimedMark, h, kpi } from "./dom.js";
 import { globe } from "./mail.js";
-import { claimView, PRIVACY_PAGE, SITE, userPath } from "./shared.js";
+import { CLAIM_TEXT, claimView, PRIVACY_PAGE, SITE, userPath } from "./shared.js";
 
 /**
  * @import { Account } from "../src/api"
@@ -17,8 +17,6 @@ export async function claim(params) {
   const { title, heading, em, text, error, notice } = claimView(account, params);
   const { user } = account;
   const signOut = () => form("sign-out", h("button", { class: "btn" }, "Sign out"));
-  const picture = user && avatar(user.avatar_url, 88, { eager: true });
-  picture?.classList.add("letter");
 
   /** @returns {Child[]} */
   const choices = () => {
@@ -29,23 +27,22 @@ export async function claim(params) {
       ];
     if (!user.listed) return [h("div", { class: "actions" }, form("add", h("button", { class: "btn primary" }, "Add me to the leaderboard")), signOut())];
     return [
-      h("p", { class: "actions" }, h("a", { class: "btn primary", href: userPath(user.login) }, "See your profile")),
-      h("div", { class: "choices" },
-        h("section", { class: "card" },
-          h("h2", {}, "Your rank by email"),
+      h("div", { class: "actions" }, h("a", { class: "btn primary", href: userPath(user.login) }, "See your profile"), signOut()),
+      user.periods.length > 0 && h("dl", { class: "kpis" }, user.periods.map((place) => kpi(place, user.tracked))),
+      h("div", { class: "card settings" },
+        h("section", {},
+          h("div", {},
+            h("h2", {}, "Your rank by email", user.weekly && [" ", h("span", { class: "on" }, "On")]),
+            h("p", {}, user.weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly)),
           user.weekly
-            ? [h("p", {}, "Your rank and count are in your weekly email."), form("stop-weekly", h("button", { class: "btn" }, "Leave them out"))]
-            : [
-                h("p", {}, "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first."),
-                form("weekly",
-                  h("input", { type: "email", name: "email", required: true, maxlength: 254, placeholder: "you@example.com", autocomplete: "email", "aria-label": "Email address" }),
-                  h("button", { class: "btn" }, "Get it")),
-              ]),
-        h("section", { class: "card" },
-          h("h2", {}, "Leave the leaderboard"),
-          h("p", {}, "This deletes your profile and its rank history here. Nobody can add you again, except yourself."),
-          form("remove", h("label", {}, h("input", { type: "checkbox", required: true }), " I want to leave"), h("button", { class: "btn" }, "Remove me")))),
-      signOut(),
+            ? form("stop-weekly", h("button", { class: "btn" }, "Turn off"))
+            : form("weekly",
+                h("input", { type: "email", name: "email", required: true, maxlength: 254, placeholder: "you@example.com", autocomplete: "email", "aria-label": "Email address" }),
+                h("button", { class: "btn" }, "Get it"))),
+        h("details", {},
+          h("summary", {}, "Leave the leaderboard"),
+          h("p", {}, CLAIM_TEXT.leave),
+          form("remove", h("label", {}, h("input", { type: "checkbox", required: true }), " I want to leave"), h("button", { class: "btn danger" }, "Remove me")))),
     ];
   };
 
@@ -56,7 +53,7 @@ export async function claim(params) {
     nodes: [
       h("section", { class: "hero mail claim" },
         h("div", { class: "earth", "aria-hidden": "true" }),
-        picture || h("span", { class: "badge" }, h("b", {}, "Claim your profile")),
+        user ? h("span", { class: "letter face" }, avatar(user.avatar_url, 96, { eager: true }), claimedMark(user.listed)) : h("span", { class: "badge" }, h("b", {}, "Claim your profile")),
         h("h1", {}, `${heading} `, h("em", {}, em)),
         h("p", { class: "subtitle" }, text),
         error && h("p", { class: "error", role: "alert" }, error),

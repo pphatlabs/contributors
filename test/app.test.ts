@@ -1047,7 +1047,10 @@ describe("claiming a profile", () => {
 		expect(cookieIn(back, "session")).toMatch(/HttpOnly; Secure; SameSite=Lax$/);
 		// What proves that the same browser started this.
 		expect(exchange.code_verifier).toMatch(/^[a-f\d]{64}$/);
-		expect(await account(cookie)).toMatchObject({ available: true, user: { login: "ann", name: "Ann Lee", listed: true, weekly: false } });
+		expect(await account(cookie)).toMatchObject({ available: true, user: { login: "ann", name: "Ann Lee", listed: true, weekly: false, tracked: 2 } });
+		expect((await account(cookie)).user.periods).toEqual((await get("/api/users/ann")).periods);
+		const page = await (await send("/claim", { headers: { Cookie: cookie } })).text();
+		expect(page.match(/Rank 1 of 2/g)).toHaveLength(5);
 
 		expect((await get("/api/users/ann")).claimed).toBe(true);
 		expect((await get("/api/users")).users.map((user: any) => [user.login, user.claimed])).toEqual([["ann", true], ["bob", false]]);
@@ -1120,7 +1123,7 @@ describe("claiming a profile", () => {
 		expect(refused.status).toBe(403);
 		expect(await refused.json()).toEqual({ error: "ann asked not to be on the leaderboard." });
 		await signIn(ann);
-		expect((await account(cookie)).user).toMatchObject({ login: "ann", listed: false });
+		expect((await account(cookie)).user).toMatchObject({ login: "ann", listed: false, periods: [] });
 
 		// GitHub fails: they stay off, and protected.
 		vi.spyOn(console, "error").mockImplementation(() => {});

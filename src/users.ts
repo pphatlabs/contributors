@@ -114,16 +114,26 @@ export async function profilesOf(db: D1Database, logins: string[]): Promise<Map<
 	);
 }
 
+async function everyoneWith(db: D1Database, id: number): Promise<Entry[]> {
+	const all = await everyone(db);
+	if (all.some((user) => user.github_id === id)) return all;
+	// Added since, through another copy of the Worker.
+	forget();
+	return everyone(db);
+}
+
+/** Where someone on the leaderboard stands. */
+export async function standingOf(db: D1Database, id: number): Promise<Pick<UserDetail, "tracked" | "periods">> {
+	const all = await everyoneWith(db, id);
+	const entry = all.find((user) => user.github_id === id);
+	return { tracked: all.length, periods: entry ? periodsOf(all, entry) : [] };
+}
+
 export async function getUser(db: D1Database, login: string): Promise<UserDetail | null> {
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
 	const reading = ranksOf(db, row.github_id);
-	let all = await everyone(db);
-	if (!all.some((user) => user.github_id === row.github_id)) {
-		// Added since, through another copy of the Worker.
-		forget();
-		all = await everyone(db);
-	}
+	const all = await everyoneWith(db, row.github_id);
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
 	return {
 		login: row.login,

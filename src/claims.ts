@@ -1,7 +1,7 @@
 import type { Account, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
-import { addUser, Removed } from "./users";
+import { addUser, Removed, standingOf } from "./users";
 
 /** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
 
@@ -88,7 +88,8 @@ export async function accountOf(env: Env, session: Session | null): Promise<Acco
 		env.DB.prepare("SELECT 1 FROM subscribers WHERE github_id = ? AND confirmed_at IS NOT NULL").bind(session.github_id).first(),
 	]);
 	const known = row ?? { login: session.login, name: null, avatar_url: `https://avatars.githubusercontent.com/u/${session.github_id}` };
-	return { available, user: { ...known, listed: Boolean(row), weekly: Boolean(weekly) } };
+	const standing = row ? await standingOf(env.DB, session.github_id) : { tracked: 0, periods: [] };
+	return { available, user: { ...known, ...standing, listed: Boolean(row), weekly: Boolean(weekly) } };
 }
 
 /** Takes someone off the leaderboard for good, with their history. They stay signed in, so that they can undo it. */

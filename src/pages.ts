@@ -1,9 +1,9 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, bestRank, CLAIMED, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, MAIL_STEPS, mailView, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, bestRank, CLAIM_TEXT, CLAIMED, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, MAIL_STEPS, mailView, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
-import type { Account, Period, Role } from "./api";
+import type { Account, Period, Role, UserDetail } from "./api";
 import { everyone } from "./board";
 import { isCountry } from "./country";
 import { FEED } from "./feed";
@@ -71,6 +71,10 @@ const roleBadge = (role: Role | null) =>
 	role ? html`<span class="role ${role}" title="${ROLES[role][1]}">${ROLES[role][0]}</span>` : "";
 
 const claimedMark = (claimed: boolean) => (claimed ? html`<span class="claimed" role="img" aria-label="Claimed" title="${CLAIMED}"></span>` : "");
+
+/** Someone's count and rank in one period. */
+const kpi = ({ period, count, rank }: UserDetail["periods"][number], tracked: number) =>
+	html`<div class="kpi"><dt>${PERIODS[period]}</dt><dd>${number(count)}</dd><dd class="note"><a href="${listPath({ period })}">Rank ${number(rank)} of ${number(tracked)}</a></dd></div>`;
 
 export async function listPage(db: D1Database, query: URLSearchParams): Promise<Page> {
 	const asked = query.get("period") ?? "";
@@ -232,10 +236,10 @@ export function claimPage(account: Account, params: URLSearchParams): Page {
 		image: PREVIEW,
 		preload: ["/fonts/instrument-serif-latin-italic.woff2"],
 		data: { path: "/claim", json: account },
-		main: html`<section class="hero mail claim">${user ? html`<img class="avatar letter" src="${avatarUrl(user.avatar_url, 88)}" alt="" width="88" height="88">` : html`<span class="badge"><b>Claim your profile</b></span>`}<h1>${heading} <em>${em}</em></h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user
+		main: html`<section class="hero mail claim">${user ? html`<span class="letter face">${avatar(user.avatar_url, 96, { eager: true })}${claimedMark(user.listed)}</span>` : html`<span class="badge"><b>Claim your profile</b></span>`}<h1>${heading} <em>${em}</em></h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user
 			? html`${account.available && html`<a class="btn primary" href="/auth/github">Sign in with GitHub</a>`}<p class="note">We only learn who you are, and get no access to your code or email. See the <a href="${PRIVACY_PAGE.path}">privacy policy</a>.</p>`
 			: user.listed
-				? html`<p class="actions"><a class="btn primary" href="${userPath(user.login)}">See your profile</a></p><div class="choices"><section class="card"><h2>Your rank by email</h2>${user.weekly ? html`<p>Your rank and count are in your weekly email.</p><form method="post" action="/claim/stop-weekly"><button class="btn">Leave them out</button></form>` : html`<p>Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.</p><form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn">Get it</button></form>`}</section><section class="card"><h2>Leave the leaderboard</h2><p>This deletes your profile and its rank history here. Nobody can add you again, except yourself.</p><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn">Remove me</button></form></section></div>${signOut}`
+				? html`<div class="actions"><a class="btn primary" href="${userPath(user.login)}">See your profile</a>${signOut}</div>${user.periods.length > 0 && html`<dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}</dl>`}<div class="card settings"><section><div><h2>Your rank by email${user.weekly && html` <span class="on">On</span>`}</h2><p>${user.weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly}</p></div>${user.weekly ? html`<form method="post" action="/claim/stop-weekly"><button class="btn">Turn off</button></form>` : html`<form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn">Get it</button></form>`}</section><details><summary>Leave the leaderboard</summary><p>${CLAIM_TEXT.leave}</p><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn danger">Remove me</button></form></details></div>`
 				: html`<div class="actions"><form method="post" action="/claim/add"><button class="btn primary">Add me to the leaderboard</button></form>${signOut}</div>`}</section>`,
 	};
 }
@@ -365,7 +369,7 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <p class="actions"><a class="btn primary" href="https://github.com/${user.login}" rel="noopener">View on GitHub</a>${website && html`<a class="btn" href="${website}" rel="noopener nofollow ugc">Website</a>`}</p>
 <ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><p class="mine">Is this you? <a href="/claim">${user.claimed ? "Manage your profile" : "Claim this profile"}</a></p></section>
-<div class="work"><dl class="kpis">${user.periods.map(({ period, count, rank }) => html`<div class="kpi"><dt>${PERIODS[period]}</dt><dd>${number(count)}</dd><dd class="note"><a href="${listPath({ period })}">Rank ${number(rank)} of ${number(user.tracked)}</a></dd></div>`)}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
+<div class="work"><dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
 <section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
 <section class="card words"><h2>${text.about.heading}</h2>${text.about.text.map((line) => html`<p>${line}</p>`)}</section>
