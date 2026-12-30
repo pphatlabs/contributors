@@ -6,6 +6,7 @@ import {
 import type { Period, Role } from "./api";
 import { everyone } from "./board";
 import { isCountry } from "./country";
+import { hasStory, STORY } from "./story";
 import { getUser, listUsers, PAGE_SIZE } from "./users";
 
 /**
@@ -336,6 +337,7 @@ export async function sitemap(db: D1Database, origin: string) {
 	const users = [...all].sort((a, b) => b.c_total - a.c_total || (a.login < b.login ? -1 : 1)).slice(0, SITEMAP_USERS);
 	const entries = [
 		...(users.length ? [{ path: "/", at: modified }] : []),
+		...(hasStory(all) ? [{ path: STORY, at: modified }] : []),
 		...[...countries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([country, at]) => ({ path: `/?country=${country}`, at })),
 		...users.map((user) => ({ path: userPath(user.login), at: user.refreshed_at })),
 	];
