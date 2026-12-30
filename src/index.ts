@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { DEFAULT_PERIOD, isPeriod } from "../public/shared.js";
 import { isCountry } from "./country";
+import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
 import { faqPage, listPage, llms, notFound, originOf, send, sitemap, userPage } from "./pages";
@@ -59,6 +60,7 @@ app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB,
 app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", ["/faq", "/faq/"], (c) => send(c.env.ASSETS, c.req.url, faqPage()));
+app.get(FEED, async (c) => c.body(await feed(c.env.DB, originOf(c.req.url)), 200, { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=3600" }));
 app.get("/llms.txt", async (c) => c.text(await llms(c.env.DB, originOf(c.req.url)), 200, { "Cache-Control": "public, max-age=3600" }));
 app.get("/favicon.ico", (c) => c.redirect("/icons/favicon.svg", 301));
 app.get("/robots.txt", (c) =>
