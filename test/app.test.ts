@@ -729,7 +729,7 @@ describe("pages", () => {
 	it("has an RSS feed with one entry a week, from what was saved then", async () => {
 		const xml = async () => {
 			forgetFeed();
-			const response = await send("/feed.xml");
+			const response = await send("/rss.xml");
 			expect(response.status).toBe(200);
 			expect(response.headers.get("Content-Type")).toBe("application/rss+xml; charset=utf-8");
 			return response.text();
@@ -741,7 +741,7 @@ describe("pages", () => {
 		// A Wednesday, the first day of all, then Thursday, Monday and Tuesday.
 		for (const day of ["2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05"]) await save(`${day}T00:00:00Z`);
 		const text = await xml();
-		expect([...text.matchAll(/<guid isPermaLink="false">.*?#(.*?)<\/guid>/g)].map((match) => match[1])).toEqual(["2027-01-04", "2026-12-30"]);
+		expect([...text.matchAll(/<guid isPermaLink="false">topcontributor-week-(.*?)<\/guid>/g)].map((match) => match[1])).toEqual(["2027-01-04", "2026-12-30"]);
 		expect(text).toContain("<title>Top GitHub contributors, 4 January 2027</title>");
 		expect(text).toContain("<pubDate>Mon, 04 Jan 2027 00:00:00 GMT</pubDate>");
 		expect(text).toContain("(@Ann, Cambodia): 12 contributions&lt;/li&gt;");
@@ -752,6 +752,7 @@ describe("pages", () => {
 		await env.DB.prepare("UPDATE users SET c_7d = 999").run();
 		expect(await xml()).toBe(text);
 
+		for (const path of ["/feed.xml", "/feed", "/rss"]) expect((await send(path, { redirect: "manual" })).headers.get("Location")).toBe("/rss.xml");
 		expect((await read("/faq")).html).toContain('<link rel="alternate" type="application/rss+xml"');
 	});
 

@@ -129,7 +129,7 @@ document.addEventListener("click", (event) => {
   const target = /** @type {Element} */ (event.target);
   if (target.closest("[data-close]")) return dialog.close();
   const link = /** @type {HTMLAnchorElement | null} */ (target.closest("a[href]"));
-  if (!link || link.hasAttribute("data-more") || link.pathname.startsWith("/stories/") || link.pathname === "/feed.xml" || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!link || link.hasAttribute("data-more") || link.pathname.startsWith("/stories/") || link.pathname === "/rss.xml" || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (link.hasAttribute("data-back") && history.state?.fromList) return history.back();
   go(link.href, { top: !link.hasAttribute("data-stay") });
