@@ -194,13 +194,15 @@ export const README_TEXT = "Copy this into your GitHub profile README. The badge
 export const badgePath = (login, show) => `${userPath(login)}/badge.svg?show=${show}`;
 /** The badges for someone's README. Without a country, the country rank would only repeat the rank. @param {string | null} country */
 export const readmeBadges = (country) => /** @type {[ReadmeBadge, string][]} */ (Object.entries(README_BADGES)).filter(([kind]) => kind !== "country" || country);
+/** The words of the README section. Its preview on the profile shows the same ones. */
+export const README_SECTION = { heading: "My GitHub contributions", before: "Counted by ", link: "TopContributor", after: "." };
 /** The section to paste into a GitHub profile README. @param {{ login: string, country: string | null }} user */
 export const readmeCode = ({ login, country }) => [
-  "### My GitHub contributions",
+  `### ${README_SECTION.heading}`,
   "",
   ...readmeBadges(country).map(([kind, name]) => `[![TopContributor: ${name}](${HOME}${badgePath(login, kind)})](${HOME}${userPath(login)})`),
   "",
-  `Counted by [TopContributor](${HOME}${userPath(login)}).`,
+  `${README_SECTION.before}[${README_SECTION.link}](${HOME}${userPath(login)})${README_SECTION.after}`,
 ].join("\n");
 
 /** @param {Days} days */

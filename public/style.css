@@ -470,9 +470,14 @@ h1 + .claimed { width: 24px; height: 24px; }
 .card:has(.earned) { margin-bottom: 24px; }
 .readme { margin-top: 24px; }
 .readme > .note { margin-top: 4px; }
-/* As GitHub will show them: one line that wraps. */
-.readme .preview { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 14px; }
-.readme .preview img { display: block; max-width: 100%; height: auto; }
+.readme .label { margin: 18px 0 8px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
+/* The section as GitHub shows it: a heading, the badges on lines that wrap, and the line under them. */
+.readme .preview { padding: 16px 20px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); color: var(--body); }
+.readme .preview h3 { margin-bottom: 12px; color: var(--text); font-size: 17px; line-height: 24px; font-weight: 600; }
+.readme .shown { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.readme .shown a { display: block; max-width: 100%; }
+.readme .shown img { display: block; max-width: 100%; height: auto; }
+.readme .preview > p:last-child a { color: var(--accent); }
 .readme .code { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 16px; background: rgb(0 0 0 / 0.28); box-shadow: inset 0 0 0 1px var(--line); }
 /* Lines wrap anywhere, as the addresses in them are long. Where it is narrow, the button goes under them. */
 .readme pre { flex: 1 1 320px; min-width: 0; padding: 8px 0; border-radius: 8px; }

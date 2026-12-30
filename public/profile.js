@@ -1,7 +1,7 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { badgePath, levelText, listPath, medalCount, missingUser, number, plural, README_TEXT, README_TITLE, readmeBadges, readmeCode, SITE, userPath, userView } from "./shared.js";
+import { badgePath, levelText, listPath, medalCount, missingUser, number, plural, README_SECTION, README_TEXT, README_TITLE, readmeBadges, readmeCode, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -119,7 +119,12 @@ function readme(user) {
   return h("section", { class: "card readme" },
     h("h2", {}, README_TITLE),
     h("p", { class: "note" }, README_TEXT),
-    h("p", { class: "preview" }, readmeBadges(user.country).map(([kind, name]) => h("img", { src: badgePath(user.login, kind), alt: `TopContributor: ${name}`, height: 28, loading: "lazy" }))),
+    h("p", { class: "label" }, "Preview"),
+    h("div", { class: "preview" },
+      h("h3", {}, README_SECTION.heading),
+      h("p", { class: "shown" }, readmeBadges(user.country).map(([kind, name]) => h("a", { href: userPath(user.login) }, h("img", { src: badgePath(user.login, kind), alt: `TopContributor: ${name}`, height: 28, loading: "lazy" })))),
+      h("p", {}, README_SECTION.before, h("a", { href: userPath(user.login) }, README_SECTION.link), README_SECTION.after)),
+    h("p", { class: "label" }, "Markdown"),
     h("div", { class: "code" }, box, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)));
 }
 

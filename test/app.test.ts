@@ -1373,6 +1373,9 @@ describe("badges for READMEs", () => {
 
 		const ann = await (await send("/users/ann")).text();
 		expect(ann).toContain("<h2>README for your profile</h2>");
+		// The preview shows what the Markdown says.
+		expect(ann).toContain('<div class="preview"><h3>My GitHub contributions</h3>');
+		expect(ann).toContain("### My GitHub contributions");
 		expect(ann).toContain("[![TopContributor: Country rank](https://topcontributor.dev/users/ann/badge.svg?show=country)](https://topcontributor.dev/users/ann)");
 		expect(ann).toContain('src="/users/ann/badge.svg?show=achievements"');
 		// Without a country, no country rank: it would only repeat the rank.
