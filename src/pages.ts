@@ -6,6 +6,7 @@ import {
 import type { Period, Role } from "./api";
 import { everyone } from "./board";
 import { isCountry } from "./country";
+import { FEED } from "./feed";
 import { hasStory, STORY } from "./story";
 import { getUser, listUsers, PAGE_SIZE } from "./users";
 
@@ -220,7 +221,8 @@ ${FAQ.map(({ question, answer }) => `- **${question}** ${answer}`).join("\n")}
 
 - [Leaderboard](${origin}/): everyone, by contributions in the past 7 days. Add \`?period=\` with \`24h\`, \`7d\`, \`1m\`, \`1y\` or \`total\`, and \`country=\` with a two-letter code such as \`KH\`.
 - [FAQ](${origin}${FAQ_PAGE.path}): how people are counted and ranked.
-${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top contributors of the past 7 days, counted down.\n` : ""}- [Sitemap](${origin}/sitemap.xml): every country and user. A user's page is \`${origin}/users/{username}\`.
+${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top contributors of the past 7 days, counted down.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week.
+- [Sitemap](${origin}/sitemap.xml): every country and user. A user's page is \`${origin}/users/{username}\`.
 
 ## API
 

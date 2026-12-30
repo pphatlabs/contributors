@@ -3,6 +3,7 @@ import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAQ } from "../public/shared.js";
 import { forget } from "../src/board";
+import { forgetFeed } from "../src/feed";
 import worker from "../src/index";
 import { parseLogin } from "../src/users";
 
@@ -723,6 +724,35 @@ describe("pages", () => {
 		// Too few people for a story.
 		expect(text).not.toContain("/stories/");
 		for (const [, path] of text.matchAll(/\]\(https:\/\/example\.com(\/[^)]*)\)/g)) expect((await send(path!)).status).toBe(200);
+	});
+
+	it("has an RSS feed with one entry a week, from what was saved then", async () => {
+		const xml = async () => {
+			forgetFeed();
+			const response = await send("/feed.xml");
+			expect(response.status).toBe(200);
+			expect(response.headers.get("Content-Type")).toBe("application/rss+xml; charset=utf-8");
+			return response.text();
+		};
+		expect(await xml()).not.toContain("<item>");
+
+		await env.DB.prepare("UPDATE users SET name = ?1 WHERE login = 'Ann'").bind(`${evil}\u0001`).run();
+		const save = (time: string) => worker.scheduled({ scheduledTime: Date.parse(time) } as ScheduledController, env);
+		// A Wednesday, the first day of all, then Thursday, Monday and Tuesday.
+		for (const day of ["2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05"]) await save(`${day}T00:00:00Z`);
+		const text = await xml();
+		expect([...text.matchAll(/<guid isPermaLink="false">.*?#(.*?)<\/guid>/g)].map((match) => match[1])).toEqual(["2027-01-04", "2026-12-30"]);
+		expect(text).toContain("<title>Top GitHub contributors, 4 January 2027</title>");
+		expect(text).toContain("<pubDate>Mon, 04 Jan 2027 00:00:00 GMT</pubDate>");
+		expect(text).toContain("(@Ann, Cambodia): 12 contributions&lt;/li&gt;");
+		expect(text).not.toContain("<script>");
+		expect(text).not.toContain("&lt;script&gt;");
+		expect(text).not.toContain("\u0001");
+		// Later counts don't change it.
+		await env.DB.prepare("UPDATE users SET c_7d = 999").run();
+		expect(await xml()).toBe(text);
+
+		expect((await read("/faq")).html).toContain('<link rel="alternate" type="application/rss+xml"');
 	});
 
 	it("counts down the week's top 10 in a Web Story, once ten people were active", async () => {

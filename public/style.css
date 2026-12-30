@@ -382,6 +382,8 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
 @media (width < 860px) { .columns, .about { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 @media (width < 640px) {
   body { padding-inline: 12px; }
+  footer { justify-content: flex-start; gap: 8px 20px; }
+  footer a:first-child { margin-left: 0; }
   main { margin-top: 40px; }
   .hero { margin: -40px 0 16px; padding-block: 40px 0; }
   .countries { gap: 4px; padding-top: 32px; }
