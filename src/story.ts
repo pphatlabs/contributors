@@ -96,6 +96,8 @@ amp-story-page[active] .digit:nth-last-child(2) i { animation-duration: 1.7s; }
 /* AMP writes the words of the panel's button in black, 32px from the bottom. This makes them a button. */
 .pill { position: absolute; bottom: 15px; left: 50%; width: 152px; height: 34px; margin-left: -76px; border-radius: 17px; background: #fff; }
 /* The panel that a swipe up opens. */
+/* AMP's own boxes, whose corners are much sharper than the cards inside. It insists on its border-radius, so these cut the corners instead. On a phone the panel comes up from the edge, so only its top is round. */
+amp-story-page amp-story-page-attachment > div > div > div { clip-path: inset(0 0 -40px round 32px 32px 0 0); }
 .profile { position: relative; min-height: 100%; overflow: hidden; color: #fff; font-family: Inter, Kantumruy, system-ui, sans-serif; }
 .profile .blur { transform: scale(1.5); }
 .profile .shade { background: linear-gradient(#202125, rgba(24, 22, 34, 0.55) 45%, rgba(24, 22, 34, 0.7)); }
@@ -127,8 +129,12 @@ amp-story-page[active] .digit:nth-last-child(2) i { animation-duration: 1.7s; }
 .ranks { grid-column: 2; grid-row: 1 / 3; }
 .chart { grid-column: 1 / 3; grid-row: 3; }
 .full { grid-column: 1; grid-row: 2; }
+amp-story-page amp-story-page-attachment > div > div > div { clip-path: none; }
 }
-@media (min-width: 700px) and (min-height: 600px) { .cards th, .cards td { padding: 11px 0; } }
+@media (min-width: 700px) and (min-height: 600px) {
+.cards th, .cards td { padding: 11px 0; }
+amp-story-page amp-story-page-attachment > div { clip-path: inset(0 round 40px); }
+}
 .ask { max-width: 400px; padding: 36px 28px; }
 .ask h2 { font-size: 48px; line-height: 1.05; }
 .ask p { margin-top: 18px; font-size: 18px; }
