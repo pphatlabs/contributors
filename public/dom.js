@@ -1,26 +1,73 @@
-/** Makes an element. Children that are strings become text nodes, never HTML. */
+import { avatarUrl, flagOf, ROLES } from "./shared.js";
+
+/**
+ * @import { Role } from "../src/api"
+ * @typedef {Node | string | false | null | undefined} Child
+ * @typedef {Record<string, unknown>} Props Attributes, and listeners under names like "onclick".
+ */
+
+/**
+ * What app.js draws. Without a path, search engines are told to leave the page out.
+ * @typedef {object} Page
+ * @property {string} title
+ * @property {string} [description]
+ * @property {string} [path]
+ * @property {string} [prev]
+ * @property {string} [next]
+ * @property {Child[]} nodes
+ * @property {() => void} [ready] Called once the nodes are on the page.
+ */
+
+/** @typedef {(username?: string) => void} OpenAdd Opens the form that adds a user. */
+/** @typedef {(url: string, options?: { replace?: boolean, top?: boolean }) => Promise<void>} Go */
+
+/**
+ * Makes an element. Children that are strings become text nodes, never HTML.
+ * @template {keyof HTMLElementTagNameMap} Tag
+ * @param {Tag} tag
+ * @param {Props} props
+ * @param {(Child | Child[])[]} children
+ */
 export function h(tag, props = {}, ...children) {
   return fill(document.createElement(tag), props, children);
 }
 
-/** The same, for SVG. */
+/**
+ * The same, for SVG.
+ * @template {keyof SVGElementTagNameMap} Tag
+ * @param {Tag} tag
+ * @param {Props} props
+ * @param {(Child | Child[])[]} children
+ */
 export function s(tag, props = {}, ...children) {
   return fill(document.createElementNS("http://www.w3.org/2000/svg", tag), props, children);
 }
 
+/**
+ * @template {Element} E
+ * @param {E} el
+ * @param {Props} props
+ * @param {(Child | Child[])[]} children
+ */
 function fill(el, props, children) {
   for (const [key, value] of Object.entries(props)) {
     if (value === undefined || value === null || value === false) continue;
-    if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
-    else el.setAttribute(key, value === true ? "" : value);
+    if (key.startsWith("on")) el.addEventListener(key.slice(2), /** @type {EventListener} */ (value));
+    else el.setAttribute(key, value === true ? "" : String(value));
   }
   el.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
   return el;
 }
 
-// The Worker sends the first answer along with the page.
+/** The Worker sends the first answer along with the page. @type {{ path: string, json: any } | null} */
 let sent = JSON.parse(document.getElementById("data")?.textContent ?? "null");
 
+/**
+ * What the call gives back is up to who calls: src/api.ts has the answers.
+ * @param {string} path
+ * @param {object} [data]
+ * @returns {Promise<any>}
+ */
 export async function api(path, data) {
   const first = sent;
   sent = null;
@@ -38,30 +85,24 @@ export async function api(path, data) {
   return json;
 }
 
-export const number = (n) => n.toLocaleString("en");
-export const plural = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
-/** Days are UTC dates, so they are shown in UTC too. */
-export const day = (date, options = { day: "numeric", month: "short", year: "numeric" }) =>
-  new Date(date).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
-
-export const avatar = (url, size, { alt = "", eager = false } = {}) => {
-  const src = new URL(url);
-  src.searchParams.set("s", size * 2);
-  return h("img", {
+/** @param {string} url @param {number} size */
+export const avatar = (url, size, { alt = "", eager = false } = {}) =>
+  h("img", {
     class: "avatar",
-    src: src.href,
+    src: avatarUrl(url, size),
     alt,
     width: size,
     height: size,
     ...(eager ? { fetchpriority: "high" } : { loading: "lazy", decoding: "async" }),
   });
-};
 
-const regions = new Intl.DisplayNames(["en"], { type: "region" });
-export const countryName = (code) => regions.of(code).replace(/ SAR China$/, "");
-/** Drawn by the flag font, as Windows has no flags of its own. The country's name has to be beside it or in its label. */
+/**
+ * Drawn by the flag font, as Windows has no flags of its own. The country's name has to be beside it or in its label.
+ * @param {string} code
+ * @param {Props} [props]
+ */
 export const flag = (code, props = { "aria-hidden": "true" }) =>
-  h("span", { class: "flag", ...props }, String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt(0) + 0x1f1a5)));
+  h("span", { class: "flag", ...props }, flagOf(code));
 
 const PATHS = {
   arrow: "M7 7h10v10M7 17 17 7",
@@ -77,14 +118,15 @@ const PATHS = {
   joined: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",
   flame: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
 };
+/** @typedef {keyof typeof PATHS} IconName */
+/** @param {IconName} name */
 export const icon = (name) =>
   s("svg", { class: `icon ${name}`, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, s("path", { d: PATHS[name] }));
 
-const ROLES = { creator: ["Creator", "Created this leaderboard"], contributor: ["Contributor", "Contributed to this leaderboard's code"] };
-/** Marks the people who build this project. Nothing for everyone else. */
+/** Marks the people who build this project. Nothing for everyone else. @param {Role | null} role */
 export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, ROLES[role][0]);
 
-/** A bar for a count, next to the highest one. The number is always beside it, so it's hidden from screen readers. */
+/** A bar for a count, next to the highest one. The number is always beside it, so it's hidden from screen readers. @param {number} share */
 export function bar(share) {
   const fill = h("i");
   // Not a style attribute: the page's Content-Security-Policy blocks those.

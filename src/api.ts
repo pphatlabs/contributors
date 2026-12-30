@@ -1,0 +1,62 @@
+// What the API answers. Only types, so that the scripts in public/ can use them too: they know the browser, not the Worker.
+
+export type Period = "24h" | "7d" | "1m" | "1y" | "total";
+export type Role = "creator" | "contributor";
+
+export interface Person {
+	login: string;
+	name: string | null;
+	avatar_url: string;
+	country: string | null;
+}
+
+export interface RankedUser extends Person {
+	count: number;
+	rank: number;
+	role: Role | null;
+}
+
+/** `GET /api/users` */
+export interface UserList {
+	period: Period;
+	page: number;
+	country: string | null;
+	pageSize: number;
+	matches: number;
+	/** The highest count in the country, whatever the search or page. */
+	top: number;
+	users: RankedUser[];
+	/** Everyone, whatever the country, search or page. So are the rest. */
+	tracked: number;
+	/** Of the past 7 days, whatever the period, so that the headline stays the same. */
+	leaders: Person[];
+	countries: { country: string; users: number; count: number }[];
+	/** Users whose location is empty or doesn't say which country. */
+	unplaced: number;
+}
+
+/** One count per day, oldest first. */
+export interface Days {
+	start: string;
+	counts: number[];
+}
+
+/** `GET /api/users/:login` */
+export interface UserDetail extends Person {
+	role: Role | null;
+	bio: string | null;
+	company: string | null;
+	location: string | null;
+	website: string | null;
+	followers: number;
+	repos: number;
+	joined_at: string;
+	refreshed_at: number;
+	tracked: number;
+	country_tracked: number;
+	country_rank: number | null;
+	periods: { period: Period; count: number; rank: number }[];
+	years: Record<string, number>;
+	missing_years: number;
+	days: Days;
+}

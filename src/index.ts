@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { DEFAULT_PERIOD, isPeriod } from "../public/shared.js";
 import { isCountry } from "./country";
 import { NotFound, RateLimited } from "./github";
 import { listPage, notFound, originOf, send, sitemap, userPage } from "./pages";
-import { addUser, findLogin, getUser, isPeriod, listUsers, parseLogin, refreshUsers } from "./users";
+import { addUser, findLogin, getUser, listUsers, parseLogin, refreshUsers } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -14,7 +15,7 @@ app.use(async (c, next) => {
 });
 
 app.get("/api/users", async (c) => {
-	const period = c.req.query("period") ?? "7d";
+	const period = c.req.query("period") ?? DEFAULT_PERIOD;
 	if (!isPeriod(period)) return c.json({ error: "The period must be 24h, 7d, 1m, 1y or total." }, 400);
 	const page = Number(c.req.query("page") ?? 1);
 	if (!Number.isInteger(page) || page < 1 || page > 1_000_000) return c.json({ error: "The page must be a whole number from 1." }, 400);
