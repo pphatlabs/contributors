@@ -13,7 +13,8 @@ const LEADERS = 4;
 const REPO = "pphatlabs/contributors";
 const CREATOR = 65520537;
 
-const roleOf = (user: { github_id: number; contributor: number }) => (user.github_id === CREATOR ? "creator" : user.contributor ? "contributor" : null);
+const roleOf = (user: { github_id: number; contributor: number }): "creator" | "contributor" | null =>
+	user.github_id === CREATOR ? "creator" : user.contributor ? "contributor" : null;
 
 /** Takes a username, "@username" or a link to a GitHub profile. */
 export function parseLogin(input: unknown): string | null {
@@ -72,7 +73,7 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 	};
 }
 
-type Row = Omit<Snapshot, "years" | "days"> & { years: string; days: string; refreshed_at: number };
+type Row = Omit<Snapshot, "years" | "days"> & { country: string | null; years: string; days: string; refreshed_at: number };
 
 // After a rename someone else can take the old name; the entry checked last is the right one.
 const byLogin = "WHERE login = ? COLLATE NOCASE ORDER BY refreshed_at DESC LIMIT 1";
@@ -86,6 +87,7 @@ export async function getUser(db: D1Database, login: string) {
 		forget();
 		all = await everyone(db);
 	}
+	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
 	return {
 		login: row.login,
 		role: roleOf(row),
@@ -94,12 +96,15 @@ export async function getUser(db: D1Database, login: string) {
 		bio: row.bio,
 		company: row.company,
 		location: row.location,
+		country: row.country,
 		website: row.website,
 		followers: row.followers,
 		repos: row.repos,
 		joined_at: row.joined_at,
 		refreshed_at: row.refreshed_at,
 		tracked: all.length,
+		country_tracked: countryUsers.length,
+		country_rank: row.country ? countryUsers.filter((user) => user.github_id !== row.github_id && user.c_1y > row.c_1y).length + 1 : null,
 		periods: (Object.keys(PERIODS) as Period[]).map((period) => {
 			const column = PERIODS[period];
 			return { period, count: row[column], rank: all.filter((user) => user.github_id !== row.github_id && user[column] > row[column]).length + 1 };

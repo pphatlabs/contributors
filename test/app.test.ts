@@ -365,6 +365,8 @@ describe("pages", () => {
 			title: find(/<title>(.*?)<\/title>/),
 			description: find(/<meta name="description" content="(.*?)">/),
 			canonical: find(/<link rel="canonical" href="(.*?)">/),
+			prev: find(/<link rel="prev" href="(.*?)">/),
+			next: find(/<link rel="next" href="(.*?)">/),
 			main: find(/<main[^>]*>([\s\S]*?)<\/main>/)!,
 			about: JSON.parse(find(/<script type="application\/ld\+json">(.*?)<\/script>/) ?? "null"),
 			data: JSON.parse(find(/<script type="application\/json" id="data">(.*?)<\/script>/) ?? "null"),
@@ -382,36 +384,135 @@ describe("pages", () => {
 	});
 
 	it("tells about a user without JavaScript", async () => {
+		await env.DB.prepare("UPDATE users SET company = 'Acme', website = 'example.org/ann' WHERE login = 'Ann'").run();
 		const page = await read("/users/ann");
 		expect(page.status).toBe(200);
 		expect(page.headers.get("Content-Type")).toContain("text/html");
+		expect(page.headers.get("Content-Language")).toBe("en");
+		expect(page.headers.get("Last-Modified")).toBeTruthy();
 		expect(page.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
 		expect(page.headers.get("ETag")).toBeNull();
-		expect(page.title).toBe("Ann Lee (@Ann) · GitHub contributions and rank");
-		expect(page.description).toContain("Ann Lee made 12 contributions on GitHub in the past year, rank 1 of 2");
+		expect(page.title).toBe("Ann Lee (@Ann) · GitHub Commits, Contributions &amp; Rank");
+		expect(page.description).toContain("Ann Lee made 12 GitHub commits and contributions in the past year, rank 1 of 2");
+		expect(page.description).toContain("#1 in Cambodia");
 		// The same address for every spelling.
 		expect(page.canonical).toBe("https://example.com/users/Ann");
 		expect((await read("/users/ANN/")).canonical).toBe("https://example.com/users/Ann");
 		expect(page.main).toContain("<h1>Ann Lee</h1>");
+		expect(page.main).toContain('aria-label="Breadcrumb"');
+		expect(page.main).toContain('href="/?country=KH"');
+		expect(page.main).toContain("Rank 1 of 1 in Cambodia");
 		expect(page.main).toContain("Rank 1 of 2");
+		expect(page.main).toContain("Current streak");
+		expect(page.main).toContain("<h2>By year</h2>");
+		expect(page.main).toContain("<h2>By month</h2>");
+		expect(page.main).toContain('alt="Ann Lee"');
+		expect(page.main).toContain('fetchpriority="high"');
 		expect(page.html).toContain('<meta property="og:image" content="https://avatars.githubusercontent.com/u/1">');
-		expect(page.about).toMatchObject({ "@type": "ProfilePage", mainEntity: { "@type": "Person", alternateName: "Ann" } });
+		expect(page.html).toContain('<meta property="profile:username" content="Ann">');
+		expect(page.html).toContain('<meta name="twitter:title" content="Ann Lee (@Ann) · GitHub Commits, Contributions &amp; Rank">');
+		expect(page.html).not.toContain("instrument-serif-latin-italic.woff2");
+		expect(page.about).toMatchObject({
+			"@type": "ProfilePage",
+			dateCreated: "2011-01-25T18:44:36Z",
+			breadcrumb: {
+				"@type": "BreadcrumbList",
+				itemListElement: [
+					{ position: 1, name: "Leaderboard", item: "https://example.com/" },
+					{ position: 2, name: "Cambodia", item: "https://example.com/?country=KH" },
+					{ position: 3, name: "Ann Lee", item: "https://example.com/users/Ann" },
+				],
+			},
+			mainEntity: {
+				"@type": "Person",
+				identifier: "Ann",
+				alternateName: "Ann",
+				worksFor: { "@type": "Organization", name: "Acme" },
+				homeLocation: { "@type": "Place", name: "Phnom Penh, Cambodia", address: { "@type": "PostalAddress", addressCountry: "KH" } },
+				sameAs: ["https://github.com/Ann", "https://example.org/ann"],
+				interactionStatistic: [
+					{ "@type": "InteractionCounter", userInteractionCount: 3 },
+					{ "@type": "InteractionCounter", userInteractionCount: 12 },
+				],
+			},
+		});
 		expect(page.hidden).toBe(false);
-		expect((await read("/users/bob")).title).toBe("@bob · GitHub contributions and rank");
+		expect((await read("/users/bob")).title).toBe("@bob · GitHub Commits, Contributions &amp; Rank");
 	});
 
 	it("tells about the list and each country", async () => {
 		const home = await read("/");
-		expect(home).toMatchObject({ status: 200, title: "GitHub contributors leaderboard", canonical: "https://example.com/", hidden: false });
+		expect(home).toMatchObject({
+			status: 200,
+			title: "GitHub Top Contributors &amp; Top Commits Leaderboard",
+			canonical: "https://example.com/",
+			hidden: false,
+		});
+		expect(home.headers.get("Last-Modified")).toBeTruthy();
+		expect(home.html).toContain('href="/fonts/instrument-serif-latin-italic.woff2"');
+		expect(home.html).toContain('<meta property="og:site_name" content="TopContributor — GitHub Top Contributors">');
+		expect(home.description).toContain("GitHub top contributors and top commits");
+		expect(home.main).toContain("<h1>Top GitHub contributors, <em>ranked by their work.</em></h1>");
+		expect(home.main).toContain("TopContributor");
+		expect(home.main).toContain("GitHub top commits");
 		expect(home.main).toContain('href="/users/Ann"');
 		expect(home.main).toContain('href="/?country=KH"');
 		expect(home.html).toContain('<meta property="og:image" content="https://example.com/preview.png">');
+		expect(home.html).toContain('<meta property="og:image:type" content="image/png">');
+		expect(home.html).toContain('<meta name="twitter:card" content="summary_large_image">');
+		expect(home.about["@graph"][0]).toMatchObject({
+			"@type": "WebSite",
+			alternateName: expect.arrayContaining(["TopContributor", "Top Contributors", "GitHub Top Contributors", "GitHub Top Commits", "Contributors"]),
+			keywords: expect.arrayContaining(["top contributors", "topcontributor", "github top contributor", "contributors", "top commit", "github top commit"]),
+			potentialAction: { "@type": "SearchAction" },
+		});
 		expect(home.about["@graph"][1].itemListElement).toMatchObject([{ position: 1, url: "https://example.com/users/Ann" }, { position: 2 }]);
+		expect(home.about["@graph"][2]).toMatchObject({ "@type": "CollectionPage", url: "https://example.com/" });
 
 		const country = await read("/?country=kh&period=1y");
-		expect(country).toMatchObject({ status: 200, title: "Cambodia: top GitHub contributors", canonical: "https://example.com/?country=KH", hidden: false });
+		expect(country).toMatchObject({
+			status: 200,
+			title: "Top GitHub Contributors in Cambodia · Commits Leaderboard",
+			canonical: "https://example.com/?country=KH",
+			hidden: false,
+		});
+		expect(country.main).toContain("<h1>Top GitHub contributors <em>in Cambodia.</em></h1>");
 		expect(country.main).not.toContain('href="/users/bob"');
+		expect(country.about["@graph"][2].breadcrumb.itemListElement).toEqual([
+			{ "@type": "ListItem", position: 1, name: "Leaderboard", item: "https://example.com/" },
+			{ "@type": "ListItem", position: 2, name: "Cambodia", item: "https://example.com/?country=KH" },
+		]);
 		expect((await read("/?period=total")).canonical).toBe("https://example.com/");
+	});
+
+	it("renders the podium on page 1 and paginates with crawlable links", async () => {
+		for (let i = 0; i < 26; i++)
+			await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 1, 0, 0, 0, years, 0, days, 0, refreshed_at, 0, country, 0 FROM users WHERE github_id = 1")
+				.bind(i)
+				.run();
+		const first = await read("/");
+		expect(first.main).toContain('<ol class="podium"');
+		expect(first.next).toBe("https://example.com/?page=2");
+		expect(first.prev).toBeUndefined();
+		expect(first.main).toContain('href="/?page=2" data-more');
+
+		const second = await read("/?page=2");
+		expect(second).toMatchObject({
+			status: 200,
+			title: "GitHub Top Contributors &amp; Top Commits Leaderboard · Page 2",
+			canonical: "https://example.com/?page=2",
+			prev: "https://example.com/",
+			next: undefined,
+			hidden: false,
+		});
+		expect(second.main).not.toContain('<ol class="podium"');
+		expect(second.main).toContain('href="/">Previous</a>');
+		expect(second.data.path).toBe("/users?period=7d&country=&q=&page=2");
+		expect(second.about["@graph"][1].itemListElement[0].position).toBe(26);
+
+		// Non-default period later pages stay out of search engines; out-of-range or invalid pages return 404.
+		expect(await read("/?period=1y&page=2")).toMatchObject({ status: 200, canonical: undefined, hidden: true });
+		for (const bad of ["/?page=0", "/?page=abc", "/?page=9"]) expect(await read(bad)).toMatchObject({ status: 404, hidden: true });
 	});
 
 	it("plays the opening on the front page only", async () => {
@@ -431,7 +532,9 @@ describe("pages", () => {
 		expect(await read("/users/nobody")).toMatchObject({ status: 404, title: "User not found", canonical: undefined, hidden: true });
 		expect(await read("/nope")).toMatchObject({ status: 404, title: "Page not found", hidden: true });
 		expect(await read("/?country=ZZ")).toMatchObject({ status: 404, hidden: true });
-		expect(await read("/?q=ann")).toMatchObject({ status: 200, canonical: undefined, hidden: true });
+		const search = await read("/?q=ann");
+		expect(search).toMatchObject({ status: 200, canonical: undefined, hidden: true });
+		expect(search.html).toContain('<meta property="og:title"');
 		// A country nobody is from.
 		expect(await read("/?country=FR")).toMatchObject({ status: 200, hidden: true });
 		expect((await send("/api/users")).headers.get("X-Robots-Tag")).toBe("noindex");
@@ -444,23 +547,38 @@ describe("pages", () => {
 			expect((await worker.fetch(request(), { ...env, PREVIEW: "true" }, {} as ExecutionContext)).headers.get("X-Robots-Tag")).toBe("noindex");
 			expect((await exports.default.fetch(request())).headers.get("X-Robots-Tag")).toBeNull();
 		}
+		const previewRobots = await worker.fetch(new Request("https://example.com/robots.txt"), { ...env, PREVIEW: "true" }, {} as ExecutionContext);
+		expect(await previewRobots.text()).toBe("User-agent: *\nAllow: /\n");
 	});
 
 	it("escapes what people write", async () => {
-		await env.DB.prepare("UPDATE users SET name = ?1, bio = ?1, company = ?1 WHERE login = 'Ann'").bind(evil).run();
+		await env.DB.prepare("UPDATE users SET name = ?1, bio = ?1, company = ?1, website = 'javascript:alert(1)' WHERE login = 'Ann'").bind(evil).run();
 		for (const path of ["/", "/users/Ann", `/?q=${encodeURIComponent(evil)}`, `/users/${encodeURIComponent(evil)}`]) {
 			const page = await read(path);
 			expect(page.html).not.toContain("<script>alert");
 			expect(page.html).not.toContain("<img src=x");
+			expect(page.main).not.toContain("javascript:alert");
 		}
 		expect((await read("/users/Ann")).data.json.bio).toBe(evil);
 		expect((await read("/users/Ann")).about.mainEntity.name).toBe(evil);
+		expect((await read("/users/Ann")).about.mainEntity.sameAs).toEqual(["https://github.com/Ann"]);
 	});
 
-	it("lists every page in the sitemap, and names it in robots.txt", async () => {
-		expect(await (await send("/robots.txt")).text()).toBe("User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n");
+	it("lists every page in the sitemap, names it in robots.txt, and handles favicon and HEAD", async () => {
+		const robots = await send("/robots.txt");
+		expect(await robots.text()).toBe("User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n");
+		expect(robots.headers.get("Cache-Control")).toContain("max-age=3600");
+
+		const favicon = await send("/favicon.ico", { redirect: "manual" });
+		expect(favicon.status).toBe(301);
+		expect(favicon.headers.get("Location")).toBe("/icons/favicon.svg");
+
+		for (const path of ["/", "/users/Ann", "/robots.txt", "/sitemap.xml"])
+			expect((await send(path, { method: "HEAD" })).status).toBe(200);
+
 		const response = await send("/sitemap.xml");
 		expect(response.headers.get("Content-Type")).toContain("application/xml");
+		expect(response.headers.get("Last-Modified")).toBeTruthy();
 		const xml = await response.text();
 		expect(xml.startsWith("<?xml")).toBe(true);
 		expect([...xml.matchAll(/<loc>(.*?)<\/loc><lastmod>\d{4}-\d\d-\d\dT[\d:.]+Z<\/lastmod>/g)].map((match) => match[1])).toEqual(
