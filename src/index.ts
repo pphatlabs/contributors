@@ -11,6 +11,17 @@ import { addUser, findLogin, getUser, listUsers, parseLogin, refreshUsers } from
 
 const app = new Hono<{ Bindings: Env }>();
 
+/** Where the site was, and where it is now. Search engines would count them as two sites. */
+const OLD_HOST = "contributors.sophat.workers.dev";
+const HOME = "https://topcontributor.dev";
+
+// Not the API: a page still open at the old address may only ask its own.
+app.use(async (c, next) => {
+	const { hostname, pathname, search } = new URL(c.req.url);
+	if (hostname !== OLD_HOST || pathname.startsWith("/api/")) return next();
+	return c.redirect(HOME + pathname + search, 301);
+});
+
 // Not robots.txt, which would keep search engines from drawing the pages that ask for it.
 app.use(async (c, next) => {
 	await next();
