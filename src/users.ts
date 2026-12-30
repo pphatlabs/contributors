@@ -90,6 +90,30 @@ type Row = Omit<Snapshot, "years" | "days"> & { country: string | null; years: s
 // After a rename someone else can take the old name; the entry checked last is the right one.
 const byLogin = "WHERE login = ? COLLATE NOCASE ORDER BY refreshed_at DESC LIMIT 1";
 
+/** Count and rank in each period. */
+const periodsOf = (all: Entry[], one: Pick<Entry, "github_id" | (typeof COLUMN_OF)[Period]>) =>
+	(Object.keys(COLUMN_OF) as Period[]).map((period) => {
+		const column = COLUMN_OF[period];
+		return { period, count: one[column], rank: all.filter((user) => user.github_id !== one.github_id && user[column] > one[column]).length + 1 };
+	});
+
+export type Profile = Pick<UserDetail, "login" | "bio" | "company" | "location" | "followers" | "repos" | "joined_at" | "periods" | "days">;
+
+/** What the Web Story shows of a few people. One row read for each, as it leaves out their rank history. */
+export async function profilesOf(db: D1Database, logins: string[]): Promise<Map<string, Profile>> {
+	const all = await everyone(db);
+	const { results } = await db
+		.prepare(`SELECT github_id, login, bio, company, location, followers, repos, joined_at, days FROM users WHERE login COLLATE NOCASE IN (${logins.map(() => "?").join(", ")})`)
+		.bind(...logins)
+		.all<Omit<Profile, "periods" | "days"> & { github_id: number; days: string }>();
+	return new Map(
+		results.flatMap((row) => {
+			const entry = all.find((user) => user.github_id === row.github_id);
+			return entry ? [[row.login, { ...row, days: JSON.parse(row.days), periods: periodsOf(all, entry) }]] : [];
+		}),
+	);
+}
+
 export async function getUser(db: D1Database, login: string): Promise<UserDetail | null> {
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
@@ -118,10 +142,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		tracked: all.length,
 		country_tracked: countryUsers.length,
 		country_rank: row.country ? countryUsers.filter((user) => user.github_id !== row.github_id && user.c_1y > row.c_1y).length + 1 : null,
-		periods: (Object.keys(COLUMN_OF) as Period[]).map((period) => {
-			const column = COLUMN_OF[period];
-			return { period, count: row[column], rank: all.filter((user) => user.github_id !== row.github_id && user[column] > row[column]).length + 1 };
-		}),
+		periods: periodsOf(all, row),
 		years: JSON.parse(row.years),
 		missing_years: row.missing_years,
 		days: JSON.parse(row.days),
