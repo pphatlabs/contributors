@@ -282,3 +282,58 @@ export function userView(user) {
 
 /** For someone who isn't on the leaderboard. @param {string} login */
 export const missingUser = (login) => ({ title: "User not found", heading: `${login} isn’t on the leaderboard`, text: "If this is a GitHub user, you can add them." });
+
+export const REPO_URL = "https://github.com/pphatlabs/contributors";
+
+export const FAQ_PAGE = {
+  path: "/faq",
+  title: "FAQ · How GitHub Contributions Are Counted & Ranked",
+  description: "How this GitHub contributors leaderboard counts and ranks people, how to add yourself, how often counts update, and why private contributions or a country may be missing.",
+  subtitle: "How people are counted and ranked, and how to join them.",
+};
+
+/** For the FAQ page, its structured data and /llms.txt. @type {{ question: string, answer: string, link?: { text: string, href: string } }[]} */
+export const FAQ = [
+  {
+    question: "What is TopContributor?",
+    answer: "An open leaderboard of GitHub users, ranked by their contributions over 24 hours, 7 days, 1 month, 1 year and all time. It ranks the people who were added to it, not everyone on GitHub.",
+  },
+  {
+    question: "How do I add myself or someone else?",
+    answer: "Choose “Add a user” on the leaderboard and enter a GitHub username or profile link. You don’t need to sign in. Organizations can’t be added.",
+    link: { text: "Go to the leaderboard", href: "/" },
+  },
+  {
+    question: "What counts as a contribution?",
+    answer: "Whatever GitHub counts on a profile’s contribution calendar, such as commits, pull requests, issues and code reviews. The numbers come straight from GitHub.",
+  },
+  {
+    question: "Why are my private contributions missing?",
+    answer: "They only count if you show them on your GitHub profile. Turn on private contributions in your profile’s contribution settings, and they are included the next time your counts update.",
+  },
+  {
+    question: "How often do the counts update?",
+    answer: "Usually about once an hour. When many people are on the leaderboard, it can take longer.",
+  },
+  {
+    question: "Why does “24h” show more than today’s contributions?",
+    answer: "GitHub reports contributions per day, not per hour, and days are in UTC. Each period is today so far plus the days before it, so “24h” covers yesterday and today.",
+  },
+  {
+    question: "How are ranks decided?",
+    answer: "People are sorted by their number of contributions in the chosen period, and those with the same number share a rank. If you choose a country, ranks are within that country.",
+  },
+  {
+    question: "How is my country decided?",
+    answer: "From the location on your GitHub profile. If it doesn’t name a place we recognize, you have no country, but you are still ranked worldwide. Change your location on GitHub, and it follows at the next update.",
+  },
+  {
+    question: "How is a streak counted?",
+    answer: "A streak is the number of UTC days in a row with at least one contribution, within the past year. Today doesn’t break it while it is still empty.",
+  },
+  {
+    question: "Is there an API?",
+    answer: "Yes. The lists and profiles are available as JSON, without a key.",
+    link: { text: "Read about the API", href: `${REPO_URL}#api` },
+  },
+];

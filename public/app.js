@@ -1,7 +1,8 @@
 import { api, h } from "./dom.js";
+import { faq } from "./faq.js";
 import { leaderboard } from "./leaderboard.js";
 import { profile } from "./profile.js";
-import { ROBOTS, SITE, userPath } from "./shared.js";
+import { FAQ_PAGE, ROBOTS, SITE, userPath } from "./shared.js";
 
 /** @import { Go, OpenAdd, Page } from "./dom.js" */
 
@@ -22,6 +23,7 @@ async function render() {
   try {
     if (user) page = await profile(user[1], openAdd);
     else if (pathname === "/") page = await leaderboard(new URLSearchParams(location.search), { go, openAdd });
+    else if (pathname.replace(/\/$/, "") === FAQ_PAGE.path) page = faq();
     else page = { title: "Page not found", description: SITE, nodes: [h("div", { class: "empty page" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Go to the leaderboard"))] };
   } catch (err) {
     page = { title: "Something went wrong", nodes: [h("div", { class: "empty page" }, h("p", {}, err.message), h("button", { type: "button", class: "btn", onclick: render }, "Try again"))] };

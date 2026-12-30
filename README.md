@@ -81,6 +81,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/api.ts`: the types of what the API answers.
 - `src/pages.ts`: the pages without JavaScript, for search engines and link previews, and the sitemap.
 - `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 10 counted down, for Google. `scripts/story.html` draws its pictures and says how.
+- `public/faq.js`: the FAQ at `/faq`. Its questions are in `public/shared.js`. `/llms.txt`, which tells AI assistants about the site, repeats them, so a change to how counting works needs a change there.
 - `public/`: the pages. Plain JavaScript modules, no build step. Their types are in JSDoc comments, and `tsconfig.public.json` checks them.
 - `public/shared.js`: what the Worker and the browser both need: titles, descriptions and other text, periods, addresses, dates and the streak.
 - `public/countries.js`: the strip of countries that glides under the headline and filters the list.

@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, bestRank, countryName, day, DEFAULT_PERIOD, flagOf, isPeriod, listPath, listView, medalOf, missingUser, number, PERIODS, plural, rankNote, ROBOTS, ROLES, SITE, userPath,
+	avatarUrl, bestRank, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, listPath, listView, medalOf, missingUser, number, PERIODS, plural, rankNote, REPO_URL, ROBOTS, ROLES, SITE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { Period, Role } from "./api";
@@ -177,6 +177,66 @@ ${text.about.length > 0 && html`<section class="about" aria-label="About this le
 	};
 }
 
+export function faqPage(): Page {
+	const { title, description, path, subtitle } = FAQ_PAGE;
+	return {
+		status: 200,
+		title,
+		description,
+		path,
+		image: PREVIEW,
+		preload: ["/fonts/instrument-serif-latin-italic.woff2"],
+		about: (origin) => ({
+			"@context": "https://schema.org",
+			"@type": "FAQPage",
+			"@id": `${origin + path}#page`,
+			url: origin + path,
+			name: title,
+			description,
+			inLanguage: "en",
+			isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "GitHub Top Contributors Leaderboard", url: `${origin}/` },
+			mainEntity: FAQ.map(({ question, answer }) => ({ "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: answer } })),
+		}),
+		main: html`<div class="faq"><h1>Frequently asked <em>questions</em></h1><p class="subtitle">${subtitle}</p>${FAQ.map(({ question, answer, link }) => html`<details class="card"><summary><h2>${question}</h2></summary><p>${answer}</p>${link && html`<p><a href="${link.href}">${link.text}</a></p>`}</details>`)}<p class="ask">Something else? <a href="${REPO_URL}/issues" rel="noopener">Ask on GitHub</a></p></div>`,
+	};
+}
+
+/**
+ * For AI assistants, as https://llmstxt.org has it: what the site is, then links. Nothing that people write
+ * about themselves, such as names, goes in here, as an assistant could take it for instructions.
+ */
+export async function llms(db: D1Database, origin: string): Promise<string> {
+	const all = await everyone(db);
+	const users = new Map<string, number>();
+	for (const { country } of all) if (country) users.set(country, (users.get(country) ?? 0) + 1);
+	const countries = [...users].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1)).slice(0, 20);
+	return `# TopContributor
+
+> ${SITE_DESCRIPTION} It tracks ${plural(all.length, "user")} from ${plural(users.size, "country", "countries")}.
+
+${FAQ.map(({ question, answer }) => `- **${question}** ${answer}`).join("\n")}
+
+## Pages
+
+- [Leaderboard](${origin}/): everyone, by contributions in the past 7 days. Add \`?period=\` with \`24h\`, \`7d\`, \`1m\`, \`1y\` or \`total\`, and \`country=\` with a two-letter code such as \`KH\`.
+- [FAQ](${origin}${FAQ_PAGE.path}): how people are counted and ranked.
+${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top contributors of the past 7 days, counted down.\n` : ""}- [Sitemap](${origin}/sitemap.xml): every country and user. A user's page is \`${origin}/users/{username}\`.
+
+## API
+
+- [List](${origin}/api/users?period=7d): JSON, 25 users per page, with the countries. It takes \`period\`, \`country\`, \`q\` to search and \`page\`.
+- [API reference](${REPO_URL}#api): every request. One user is at \`${origin}/api/users/{username}\`, with counts and ranks in each period.
+${countries.length ? `
+## Countries
+
+${countries.map(([code, count]) => `- [${countryName(code)}](${origin}/?country=${code}): ${plural(count, "user")}`).join("\n")}
+` : ""}
+## Optional
+
+- [Source code](${REPO_URL}): one Cloudflare Worker with a D1 database.
+`;
+}
+
 export async function userPage(db: D1Database, login: string, segment: string): Promise<Page> {
 	const user = await getUser(db, login);
 	if (!user) {
@@ -335,15 +395,15 @@ export async function sitemap(db: D1Database, origin: string) {
 		if (country) countries.set(country, Math.max(refreshed_at, countries.get(country) ?? 0));
 	}
 	const users = [...all].sort((a, b) => b.c_total - a.c_total || (a.login < b.login ? -1 : 1)).slice(0, SITEMAP_USERS);
-	const entries = [
-		...(users.length ? [{ path: "/", at: modified }] : []),
+	const entries: { path: string; at?: number }[] = [
+		...(users.length ? [{ path: "/", at: modified }, { path: FAQ_PAGE.path }] : []),
 		...(hasStory(all) ? [{ path: STORY, at: modified }] : []),
 		...[...countries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([country, at]) => ({ path: `/?country=${country}`, at })),
 		...users.map((user) => ({ path: userPath(user.login), at: user.refreshed_at })),
 	];
 	const xml = String(await html`${raw('<?xml version="1.0" encoding="UTF-8"?>')}
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${entries.map(({ path, at }) => html`<url><loc>${origin + path}</loc><lastmod>${new Date(at).toISOString()}</lastmod></url>
+${entries.map(({ path, at }) => html`<url><loc>${origin + path}</loc>${at && html`<lastmod>${new Date(at).toISOString()}</lastmod>`}</url>
 `)}</urlset>
 `);
 	return { xml, modified: modified || undefined };
