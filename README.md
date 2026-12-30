@@ -65,6 +65,7 @@ A shared link to a profile shows a picture of that person's rank, contributions,
 ## Badges
 
 - A profile shows achievements in bronze, silver and gold, each with how near the next metal is: rank, rank in the country, longest streak, contributions and years active. `badgesOf` in `public/shared.js` has the steps. They are worked out from the numbers on each visit, so nothing is stored, and a badge goes when the numbers no longer reach it.
+- The creator (`CREATOR` in `src/users.ts`), signed in at `/claim`, can also give people badges such as Sponsor, and take them away. Which there are is in `AWARDS` in `public/shared.js`, and who has them in the table `awards`. Run `pnpm migrate` before the deploy: nobody can leave without that table.
 - `/users/:login/badge.svg` is a live badge for a README, drawn by `src/badge.ts`. `show` is `country` (the default), `rank`, `streak` or `contributions`. The profile page has the code to copy. GitHub keeps its own copy for a while, so it can be some hours old there.
 
 ## The Web Story
@@ -94,7 +95,7 @@ People sign in with GitHub at `/claim` to show that a profile is theirs. They ca
 
 - It asks GitHub for no scope, uses the token once to read who signed in, and doesn't keep it.
 - Who leaves is deleted. Only their account number stays, in `removed`, so that nobody can add them again. They can come back by signing in.
-- To take someone off by hand, add their number to `removed` and delete them from `users`, `rank_history` and `claims`.
+- To take someone off by hand, add their number to `removed` and delete them from `users`, `rank_history`, `claims` and `awards`.
 
 ## Staying within D1's free plan
 

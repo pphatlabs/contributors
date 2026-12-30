@@ -1,4 +1,5 @@
-import type { Period, Role, UserDetail, UserList } from "./api";
+import type { Award, Period, Role, UserDetail, UserList } from "./api";
+import { isAward } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf } from "./country";
 import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
@@ -13,7 +14,7 @@ const NEARBY = 6;
 
 /** This project's own repository, and the account id of who made it (@pphatdev). */
 const REPO = "pphatlabs/contributors";
-const CREATOR = 65520537;
+export const CREATOR = 65520537;
 
 const roleOf = (user: { github_id: number; contributor: number }): Role | null =>
 	user.github_id === CREATOR ? "creator" : user.contributor ? "contributor" : null;
@@ -129,11 +130,23 @@ export async function standingOf(db: D1Database, id: number): Promise<Pick<UserD
 	return { tracked: all.length, periods: entry ? periodsOf(all, entry) : [] };
 }
 
+/** Only badges, so a profile works without. */
+async function awardsOf(db: D1Database, id: number): Promise<Award[]> {
+	try {
+		const { results } = await db.prepare("SELECT award FROM awards WHERE github_id = ?").bind(id).all<{ award: string }>();
+		return results.map(({ award }) => award).filter(isAward);
+	} catch (error) {
+		console.error(JSON.stringify({ message: "awards not read", error: String(error) }));
+		return [];
+	}
+}
+
 export async function getUser(db: D1Database, login: string): Promise<UserDetail | null> {
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
-	const reading = ranksOf(db, row.github_id);
+	const reading = Promise.all([ranksOf(db, row.github_id), awardsOf(db, row.github_id)]);
 	const all = await everyoneWith(db, row.github_id);
+	const [history, awards] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
 	return {
 		login: row.login,
@@ -157,7 +170,8 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		years: JSON.parse(row.years),
 		missing_years: row.missing_years,
 		days: JSON.parse(row.days),
-		history: await reading,
+		awards,
+		history,
 		nearby: nearbyOf(all, row.github_id, row.country),
 	};
 }
@@ -225,7 +239,7 @@ export async function refreshUsers(env: Env, contributors: boolean) {
 			// They left while this was reading them. Nothing to keep.
 			if (error instanceof Removed) return;
 			if (error instanceof NotFound) {
-				await env.DB.batch(["users", "rank_history", "claims"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
+				await env.DB.batch(["users", "rank_history", "claims", "awards"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
 				await env.CARDS?.delete(String(row.github_id));
 				tally.removed++;
 				console.log(JSON.stringify({ message: "removed: the account no longer exists", login: row.login }));

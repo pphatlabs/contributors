@@ -18,9 +18,9 @@ describe("what the Worker and the browser share", () => {
 	});
 
 	it("gives badges for what the numbers reach", () => {
-		const user = (year: number, rank: number, streak: number, total: number, years: number, country_rank = 1, country_tracked = 5) =>
+		const user = (year: number, rank: number, streak: number, total: number, years: number, country_rank = 1, country_tracked = 5, awards: string[] = []) =>
 			({
-				tracked: 120, country: "KH", country_rank, country_tracked,
+				awards, tracked: 120, country: "KH", country_rank, country_tracked,
 				periods: [{ period: "1y", count: year, rank }, { period: "total", count: total, rank: 1 }],
 				days: { start: "2026-01-01", counts: [0, ...Array(streak).fill(1)] },
 				years: Object.fromEntries(Array.from({ length: years }, (_, i) => [2010 + i, 1])),
@@ -29,6 +29,7 @@ describe("what the Worker and the browser share", () => {
 		expect(names(9, 1, 365, 50_000, 10)).toEqual(["gold Number 1", "gold #1 in Cambodia", "gold 365-day streak", "gold 50K contributions", "gold 10 years active"]);
 		expect(names(9, 10, 364, 49_999, 9, 3)).toEqual(["bronze Top 10", "bronze #3 in Cambodia", "silver 100-day streak", "silver 10K contributions", "silver 5 years active"]);
 		expect(names(9, 11, 29, 999, 2, 4)).toEqual([]);
+		expect(names(0, 1, 0, 0, 0, 1, 5, ["early", "sponsor"])).toEqual(["rose Sponsor", "violet Early member"]);
 		// The next metal, and how near it is. Nothing is above gold.
 		expect(badgesOf(user(9, 6, 365, 20_000, 0, 9)).map(({ next }) => next)).toEqual([{ share: 0.5, text: "Silver: top 3" }, undefined, { share: 0.4, text: "Gold: 50K" }]);
 		// First among too few people, or for doing nothing.

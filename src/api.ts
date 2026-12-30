@@ -1,6 +1,8 @@
 // What the API answers. Only types, so that the scripts in public/ can use them too: they know the browser, not the Worker.
 
 export type Period = "24h" | "7d" | "1m" | "1y" | "total";
+/** Its name is in AWARDS in public/shared.js. */
+export type Award = "sponsor" | "early";
 export type Role = "creator" | "contributor";
 
 export interface Person {
@@ -67,6 +69,8 @@ export interface UserDetail extends Person {
 	periods: { period: Period; count: number; rank: number }[];
 	years: Record<string, number>;
 	missing_years: number;
+	/** Badges that the creator of the site gave them. */
+	awards: Award[];
 	days: Days;
 	/** The last days that were saved, oldest first. */
 	history: RankDay[];
@@ -87,6 +91,8 @@ export interface Account {
 		avatar_url: string;
 		/** On the leaderboard, and claimed. */
 		listed: boolean;
+		/** Made this site, so they can give badges. */
+		creator: boolean;
 		/** Whether their own rank is in a weekly email. */
 		weekly: boolean;
 		/** How many people are on the leaderboard, and where this one stands. Empty if they aren't listed. */

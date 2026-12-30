@@ -1,7 +1,7 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { badgeCode, badgePath, listPath, medalCount, missingUser, number, plural, README_BADGES, README_TEXT, SITE, userPath, userView } from "./shared.js";
+import { badgeCode, badgePath, levelText, listPath, medalCount, missingUser, number, plural, README_BADGES, README_TEXT, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -76,13 +76,13 @@ export async function profile(login, openAdd) {
           user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
           badges.length > 0 && h("section", { class: "card" },
             h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
-            h("ul", { class: "earned" }, badges.map(({ icon: name, metal, name: title, note, next }) =>
-              h("li", { class: metal },
-                h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(name))),
-                h("b", {}, title),
-                h("small", {}, note),
-                next && h("progress", { value: next.share, max: 1, "aria-label": "Progress to the next level" }),
-                h("small", { class: "next" }, next ? next.text : "Highest level"))))),
+            h("ul", { class: "earned" }, badges.map((badge) =>
+              h("li", { class: badge.metal },
+                h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
+                h("b", {}, badge.name),
+                h("small", {}, badge.note),
+                badge.next && h("progress", { value: badge.next.share, max: 1, "aria-label": "Progress to the next level" }),
+                h("small", { class: "next" }, levelText(badge)))))),
           h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
           rankChart(user.history),
           h("div", { class: "columns" },

@@ -1,7 +1,7 @@
-import type { Account, MailProblem } from "./api";
+import type { Account, Award, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
-import { addUser, Removed, standingOf } from "./users";
+import { addUser, CREATOR, findUser, Removed, standingOf } from "./users";
 
 /** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
 
@@ -89,14 +89,14 @@ export async function accountOf(env: Env, session: Session | null): Promise<Acco
 	]);
 	const known = row ?? { login: session.login, name: null, avatar_url: `https://avatars.githubusercontent.com/u/${session.github_id}` };
 	const standing = row ? await standingOf(env.DB, session.github_id) : { tracked: 0, periods: [] };
-	return { available, user: { ...known, ...standing, listed: Boolean(row), weekly: Boolean(weekly) } };
+	return { available, user: { ...known, ...standing, listed: Boolean(row), creator: session.github_id === CREATOR, weekly: Boolean(weekly) } };
 }
 
 /** Takes someone off the leaderboard for good, with their history. They stay signed in, so that they can undo it. */
 export async function leave(db: D1Database, { github_id }: Session) {
 	await db.batch([
 		db.prepare("INSERT OR IGNORE INTO removed (github_id, removed_at) VALUES (?, ?)").bind(github_id, Date.now()),
-		...["users", "rank_history", "claims", "email_links"].map((table) => db.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(github_id)),
+		...["users", "rank_history", "claims", "email_links", "awards"].map((table) => db.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(github_id)),
 		db.prepare("UPDATE subscribers SET github_id = NULL WHERE github_id = ?").bind(github_id),
 	]);
 	forget();
@@ -129,4 +129,16 @@ export async function forgetSessions(db: D1Database, now: Date) {
 	} catch (error) {
 		console.error(JSON.stringify({ message: "old sessions not deleted", error: String(error) }));
 	}
+}
+
+/** Gives someone a badge, or takes it away. Only for the creator of the site. False if nobody has that name. */
+export async function setAward(db: D1Database, session: Session, login: string, award: Award, give: boolean) {
+	if (session.github_id !== CREATOR) throw new Error("Only the creator gives badges");
+	const user = await findUser(db, login);
+	if (!user) return false;
+	await (give
+		? db.prepare("INSERT OR IGNORE INTO awards (github_id, award, given_at) VALUES (?, ?, ?)").bind(user.github_id, award, Date.now())
+		: db.prepare("DELETE FROM awards WHERE github_id = ? AND award = ?").bind(user.github_id, award)
+	).run();
+	return true;
 }
