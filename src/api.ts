@@ -41,6 +41,12 @@ export interface Days {
 	counts: number[];
 }
 
+/** Where a user stood in each period when that UTC day was saved. */
+export interface RankDay {
+	day: string;
+	ranks: Record<Period, number>;
+}
+
 /** `GET /api/users/:login` */
 export interface UserDetail extends Person {
 	role: Role | null;
@@ -59,4 +65,6 @@ export interface UserDetail extends Person {
 	years: Record<string, number>;
 	missing_years: number;
 	days: Days;
+	/** The last days that were saved, oldest first. */
+	history: RankDay[];
 }

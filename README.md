@@ -48,7 +48,7 @@ Workers Builds deploys `main` to the live site and every other branch to a previ
 - The two latest years are read on every refresh. Earlier years are read once and kept, because GitHub refuses to answer for many years at once on very active accounts.
 - A user's country is worked out from their GitHub location by `src/country.ts`. If the text doesn't say, they have none. To teach it a place, add it there; users move at their next refresh.
 - `REPO` and `CREATOR` in `src/users.ts` say who gets the Creator and Contributor badges. The contributors are read from GitHub once an hour, so a new one gets the badge within the hour.
-- Once a UTC day, normally at midnight, everyone's rank and count in each period is saved in `rank_history`. If that fails, the next hour tries again. Nothing shows it yet.
+- Once a UTC day, normally at midnight, everyone's rank and count in each period is saved in `rank_history`. If that fails, the next hour tries again. A user's page shows their last 90 days.
 - A renamed account keeps its entry. A deleted one is removed at its next refresh, with its history.
 
 ## Staying within D1's free plan
@@ -64,7 +64,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 | Request | Answer |
 | --- | --- |
 | `GET /api/users?period=7d&country=KH&q=&page=1` | 25 users per page, and the list of countries. `period` is `24h`, `7d`, `1m`, `1y` or `total`. With `country`, ranks are within it |
-| `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year |
+| `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year, ranks on the last 90 saved days |
 | `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed. 10 lookups a minute per IP address |
 
 ## Where things are
@@ -72,13 +72,14 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/github.ts`: reads a user from GitHub.
 - `src/board.ts`: everyone on the leaderboard, kept in memory.
 - `src/users.ts`: lists, ranks, adding and refreshing.
-- `src/history.ts`: saves everyone's rank once a day.
+- `src/history.ts`: saves everyone's rank once a day, and reads it back for a user's page.
 - `src/index.ts`: the routes and the schedule.
 - `src/api.ts`: the types of what the API answers.
 - `src/pages.ts`: the pages without JavaScript, for search engines and link previews, and the sitemap.
 - `public/`: the pages. Plain JavaScript modules, no build step. Their types are in JSDoc comments, and `tsconfig.public.json` checks them.
 - `public/shared.js`: what the Worker and the browser both need: titles, descriptions and other text, periods, addresses, dates and the streak.
 - `public/countries.js`: the strip of countries that glides under the headline and filters the list.
+- `public/ranks.js`: the rank history on a user's page.
 - `public/globe.js`: the globe behind the headline. Its dots are in `public/land.js`, made by `scripts/make-land.mjs`.
 
 ## Credits

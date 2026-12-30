@@ -1,5 +1,6 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, flag, h, icon, roleBadge } from "./dom.js";
+import { rankChart } from "./ranks.js";
 import { listPath, medalOf, missingUser, number, PERIODS, plural, SITE, userView } from "./shared.js";
 
 /**
@@ -76,6 +77,7 @@ export async function profile(login, openAdd) {
               h("dd", { class: "note" }, "Days in a row"))),
           user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
           h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
+          rankChart(user.history),
           h("div", { class: "columns" },
             chart("By year", years),
             chart("By month", months)),

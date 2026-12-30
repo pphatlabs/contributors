@@ -2,7 +2,7 @@
  * What the Worker (src/pages.ts) and the scripts here both need, so that a page says the same before and
  * after they draw it. It runs in both, so nothing in it may touch the document or the Worker's own things.
  *
- * @import { Days, Period, RankedUser, Role, UserDetail, UserList } from "../src/api"
+ * @import { Days, Period, RankDay, Role, UserDetail, UserList } from "../src/api"
  */
 
 export const SITE = "GitHub Top Contributors & Top Commits Leaderboard";
@@ -92,6 +92,20 @@ export function monthsOf({ start, counts }) {
   });
   return [...months.values()];
 }
+
+/** The best rank in the history, the latest one if there are several. @param {RankDay[]} history @param {Period} period */
+export function bestRank(history, period) {
+  let index = 0;
+  history.forEach(({ ranks }, i) => {
+    if (ranks[period] <= history[index].ranks[period]) index = i;
+  });
+  const { day: date, ranks } = history[index];
+  return { index, rank: ranks[period], text: `Best rank, on ${day(date)}` };
+}
+
+/** Instead of a chart, which takes two days. @param {RankDay[]} history */
+export const rankNote = ([only]) =>
+  only ? `Rank ${number(only.ranks[DEFAULT_PERIOD])} on ${day(only.day)}. The chart starts with the next day.` : "Ranks are saved once a day. The first is still to come.";
 
 /**
  * What a list says, and where it is.
