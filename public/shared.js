@@ -110,40 +110,68 @@ export function longestStreak(counts) {
 
 /** What the creator of the site can give, best first. @type {Record<Award, { icon: "heart" | "star", metal: string, name: string, note: string }>} */
 export const AWARDS = {
-  sponsor: { icon: "heart", metal: "rose", name: "Sponsor", note: "Supports TopContributor" },
+  sponsor: { icon: "heart", metal: "rose", name: "Sponsor", note: "Supports this site" },
   early: { icon: "star", metal: "violet", name: "Early member", note: "Here from the start" },
 };
 /** @param {unknown} value @returns {value is Award} */
 export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWARDS, value);
 
 /**
+ * @typedef {object} Badge
+ * @property {"heart" | "star" | "crown" | "pin" | "flame" | "commit" | "joined"} icon
+ * @property {string} metal
+ * @property {string} name
+ * @property {string} note
+ * @property {{ share: number, text: string }} [next] How near the next metal is, from 0 to 1. None for gold.
+ * @property {boolean} [given] By the creator of the site.
+ */
+
+/**
  * What someone was given and has earned, best first. What is earned is worked out from the profile, so it isn't stored, and goes when the numbers no longer reach it.
  * @param {UserDetail} user
- * @returns {{ icon: "heart" | "star" | "crown" | "pin" | "flame" | "commit" | "joined", metal: string, name: string, note: string }[]}
+ * @returns {Badge[]}
  */
 export function badgesOf(user) {
-  /** The best of three steps that `value` reaches. @param {number} value @param {number[]} steps */
-  const step = (value, steps) => steps.findIndex((least) => value >= least);
   const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
   const [year, total] = [of("1y"), of("total")];
   const streak = longestStreak(user.days.counts);
-  const active = Object.entries(user.years).filter(([, count]) => count > 0).map(([label]) => label);
-  const rank = year.count > 0 ? [1, 3, 10].findIndex((most) => year.rank <= most) : -1;
-  // Being first of two says little.
-  const country = year.count > 0 && user.country && user.country_rank && user.country_tracked >= 5 && user.country_rank <= 3 ? user.country_rank - 1 : -1;
-  const streaks = [365, 100, 30];
-  const totals = [50_000, 10_000, 1_000];
-  const years = [10, 5, 3];
-  const [byStreak, byTotal, byYears] = [step(streak, streaks), step(total.count, totals), step(active.length, years)];
-  return [
-    .../** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => AWARDS[award]),
-    rank >= 0 && /** @type {const} */ ({ icon: "crown", metal: MEDALS[rank], name: ["Number 1", "Top 3", "Top 10"][rank], note: `Rank ${number(year.rank)} of ${number(user.tracked)} over the past year` }),
-    country >= 0 && /** @type {const} */ ({ icon: "pin", metal: MEDALS[country], name: `#${country + 1} in ${countryName(/** @type {string} */ (user.country))}`, note: `Of ${number(user.country_tracked)} people, over the past year` }),
-    byStreak >= 0 && /** @type {const} */ ({ icon: "flame", metal: MEDALS[byStreak], name: `${streaks[byStreak]}-day streak`, note: `Longest: ${plural(streak, "day")} in a row` }),
-    byTotal >= 0 && /** @type {const} */ ({ icon: "commit", metal: MEDALS[byTotal], name: `${number(totals[byTotal])}+ contributions`, note: `${number(total.count)} in total` }),
-    byYears >= 0 && /** @type {const} */ ({ icon: "joined", metal: MEDALS[byYears], name: `${years[byYears]}+ years active`, note: `${active.length} years with contributions` }),
-  ].filter((badge) => badge !== false);
+  const active = Object.values(user.years).filter(Boolean).length;
+  /** @type {Badge[]} */
+  const badges = /** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => ({ ...AWARDS[award], given: true }));
+  /**
+   * @param {Badge["icon"]} icon
+   * @param {number} value
+   * @param {number[]} steps For gold, silver and bronze. For a rank, the lower the better.
+   * @param {(step: number) => string} name
+   * @param {string} note
+   * @param {(step: number) => string} goal
+   */
+  const add = (icon, value, steps, name, note, goal) => {
+    const lower = steps[0] < steps[2];
+    const at = steps.findIndex((step) => (lower ? value <= step : value >= step));
+    if (at < 0) return;
+    const next = steps[at - 1];
+    badges.push({ icon, metal: MEDALS[at], name: name(steps[at]), note, ...(at > 0 && { next: { share: lower ? next / value : value / next, text: `${at === 1 ? "Gold" : "Silver"}: ${goal(next)}` } }) });
+  };
+  const top = (/** @type {number} */ step) => (step === 1 ? "number 1" : `top ${step}`);
+  if (year.count > 0) {
+    add("crown", year.rank, [1, 3, 10], (step) => (step === 1 ? "Number 1" : `Top ${step}`), `Rank ${number(year.rank)} of ${number(user.tracked)}`, top);
+    // Being first of two says little.
+    if (user.country && user.country_rank && user.country_tracked >= 5)
+      add("pin", user.country_rank, [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
+  }
+  add("flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
+  add("commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);
+  add("joined", active, [10, 5, 3], (step) => `${step} years active`, `${active} years so far`, (step) => `${step} years`);
+  return badges;
 }
+
+/** The line at the foot of a badge. @param {Badge} badge */
+export const levelText = ({ next, given }) => (next ? next.text : given ? "Special" : "Highest level");
+
+/** Such as "1 gold · 3 silver". @param {{ metal: string }[]} badges */
+export const medalCount = (badges) =>
+  MEDALS.map((metal) => [badges.filter((badge) => badge.metal === metal).length, metal]).filter(([count]) => count).map(([count, metal]) => `${count} ${metal}`).join(" · ");
 
 export const HOME = "https://topcontributor.dev";
 
