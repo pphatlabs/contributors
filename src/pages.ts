@@ -52,7 +52,7 @@ const KEYWORDS = [
 const PREVIEW = {
 	url: "/preview.png",
 	card: "summary_large_image",
-	alt: "Top GitHub contributors and top commits leaderboard, ranked by their work.",
+	alt: "TopContributor: GitHub contributors, ranked by their work. Behind it, the leaderboard and a profile.",
 	type: "image/png",
 	width: 1200,
 	height: 630,
