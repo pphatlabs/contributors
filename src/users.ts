@@ -9,6 +9,7 @@ const COLUMN_OF = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", to
 
 export const PAGE_SIZE = 25;
 const LEADERS = 4;
+const NEARBY = 6;
 
 /** This project's own repository, and the account id of who made it (@pphatdev). */
 const REPO = "pphatlabs/contributors";
@@ -70,6 +71,20 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 	};
 }
 
+function nearbyOf(all: Entry[], githubId: number, country: string | null): UserDetail["nearby"] {
+	const here = country ? all.filter((user) => user.country === country) : [];
+	const sorted = (here.length > 1 ? here : [...all]).sort((a, b) => b.c_1y - a.c_1y || byName(a, b));
+	const at = sorted.findIndex((user) => user.github_id === githubId);
+	const start = Math.max(0, Math.min(at - NEARBY / 2, sorted.length - NEARBY - 1));
+	return {
+		country: here.length > 1 ? country : null,
+		users: sorted
+			.slice(start, start + NEARBY + 1)
+			.filter((user) => user.github_id !== githubId)
+			.map((user) => ({ ...person(user), count: user.c_1y, rank: sorted.findIndex((other) => other.c_1y === user.c_1y) + 1 })),
+	};
+}
+
 type Row = Omit<Snapshot, "years" | "days"> & { country: string | null; years: string; days: string; refreshed_at: number };
 
 // After a rename someone else can take the old name; the entry checked last is the right one.
@@ -111,6 +126,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		missing_years: row.missing_years,
 		days: JSON.parse(row.days),
 		history: await reading,
+		nearby: nearbyOf(all, row.github_id, row.country),
 	};
 }
 

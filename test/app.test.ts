@@ -432,6 +432,19 @@ describe("rank history", () => {
 		expect(error).toHaveBeenCalledWith(expect.stringContaining("rank history not read"));
 	});
 
+	it("finds who stands nearby over the past year", async () => {
+		accounts = Array.from({ length: 10 }, (_, i) => ({ id: i + 10, login: `kh${i}`, days: [20 - i], location: "Cambodia" }));
+		for (const { login } of accounts) await submit(login);
+		const near = async (login: string) => (await get(`/api/users/${login}`)).nearby;
+		// Ann is from Cambodia too, with 5.
+		expect((await near("kh5")).users.map((user: { login: string; rank: number }) => [user.login, user.rank])).toEqual([["kh2", 3], ["kh3", 4], ["kh4", 5], ["kh6", 7], ["kh7", 8], ["kh8", 9]]);
+		expect(logins(await near("kh0"))).toEqual(["kh1", "kh2", "kh3", "kh4", "kh5", "kh6"]);
+		expect(logins(await near("ann"))).toEqual(["kh4", "kh5", "kh6", "kh7", "kh8", "kh9"]);
+		expect((await near("ann")).country).toBe("KH");
+		expect((await near("bob")).country).toBeNull();
+		expect(logins(await near("bob"))).not.toContain("bob");
+	});
+
 	it("forgets a deleted account", async () => {
 		await run("2026-12-30T00:00:00Z");
 		accounts = accounts.slice(1);
@@ -497,17 +510,10 @@ describe("pages", () => {
 		expect(page.html).toContain('<meta property="profile:username" content="Ann">');
 		expect(page.html).toContain('<meta name="twitter:title" content="Ann Lee (@Ann) · GitHub Commits, Contributions &amp; Rank">');
 		expect(page.html).not.toContain("instrument-serif-latin-italic.woff2");
-		expect(page.about).toMatchObject({
+		const [profile, breadcrumb] = page.about["@graph"];
+		expect(profile).toMatchObject({
 			"@type": "ProfilePage",
-			dateCreated: "2011-01-25T18:44:36Z",
-			breadcrumb: {
-				"@type": "BreadcrumbList",
-				itemListElement: [
-					{ position: 1, name: "Leaderboard", item: "https://example.com/" },
-					{ position: 2, name: "Cambodia", item: "https://example.com/?country=KH" },
-					{ position: 3, name: "Ann Lee", item: "https://example.com/users/Ann" },
-				],
-			},
+			breadcrumb: { "@id": "https://example.com/users/Ann#breadcrumb" },
 			mainEntity: {
 				"@type": "Person",
 				identifier: "Ann",
@@ -515,12 +521,25 @@ describe("pages", () => {
 				worksFor: { "@type": "Organization", name: "Acme" },
 				homeLocation: { "@type": "Place", name: "Phnom Penh, Cambodia", address: { "@type": "PostalAddress", addressCountry: "KH" } },
 				sameAs: ["https://github.com/Ann", "https://example.org/ann"],
-				interactionStatistic: [
-					{ "@type": "InteractionCounter", userInteractionCount: 3 },
-					{ "@type": "InteractionCounter", userInteractionCount: 12 },
-				],
 			},
 		});
+		// Those are GitHub's numbers, not this site's.
+		expect(JSON.stringify(profile)).not.toMatch(/interactionStatistic|dateCreated/i);
+		expect(breadcrumb).toMatchObject({
+			"@type": "BreadcrumbList",
+			"@id": "https://example.com/users/Ann#breadcrumb",
+			itemListElement: [
+				{ position: 1, name: "Leaderboard", item: "https://example.com/" },
+				{ position: 2, name: "Cambodia", item: "https://example.com/?country=KH" },
+				{ position: 3, name: "Ann Lee", item: "https://example.com/users/Ann" },
+			],
+		});
+		expect(page.main).toContain("Ann Lee (@Ann) joined GitHub in January 2011 and has made");
+		expect(page.main).toContain("which is rank 1 of 2 on this leaderboard and rank 1 of 1 in Cambodia.");
+		// The only one in the country, so the nearest are from everywhere.
+		expect(page.main).toContain("<h2>Ranked near Ann Lee</h2>");
+		expect(page.main).toContain('<a href="/users/bob">');
+		expect(page.html).toContain('<meta name="robots" content="max-image-preview:large">');
 		expect(page.hidden).toBe(false);
 		expect((await read("/users/bob")).title).toBe("@bob · GitHub Commits, Contributions &amp; Rank");
 	});
@@ -563,7 +582,11 @@ describe("pages", () => {
 		});
 		expect(country.main).toContain("<h1>Top GitHub contributors <em>in Cambodia.</em></h1>");
 		expect(country.main).not.toContain('href="/users/bob"');
-		expect(country.about["@graph"][2].breadcrumb.itemListElement).toEqual([
+		expect(country.description).toBe("Top GitHub contributors and top commits in Cambodia: 1 user, led by Ann Lee. Ranked over 24 hours, 7 days, 1 month, 1 year and all time.");
+		expect(country.main).toContain("They made 12 contributions in the past year, which puts Cambodia at number 1 of 2 countries. Ann Lee leads with 12.");
+		expect(home.main).toContain("It tracks 2 users from 2 countries, most of all from Japan (1) and Cambodia (1).");
+		expect(country.about["@graph"][2].breadcrumb).toEqual({ "@id": "https://example.com/?country=KH#breadcrumb" });
+		expect(country.about["@graph"][3].itemListElement).toEqual([
 			{ "@type": "ListItem", position: 1, name: "Leaderboard", item: "https://example.com/" },
 			{ "@type": "ListItem", position: 2, name: "Cambodia", item: "https://example.com/?country=KH" },
 		]);
@@ -645,8 +668,8 @@ describe("pages", () => {
 			expect(page.main).not.toContain("javascript:alert");
 		}
 		expect((await read("/users/Ann")).data.json.bio).toBe(evil);
-		expect((await read("/users/Ann")).about.mainEntity.name).toBe(evil);
-		expect((await read("/users/Ann")).about.mainEntity.sameAs).toEqual(["https://github.com/Ann"]);
+		expect((await read("/users/Ann")).about["@graph"][0].mainEntity.name).toBe(evil);
+		expect((await read("/users/Ann")).about["@graph"][0].mainEntity.sameAs).toEqual(["https://github.com/Ann"]);
 	});
 
 	it("lists every page in the sitemap, names it in robots.txt, and handles favicon and HEAD", async () => {

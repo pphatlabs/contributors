@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bestRank, currentStreak, listPath, medalOf, monthsOf, rankNote, safeLink } from "../public/shared.js";
+import { bestRank, currentStreak, listPath, longestStreak, medalOf, monthsOf, rankNote, safeLink } from "../public/shared.js";
 
 describe("what the Worker and the browser share", () => {
 	it("leaves the defaults out of an address", () => {
@@ -13,6 +13,8 @@ describe("what the Worker and the browser share", () => {
 		expect(currentStreak([1, 0, 2, 3, 0])).toBe(2);
 		expect(currentStreak([1, 0, 0])).toBe(0);
 		expect(currentStreak([])).toBe(0);
+		expect(longestStreak([1, 1, 0, 1, 1, 1, 0])).toBe(3);
+		expect(longestStreak([])).toBe(0);
 	});
 
 	it("adds up days by UTC month", () => {

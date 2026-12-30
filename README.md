@@ -64,7 +64,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 | Request | Answer |
 | --- | --- |
 | `GET /api/users?period=7d&country=KH&q=&page=1` | 25 users per page, and the list of countries. `period` is `24h`, `7d`, `1m`, `1y` or `total`. With `country`, ranks are within it |
-| `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year, ranks on the last 90 saved days |
+| `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year, ranks on the last 90 saved days, who stands nearby |
 | `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed. 10 lookups a minute per IP address |
 
 ## Where things are

@@ -1,7 +1,7 @@
 import { api, h } from "./dom.js";
 import { leaderboard } from "./leaderboard.js";
 import { profile } from "./profile.js";
-import { SITE, userPath } from "./shared.js";
+import { ROBOTS, SITE, userPath } from "./shared.js";
 
 /** @import { Go, OpenAdd, Page } from "./dom.js" */
 
@@ -74,7 +74,7 @@ function syncHead({ title, description, path, prev, next }) {
     el.href = new URL(href, location.origin).href;
   };
   if (description) setMeta("description", description);
-  setMeta("robots", path ? "" : "noindex");
+  setMeta("robots", path ? ROBOTS.listed : ROBOTS.unlisted);
   setLink("canonical", path);
   setLink("prev", prev);
   setLink("next", next);
