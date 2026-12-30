@@ -16,6 +16,10 @@ A leaderboard of GitHub users, ranked by their contributions over 24 hours, 7 da
 
 For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKEN`. To run the scheduled refresh by hand, open `http://localhost:8787/cdn-cgi/handler/scheduled`.
 
+## Before a push
+
+`pnpm install` turns on `.githooks/pre-push`. It runs the typecheck, the tests and a dry-run deploy, as CI does, and stops the push if one fails. It also refuses a push straight to `main`, which would go live: open a pull request instead. The checks read the files as they are on disk, including changes you haven't committed. To skip the hook in an emergency, use `git push --no-verify`. Coding agents also follow `AGENTS.md`.
+
 ## First deploy
 
 1. Make a GitHub token. It only reads public data, so a fine-grained token with no extra permissions is enough.
