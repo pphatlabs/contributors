@@ -31,7 +31,7 @@ export async function profile(login, openAdd) {
     };
   }
 
-  const { name, place, title, description, path, website, active, streak, years, months, badges, ...text } = userView(user);
+  const { name, place, title, description, path, website, active, streak, years, months, badges, crown, ...text } = userView(user);
   const year = calendar(user.days);
   const facts = /** @type {[IconName, Child][]} */ ([
     user.company && ["company", user.company],
@@ -41,6 +41,7 @@ export async function profile(login, openAdd) {
     ["repos", text.repos],
     ["joined", h("span", {}, "Joined ", h("time", { datetime: user.joined_at }, text.joined))],
   ].filter(Boolean));
+  const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
   const github = `https://github.com/${user.login}`;
 
   return {
@@ -54,8 +55,8 @@ export async function profile(login, openAdd) {
         place && h("span", { class: "sep", "aria-hidden": "true" }, "/"),
         user.country && h("a", { href: listPath({ country: user.country }) }, flag(user.country), place)),
       h("div", { class: "profile" },
-        h("section", { class: "panel person", "aria-label": "Profile" },
-          avatar(user.avatar_url, 128, { alt: name, eager: true }),
+        h("section", { class: `panel person${crown ? ` ${crown}` : ""}`, "aria-label": "Profile" },
+          crown ? h("i", { class: "ring" }, photo, icon("crown")) : photo,
           h("div", { class: "name" }, h("h1", {}, name), claimedMark(user), roleBadge(user.role)),
           h("p", { class: "handle" }, `@${user.login}`),
           user.bio && h("p", { class: "bio" }, user.bio),

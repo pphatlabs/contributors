@@ -305,7 +305,8 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
-	const { name, place, title, description, path, website, streak, years, months, badges, ...text } = userView(user);
+	const { name, place, title, description, path, website, streak, years, months, badges, crown, ...text } = userView(user);
+	const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
 	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
 
 	return {
@@ -365,7 +366,7 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		}),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a>${place && html`<span class="sep" aria-hidden="true">/</span><a href="/?country=${user.country}"><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span> ${place}</a>`}</nav>
-<div class="profile"><section class="panel person" aria-label="Profile">${avatar(user.avatar_url, 128, { alt: name, eager: true })}
+<div class="profile"><section class="panel person${crown ? ` ${crown}` : ""}" aria-label="Profile">${crown ? html`<i class="ring">${photo}</i>` : photo}
 <div class="name"><h1>${name}</h1>${claimedMark(user)}${roleBadge(user.role)}</div>
 <p class="handle">@${user.login}</p>
 ${user.bio && html`<p class="bio">${user.bio}</p>`}

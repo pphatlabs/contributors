@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeCode, badgesOf, bestRank, currentStreak, listPath, longestStreak, medalOf, monthsOf, rankNote, safeLink } from "../public/shared.js";
+import { badgeCode, badgesOf, bestRank, currentStreak, listPath, longestStreak, medalOf, monthsOf, rankNote, safeLink, userView } from "../public/shared.js";
 
 describe("what the Worker and the browser share", () => {
 	it("leaves the defaults out of an address", () => {
@@ -35,6 +35,20 @@ describe("what the Worker and the browser share", () => {
 		// First among too few people, or for doing nothing.
 		expect(names(9, 11, 0, 0, 0, 1, 4)).toEqual([]);
 		expect(names(0, 1, 0, 0, 0)).toEqual([]);
+	});
+
+	it("crowns the top 3 of any period, after the best rank", () => {
+		const crown = (...places: [count: number, rank: number][]) =>
+			userView({
+				login: "ann", name: null, country: null, website: null, bio: null, awards: [], followers: 0, repos: 0, tracked: 9, missing_years: 0, joined_at: "2020-01-01T00:00:00Z",
+				years: {}, days: { start: "2026-01-01", counts: [] }, nearby: { country: null, users: [] },
+				periods: places.map(([count, rank], i) => ({ period: ["24h", "7d", "1m", "1y", "total"][i], count, rank })),
+			} as unknown as Parameters<typeof userView>[0]).crown;
+		expect(crown([281, 1], [382, 4], [2532, 2])).toBe("gold");
+		expect(crown([1, 9], [1, 3], [1, 2])).toBe("silver");
+		expect(crown([1, 4], [1, 5])).toBeUndefined();
+		// First for doing nothing.
+		expect(crown([0, 1])).toBeUndefined();
 	});
 
 	it("writes the code for a README", () => {
