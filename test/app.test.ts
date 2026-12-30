@@ -729,7 +729,7 @@ describe("pages", () => {
 
 		// A swipe up shows the profile, or leads to it if the profiles can't be read.
 		expect(text.match(/<amp-story-page-attachment /g)).toHaveLength(5);
-		expect(text).toContain("<tr><th>7 days</th><td>6,000</td><td>1</td></tr>");
+		expect(text).toContain('<tr class="week"><th>7 days</th><td>6,000</td><td>1</td></tr>');
 		expect(text).toContain('<a class="full" href="https://example.com/users/story6">');
 		await env.DB.prepare("ALTER TABLE users RENAME TO away").run();
 		try {
