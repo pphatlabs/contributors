@@ -727,6 +727,10 @@ describe("pages", () => {
 		expect(response.headers.get("Content-Security-Policy")).toContain("https://cdn.ampproject.org");
 		expect((await send("/")).headers.get("Content-Security-Policy") ?? "").not.toContain("ampproject");
 
+		// Every page but the last moves on by itself.
+		expect(text.match(/<amp-story-page id="[^"]+" auto-advance-after="7s">/g)).toHaveLength(7);
+		expect(text).toContain('<amp-story-page id="end">');
+
 		// A swipe up shows the profile, or leads to it if the profiles can't be read.
 		expect(text.match(/<amp-story-page-attachment /g)).toHaveLength(5);
 		expect(text).toContain('<tr class="week"><th>7 days</th><td>6,000</td><td>1</td></tr>');
