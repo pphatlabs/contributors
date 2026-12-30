@@ -706,7 +706,7 @@ describe("pages", () => {
 		expect(page.about).toMatchObject({ "@type": "FAQPage", url: "https://example.com/faq" });
 		expect(page.about.mainEntity).toHaveLength(FAQ.length);
 		expect(page.about.mainEntity[0]).toEqual({ "@type": "Question", name: FAQ[0]!.question, acceptedAnswer: { "@type": "Answer", text: FAQ[0]!.answer } });
-		expect(page.html).toContain('<a href="/faq">FAQ</a>');
+		expect(page.html).toMatch(/<a href="\/faq"><svg .*?<\/svg><span>FAQ<\/span><\/a>/);
 		expect((await read("/faq/")).canonical).toBe("https://example.com/faq");
 		expect(await (await send("/sitemap.xml")).text()).toContain("<url><loc>https://example.com/faq</loc></url>");
 	});
