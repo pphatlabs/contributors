@@ -119,18 +119,18 @@ export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWA
 /**
  * @typedef {object} Badge
  * @property {"heart" | "star" | "crown" | "pin" | "flame" | "commit" | "joined"} icon
- * @property {string} metal "locked" if it isn't earned yet.
+ * @property {string} metal
  * @property {string} name
  * @property {string} note
  * @property {{ share: number, text: string }} [next] How near the next metal is, from 0 to 1. Not for gold.
  * @property {boolean} [given] By the creator of the site.
  */
 
-/** The achievements for ending a period in the top 10. @type {[keyof UserDetail["finishes"], string, string][]} */
-const FINISHES = [["24h", "Daily", "day"], ["7d", "Weekly", "week"], ["1m", "Monthly", "month"], ["1y", "Yearly", "year"]];
+/** The achievements for ending a period in the top 10. @type {[keyof UserDetail["finishes"], string][]} */
+const FINISHES = [["24h", "Daily"], ["7d", "Weekly"], ["1m", "Monthly"], ["1y", "Yearly"]];
 
 /**
- * What someone was given and has earned, and then what they can still earn. What is earned is worked out from the profile, so it isn't stored, and goes when the numbers no longer reach it. Only top 10 finishes stay, as they come from the saved ranks.
+ * What someone was given and has earned. What is earned is worked out from the profile, so it isn't stored, and goes when the numbers no longer reach it. Only top 10 finishes stay, as they come from the saved ranks.
  * @param {UserDetail} user
  * @returns {Badge[]}
  */
@@ -151,40 +151,29 @@ export function badgesOf(user) {
    */
   const add = (icon, value, steps, name, note, goal) => {
     const lower = steps[0] < steps[2];
-    const found = steps.findIndex((step) => (lower ? value > 0 && value <= step : value >= step));
-    // Not earned yet: it shows what bronze takes.
-    const at = found < 0 ? steps.length : found;
+    const at = steps.findIndex((step) => (lower ? value > 0 && value <= step : value >= step));
+    if (at < 0) return;
     const next = steps[at - 1];
     badges.push({
       icon, note,
-      metal: MEDALS[at] ?? "locked",
-      name: name(steps[at] ?? next),
-      ...(at > 0 && { next: { share: !value ? 0 : lower ? next / value : value / next, text: `${["Gold", "Silver", "Bronze"][at - 1]}: ${goal(next)}` } }),
+      metal: MEDALS[at],
+      name: name(steps[at]),
+      ...(at > 0 && { next: { share: lower ? next / value : value / next, text: `${["Gold", "Silver"][at - 1]}: ${goal(next)}` } }),
     });
   };
   // Everyone has a rank, but only contributions earn it. 0 stands for none.
   const ranked = (/** @type {number} */ rank) => (year.count > 0 ? rank : 0);
-  for (const [period, name, span] of FINISHES) {
+  for (const [period, name] of FINISHES) {
     const { count, best } = user.finishes[period];
-    if (best) {
-      add("crown", best, [1, 3, 10], () => `${name} top 10 ×${number(count)}`, `Best: rank ${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`));
-      continue;
-    }
-    // Even who is in the top 10 now has to be there when the period ends.
-    const now = of(period);
-    badges.push({
-      icon: "crown", metal: "locked", name: `${name} top 10`, note: now.count ? `Rank ${number(now.rank)} now` : "No rank yet",
-      next: { share: now.count ? Math.min(1, 10 / now.rank) : 0, text: `Bronze: end a ${span} in the top 10` },
-    });
+    if (best) add("crown", best, [1, 3, 10], () => `${name} top 10 ×${number(count)}`, `Best: rank ${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`));
   }
   // Being first of two says little.
   if (user.country && user.country_rank && user.country_tracked >= 5)
-    add("pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, user.country_rank > 3 ? `Rank ${number(user.country_rank)} of ${number(user.country_tracked)}` : `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
+    add("pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
   add("flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
   add("commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);
   add("joined", active, [10, 5, 3], (step) => `${step} years active`, `${plural(active, "year")} so far`, (step) => `${step} years`);
-  // The sort is stable, so each part stays in order.
-  return badges.sort((a, b) => Number(a.metal === "locked") - Number(b.metal === "locked"));
+  return badges;
 }
 
 /** The line at the foot of a badge. @param {Badge} badge */
@@ -192,7 +181,7 @@ export const levelText = ({ next, given }) => (next ? next.text : given ? "Speci
 
 /** Such as "1 gold · 3 silver". @param {{ metal: string }[]} badges */
 export const medalCount = (badges) =>
-  MEDALS.map((metal) => [badges.filter((badge) => badge.metal === metal).length, metal]).filter(([count]) => count).map(([count, metal]) => `${count} ${metal}`).join(" · ") || "None yet";
+  MEDALS.map((metal) => [badges.filter((badge) => badge.metal === metal).length, metal]).filter(([count]) => count).map(([count, metal]) => `${count} ${metal}`).join(" · ");
 
 export const HOME = "https://topcontributor.dev";
 
