@@ -1,7 +1,7 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, flag, h, icon, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { listPath, medalOf, missingUser, number, PERIODS, plural, SITE, userView } from "./shared.js";
+import { listPath, medalOf, missingUser, number, PERIODS, plural, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -81,6 +81,13 @@ export async function profile(login, openAdd) {
           h("div", { class: "columns" },
             chart("By year", years),
             chart("By month", months)),
+          h("section", { class: "card words" }, h("h2", {}, text.about.heading), text.about.text.map((line) => h("p", {}, line))),
+          user.nearby.users.length > 0 && h("section", { class: "card near" },
+            h("div", { class: "card-top" }, h("h2", {}, text.nearby), h("p", { class: "note" }, "Contributions in the past year")),
+            h("ul", {}, user.nearby.users.map((other) =>
+              h("li", {}, h("a", { href: userPath(other.login) },
+                avatar(other.avatar_url, 36),
+                h("span", {}, h("b", {}, other.name ?? other.login), h("small", {}, `Rank ${number(other.rank)} · ${number(other.count)}`))))))),
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };

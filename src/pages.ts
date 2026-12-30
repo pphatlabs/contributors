@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, bestRank, countryName, day, DEFAULT_PERIOD, flagOf, isPeriod, listPath, listView, medalOf, missingUser, number, PERIODS, plural, rankNote, ROLES, SITE, userPath,
+	avatarUrl, bestRank, countryName, day, DEFAULT_PERIOD, flagOf, isPeriod, listPath, listView, medalOf, missingUser, number, PERIODS, plural, rankNote, ROBOTS, ROLES, SITE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { Period, Role } from "./api";
@@ -154,8 +154,9 @@ export async function listPage(db: D1Database, query: URLSearchParams): Promise<
 						isPartOf: { "@id": `${origin}/#website` },
 						mainEntity: { "@id": `${pageUrl}#list` },
 						...(modified && { dateModified: new Date(modified).toISOString() }),
-						...(crumbs.length > 1 && { breadcrumb: { "@type": "BreadcrumbList", itemListElement: crumbs } }),
+						...(crumbs.length > 1 && { breadcrumb: { "@id": `${pageUrl}#breadcrumb` } }),
 					},
+					...(crumbs.length > 1 ? [{ "@type": "BreadcrumbList", "@id": `${pageUrl}#breadcrumb`, itemListElement: crumbs }] : []),
 				],
 			};
 		},
@@ -193,46 +194,51 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		image: { url: user.avatar_url, card: "summary", alt: `${name} (@${user.login})` },
 		type: "profile",
 		profileUsername: user.login,
+		// Without GitHub's numbers, such as followers: Google only wants those of the site that the page is on.
 		about: (origin) => ({
 			"@context": "https://schema.org",
-			"@type": "ProfilePage",
-			url: origin + path,
-			name: title,
-			description,
-			inLanguage: "en",
-			dateCreated: user.joined_at,
-			dateModified: new Date(user.refreshed_at).toISOString(),
-			isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "GitHub Top Contributors Leaderboard", url: `${origin}/` },
-			breadcrumb: {
-				"@type": "BreadcrumbList",
-				itemListElement: [
-					{ "@type": "ListItem", position: 1, name: "Leaderboard", item: `${origin}/` },
-					...(place ? [{ "@type": "ListItem", position: 2, name: place, item: `${origin}/?country=${user.country}` }] : []),
-					{ "@type": "ListItem", position: place ? 3 : 2, name, item: origin + path },
-				],
-			},
-			mainEntity: {
-				"@type": "Person",
-				identifier: user.login,
-				name,
-				alternateName: user.login,
-				url: origin + path,
-				...(user.bio && { description: user.bio }),
-				image: user.avatar_url,
-				...(user.company && { worksFor: { "@type": "Organization", name: user.company } }),
-				...((user.location || user.country) && {
-					homeLocation: {
-						"@type": "Place",
-						...(user.location && { name: user.location }),
-						...(user.country && { address: { "@type": "PostalAddress", addressCountry: user.country } }),
+			"@graph": [
+				{
+					"@type": "ProfilePage",
+					"@id": `${origin + path}#page`,
+					url: origin + path,
+					name: title,
+					description,
+					inLanguage: "en",
+					dateModified: new Date(user.refreshed_at).toISOString(),
+					isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "GitHub Top Contributors Leaderboard", url: `${origin}/` },
+					breadcrumb: { "@id": `${origin + path}#breadcrumb` },
+					mainEntity: {
+						"@type": "Person",
+						"@id": `${origin + path}#person`,
+						identifier: user.login,
+						name,
+						alternateName: user.login,
+						url: origin + path,
+						...(user.bio?.trim() && { description: user.bio.trim() }),
+						image: user.avatar_url,
+						// GitHub writes an organization's account as "@name".
+						...(user.company && { worksFor: { "@type": "Organization", name: user.company.trim().replace(/^@/, "") } }),
+						...((user.location || user.country) && {
+							homeLocation: {
+								"@type": "Place",
+								...(user.location && { name: user.location }),
+								...(user.country && { address: { "@type": "PostalAddress", addressCountry: user.country } }),
+							},
+						}),
+						sameAs: [`https://github.com/${user.login}`, ...(website ? [website] : [])],
 					},
-				}),
-				sameAs: [`https://github.com/${user.login}`, ...(website ? [website] : [])],
-				interactionStatistic: [
-					{ "@type": "InteractionCounter", interactionType: "https://schema.org/FollowAction", userInteractionCount: user.followers },
-					{ "@type": "InteractionCounter", interactionType: "https://schema.org/WriteAction", name: "GitHub contributions", userInteractionCount: text.total },
-				],
-			},
+				},
+				{
+					"@type": "BreadcrumbList",
+					"@id": `${origin + path}#breadcrumb`,
+					itemListElement: [
+						{ "@type": "ListItem", position: 1, name: "Leaderboard", item: `${origin}/` },
+						...(place ? [{ "@type": "ListItem", position: 2, name: place, item: `${origin}/?country=${user.country}` }] : []),
+						{ "@type": "ListItem", position: place ? 3 : 2, name, item: origin + path },
+					],
+				},
+			],
 		}),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a>${place && html`<span class="sep" aria-hidden="true">/</span><a href="/?country=${user.country}"><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span> ${place}</a>`}</nav>
@@ -245,6 +251,8 @@ ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <div class="work"><dl class="kpis">${user.periods.map(({ period, count, rank }) => html`<div class="kpi"><dt>${PERIODS[period]}</dt><dd>${number(count)}</dd><dd class="note"><a href="${listPath({ period })}">Rank ${number(rank)} of ${number(user.tracked)}</a></dd></div>`)}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
 <section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
+<section class="card words"><h2>${text.about.heading}</h2>${text.about.text.map((line) => html`<p>${line}</p>`)}</section>
+${user.nearby.users.length > 0 && html`<section class="card near"><div class="card-top"><h2>${text.nearby}</h2><p class="note">Contributions in the past year</p></div><ul>${user.nearby.users.map((other) => html`<li><a href="${userPath(other.login)}">${avatar(other.avatar_url, 36)}<span><b>${other.name ?? other.login}</b><small>Rank ${number(other.rank)} · ${number(other.count)}</small></span></a></li>`)}</ul></section>`}
 <p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p></div></div>`,
 	};
 }
@@ -271,7 +279,8 @@ export async function send(assets: Fetcher, url: string, page: Page): Promise<Re
 	const image = page.image && new URL(page.image.url, origin).href;
 	const head = String(await html`
 ${page.preload?.map((href) => html`<link rel="preload" href="${href}" as="font" type="font/woff2" crossorigin>
-`)}${page.path ? html`<link rel="canonical" href="${origin + page.path}">` : html`<meta name="robots" content="noindex">`}
+`)}${page.path ? html`<link rel="canonical" href="${origin + page.path}">` : ""}
+<meta name="robots" content="${page.path ? ROBOTS.listed : ROBOTS.unlisted}">
 ${page.prev && html`<link rel="prev" href="${origin + page.prev}">
 `}${page.next && html`<link rel="next" href="${origin + page.next}">
 `}${page.image && html`<meta property="og:site_name" content="${SITE_NAME}">
