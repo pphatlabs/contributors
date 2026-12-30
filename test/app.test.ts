@@ -548,7 +548,7 @@ describe("pages", () => {
 		expect(page.main).toContain("<h2>By month</h2>");
 		expect(page.main).toContain('alt="Ann Lee"');
 		expect(page.main).toContain('fetchpriority="high"');
-		// Among the top 3 of the past 7 days.
+		// Among the top 3 of some period.
 		expect(page.main).toContain('<i class="ring"><img class="avatar"');
 		expect(page.main).toContain('class="panel person gold"');
 		expect(page.html).toContain('<meta property="og:image" content="https://example.com/users/Ann/preview.jpg">');

@@ -352,8 +352,8 @@ export function userView(user) {
     name,
     place,
     badges: badgesOf(user),
-    /** For the top 3 of the front page: the metal of their crown. */
-    crown: medalOf(of(DEFAULT_PERIOD)),
+    /** For who is in the top 3 of any period: the metal of their crown, after the best of those ranks. */
+    crown: MEDALS.find((metal) => user.periods.some((place) => medalOf(place) === metal)),
     title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub Commits, Contributions & Rank`,
     description: `${name} made ${plural(year.count, "GitHub commit and contribution", "GitHub commits and contributions")} in the past year, rank ${number(year.rank)} of ${number(user.tracked)} top contributors${place && user.country_rank ? ` (#${number(user.country_rank)} in ${place})` : ""}, and ${number(total.count)} in total${first < 0 ? "" : ` since ${years[first][0]}`}.`,
     path: userPath(user.login),
