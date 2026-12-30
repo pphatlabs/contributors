@@ -26,9 +26,11 @@ describe("what the Worker and the browser share", () => {
 				years: Object.fromEntries(Array.from({ length: years }, (_, i) => [2010 + i, 1])),
 			}) as unknown as Parameters<typeof badgesOf>[0];
 		const names = (...of: Parameters<typeof user>) => badgesOf(user(...of)).map(({ metal, name }) => `${metal} ${name}`);
-		expect(names(9, 1, 365, 50_000, 10)).toEqual(["gold Number 1", "gold #1 in Cambodia", "gold 365-day streak", "gold 50,000+ contributions", "gold 10+ years active"]);
-		expect(names(9, 10, 364, 49_999, 9, 3)).toEqual(["bronze Top 10", "bronze #3 in Cambodia", "silver 100-day streak", "silver 10,000+ contributions", "silver 5+ years active"]);
+		expect(names(9, 1, 365, 50_000, 10)).toEqual(["gold Number 1", "gold #1 in Cambodia", "gold 365-day streak", "gold 50K contributions", "gold 10 years active"]);
+		expect(names(9, 10, 364, 49_999, 9, 3)).toEqual(["bronze Top 10", "bronze #3 in Cambodia", "silver 100-day streak", "silver 10K contributions", "silver 5 years active"]);
 		expect(names(9, 11, 29, 999, 2, 4)).toEqual([]);
+		// The next metal, and how near it is. Nothing is above gold.
+		expect(badgesOf(user(9, 6, 365, 20_000, 0, 9)).map(({ next }) => next)).toEqual([{ share: 0.5, text: "Silver: top 3" }, undefined, { share: 0.4, text: "Gold: 50K" }]);
 		// First among too few people, or for doing nothing.
 		expect(names(9, 11, 0, 0, 0, 1, 4)).toEqual([]);
 		expect(names(0, 1, 0, 0, 0)).toEqual([]);

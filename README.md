@@ -64,7 +64,7 @@ A shared link to a profile shows a picture of that person's rank, contributions,
 
 ## Badges
 
-- A profile shows what someone has earned: rank, rank in the country, longest streak, contributions and years active. `badgesOf` in `public/shared.js` has the steps. They are worked out from the numbers on each visit, so nothing is stored, and a badge goes when the numbers no longer reach it.
+- A profile shows achievements in bronze, silver and gold, each with how near the next metal is: rank, rank in the country, longest streak, contributions and years active. `badgesOf` in `public/shared.js` has the steps. They are worked out from the numbers on each visit, so nothing is stored, and a badge goes when the numbers no longer reach it.
 - `/users/:login/badge.svg` is a live badge for a README, drawn by `src/badge.ts`. `show` is `country` (the default), `rank`, `streak` or `contributions`. The profile page has the code to copy. GitHub keeps its own copy for a while, so it can be some hours old there.
 
 ## The Web Story
