@@ -139,6 +139,24 @@ document.addEventListener("click", (event) => {
   if (link.hasAttribute("data-back") && history.state?.fromList) return history.back();
   go(link.href, { top: !link.hasAttribute("data-stay") });
 });
+// "/" jumps to the search, as on many sites. Escape clears it, then leaves it.
+document.addEventListener("keydown", (event) => {
+  const field = document.getElementById("search");
+  if (!(field instanceof HTMLInputElement) || dialog.open || event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  const active = document.activeElement;
+  if (event.key === "/" && (active === document.body || active === main || active === null)) {
+    event.preventDefault();
+    field.focus();
+  } else if (event.key === "Escape" && event.target === field) {
+    event.preventDefault();
+    if (field.value) {
+      field.value = "";
+      field.dispatchEvent(new Event("input"));
+    } else {
+      field.blur();
+    }
+  }
+});
 addEventListener("popstate", restore);
 
 const form = /** @type {HTMLFormElement} */ (dialog.querySelector("form"));
