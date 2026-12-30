@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentStreak, listPath, medalOf, monthsOf, safeLink } from "../public/shared.js";
+import { bestRank, currentStreak, listPath, medalOf, monthsOf, rankNote, safeLink } from "../public/shared.js";
 
 describe("what the Worker and the browser share", () => {
 	it("leaves the defaults out of an address", () => {
@@ -27,6 +27,14 @@ describe("what the Worker and the browser share", () => {
 		expect(safeLink("example.com")).toBe("https://example.com/");
 		expect(safeLink("http://example.com/a")).toBe("http://example.com/a");
 		for (const bad of [null, "", "javascript:alert(1)", "data:text/html,x", "http://[bad"]) expect(safeLink(bad)).toBeNull();
+	});
+
+	it("finds the latest of the best ranks", () => {
+		const on = (day: string, rank: number) => ({ day, ranks: { "24h": 1, "7d": rank, "1m": 1, "1y": 1, total: 1 } });
+		const history = [on("2026-12-28", 2), on("2026-12-29", 2), on("2026-12-30", 7)];
+		expect(bestRank(history, "7d")).toEqual({ index: 1, rank: 2, text: "Best rank, on 29 Dec 2026" });
+		expect(rankNote(history.slice(2))).toBe("Rank 7 on 30 Dec 2026. The chart starts with the next day.");
+		expect(rankNote([])).toContain("still to come");
 	});
 
 	it("gives medals to the first three who did something", () => {

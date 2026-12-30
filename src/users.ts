@@ -2,6 +2,7 @@ import type { Period, Role, UserDetail, UserList } from "./api";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf } from "./country";
 import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
+import { ranksOf } from "./history";
 
 /** Where each period's count is kept. */
 const COLUMN_OF = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", total: "c_total" } as const satisfies Record<Period, keyof Entry>;
@@ -77,6 +78,7 @@ const byLogin = "WHERE login = ? COLLATE NOCASE ORDER BY refreshed_at DESC LIMIT
 export async function getUser(db: D1Database, login: string): Promise<UserDetail | null> {
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
+	const reading = ranksOf(db, row.github_id);
 	let all = await everyone(db);
 	if (!all.some((user) => user.github_id === row.github_id)) {
 		// Added since, through another copy of the Worker.
@@ -108,6 +110,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		years: JSON.parse(row.years),
 		missing_years: row.missing_years,
 		days: JSON.parse(row.days),
+		history: await reading,
 	};
 }
 

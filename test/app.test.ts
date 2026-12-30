@@ -406,6 +406,32 @@ describe("rank history", () => {
 		expect(await saved()).toHaveLength(3);
 	});
 
+	it("gives a user's last 90 days, oldest first", async () => {
+		expect((await get("/api/users/ann")).history).toEqual([]);
+		for (let i = 0; i < 92; i++) {
+			const day = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
+			await env.DB.prepare("INSERT INTO rank_history VALUES (1, ?1, NULL, ?2, 2, 3, 4, 5, 0, 0, 0, 0, 0), (2, ?1, NULL, 9, 9, 9, 9, 9, 0, 0, 0, 0, 0)").bind(day, i + 1).run();
+		}
+		const { history } = await get("/api/users/ann");
+		expect(history).toHaveLength(90);
+		expect(history[0]).toEqual({ day: "2026-01-03", ranks: { "24h": 3, "7d": 2, "1m": 3, "1y": 4, total: 5 } });
+		expect(history[89].day).toBe("2026-04-02");
+		expect(await (await send("/users/ann")).text()).toContain("Best rank, on 2 Apr 2026 <b>2</b>");
+	});
+
+	it("still shows the user when the history can't be read", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+		const prepare = env.DB.prepare.bind(env.DB);
+		vi.spyOn(env.DB, "prepare").mockImplementation((query) => {
+			if (query.includes("FROM rank_history")) throw new Error("no such table");
+			return prepare(query);
+		});
+		const page = await send("/users/ann");
+		expect(page.status).toBe(200);
+		expect(await page.text()).toContain("The first is still to come.");
+		expect(error).toHaveBeenCalledWith(expect.stringContaining("rank history not read"));
+	});
+
 	it("forgets a deleted account", async () => {
 		await run("2026-12-30T00:00:00Z");
 		accounts = accounts.slice(1);

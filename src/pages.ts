@@ -1,6 +1,7 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, countryName, day, DEFAULT_PERIOD, flagOf, isPeriod, listPath, listView, medalOf, missingUser, number, PERIODS, plural, ROLES, SITE, userPath, userView,
+	avatarUrl, bestRank, countryName, day, DEFAULT_PERIOD, flagOf, isPeriod, listPath, listView, medalOf, missingUser, number, PERIODS, plural, rankNote, ROLES, SITE, userPath,
+	userView,
 } from "../public/shared.js";
 import type { Period, Role } from "./api";
 import { everyone } from "./board";
@@ -181,6 +182,7 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		return notFound(heading, title, text);
 	}
 	const { name, place, title, description, path, website, streak, years, months, ...text } = userView(user);
+	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
 
 	return {
 		status: 200,
@@ -241,6 +243,7 @@ ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <p class="actions"><a class="btn primary" href="https://github.com/${user.login}" rel="noopener">View on GitHub</a>${website && html`<a class="btn" href="${website}" rel="noopener nofollow ugc">Website</a>`}</p>
 <ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul></section>
 <div class="work"><dl class="kpis">${user.periods.map(({ period, count, rank }) => html`<div class="kpi"><dt>${PERIODS[period]}</dt><dd>${number(count)}</dd><dd class="note"><a href="${listPath({ period })}">Rank ${number(rank)} of ${number(user.tracked)}</a></dd></div>`)}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
+<section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
 <p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p></div></div>`,
 	};
