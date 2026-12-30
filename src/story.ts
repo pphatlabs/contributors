@@ -8,10 +8,11 @@ import { listUsers, profilesOf, type Profile } from "./users";
  * There is one, whose numbers move on. Not one for each user or country: Google ranks down pages made in bulk.
  */
 export const STORY = "/stories/top-contributors";
-const TITLE = "This week’s top 5 GitHub contributors";
-const DESCRIPTION = "A countdown of the five people with the most GitHub contributions in the past 7 days.";
+/** Its number is also in the poster, which scripts/story.html draws. */
+const TOP = 10;
+const TITLE = `This week’s top ${TOP} GitHub contributors`;
+const DESCRIPTION = `A countdown of the ${TOP} people with the most GitHub contributions in the past 7 days.`;
 const PUBLISHER = "TopContributor";
-const TOP = 5;
 /** How long a page stays before the next one. The numbers take 2 seconds to count up. The last page has no time, so it stays. */
 const STAY = raw('auto-advance-after="7s"');
 
@@ -87,7 +88,7 @@ amp-story-page[active] .digit:nth-last-child(2) i { animation-duration: 1.7s; }
 .deck i:nth-child(2) { top: 13px; right: 36px; left: 36px; }
 .deck i:nth-child(3) { top: 26px; right: 24px; left: 24px; }
 .deck i:nth-child(4) { top: 39px; right: 12px; left: 12px; }
-.deck b { position: absolute; top: 52px; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: 270px; line-height: 1; font-weight: 700; letter-spacing: -0.05em; }
+.deck b { position: absolute; top: 52px; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: 220px; line-height: 1; font-weight: 700; letter-spacing: -0.05em; }
 .title { width: 310px; margin-top: 40px; }
 .title p { margin-top: 14px; }
 .list { align-items: stretch; width: 100%; max-width: 440px; margin: 0 auto; }
@@ -164,7 +165,7 @@ amp-story-page amp-story-page-attachment > div, amp-story-page amp-story-page-at
 .count { font-size: 68px; }
 .count.long { font-size: 60px; }
 .deck { width: 260px; height: 300px; }
-.deck b { font-size: 210px; }
+.deck b { font-size: 180px; }
 .title { margin-top: 28px; }
 .land { margin-top: 14px; padding: 12px 24px; }
 }
@@ -187,7 +188,7 @@ p, .ask p, .land p { font-size: 14px; }
 .card h2 { margin: 4px 0; }
 .count, .count.long { font-size: 52px; }
 .deck { width: 200px; height: 236px; }
-.deck b { font-size: 150px; }
+.deck b { font-size: 136px; }
 .title { width: 300px; margin-left: 36px; }
 .land { margin-top: 8px; padding: 6px 20px; border-radius: 18px; }
 .land .big { margin-top: 0; font-size: 26px; }
