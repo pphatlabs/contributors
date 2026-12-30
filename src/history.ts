@@ -1,4 +1,4 @@
-import type { RankDay } from "./api";
+import type { Finishes, RankDay } from "./api";
 
 /** Ties share a rank, as they do in the lists. */
 const SAVE = `INSERT INTO rank_history (github_id, day, country, r_24h, r_7d, r_1m, r_1y, r_total, c_24h, c_7d, c_1m, c_1y, c_total)
@@ -42,4 +42,29 @@ export async function ranksOf(db: D1Database, githubId: number): Promise<RankDay
 		console.error(JSON.stringify({ message: "rank history not read", error: String(error) }));
 		return [];
 	}
+}
+
+/**
+ * The ranks saved on a day are from just after its midnight in UTC, so they are how the day before ended. Those of
+ * a Monday are how the week ended, of the 1st the month, and of 1 January the year.
+ */
+const ENDS = { "24h": "1", "7d": "strftime('%w', day) = '1'", "1m": "day LIKE '%-01'", "1y": "day LIKE '%-01-01'" };
+const FINISHES = `SELECT ${Object.entries(ENDS)
+	.map(([period, ends]) => {
+		// Everyone has a rank, but only contributions earn it.
+		const finished = `FILTER (WHERE ${ends} AND r_${period} <= 10 AND c_${period} > 0)`;
+		return `COUNT(*) ${finished} AS n_${period}, MIN(r_${period}) ${finished} AS b_${period}`;
+	})
+	.join(", ")} FROM rank_history WHERE github_id = ?`;
+
+/** How often a user finished in the top 10, over all the days that were saved. None if it can't be read: the page works without. */
+export async function finishesOf(db: D1Database, githubId: number): Promise<Finishes> {
+	let row: Record<string, number | null> | null = null;
+	try {
+		row = await db.prepare(FINISHES).bind(githubId).first<Record<string, number | null>>();
+	} catch (error) {
+		console.error(JSON.stringify({ message: "finishes not read", error: String(error) }));
+	}
+	const of = (period: keyof Finishes) => ({ count: row?.[`n_${period}`] ?? 0, best: row?.[`b_${period}`] ?? null });
+	return { "24h": of("24h"), "7d": of("7d"), "1m": of("1m"), "1y": of("1y") };
 }

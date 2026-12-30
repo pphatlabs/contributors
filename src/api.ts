@@ -51,6 +51,9 @@ export interface RankDay {
 	ranks: Record<Period, number>;
 }
 
+/** How often someone was in the top 10 when a day, week, month or year ended, and their best rank then. */
+export type Finishes = Record<Exclude<Period, "total">, { count: number; best: number | null }>;
+
 /** `GET /api/users/:login` */
 export interface UserDetail extends Person {
 	role: Role | null;
@@ -74,6 +77,7 @@ export interface UserDetail extends Person {
 	days: Days;
 	/** The last days that were saved, oldest first. */
 	history: RankDay[];
+	finishes: Finishes;
 	/** Who stands just above and below over the past year: in the user's country, or among everyone if `country` is null. */
 	nearby: { country: string | null; users: (Person & { count: number; rank: number })[] };
 }

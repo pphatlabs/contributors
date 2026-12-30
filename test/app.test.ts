@@ -461,6 +461,22 @@ describe("rank history", () => {
 		expect(await (await send("/users/ann")).text()).toContain("Best rank, on 2 Apr 2026 <b>2</b>");
 	});
 
+	it("counts a top 10 finish when a day, week, month or year ends", async () => {
+		const none = { count: 0, best: null };
+		expect((await get("/api/users/ann")).finishes).toEqual({ "24h": none, "7d": none, "1m": none, "1y": none });
+		const save = (day: string, rank: number, count = 1) =>
+			env.DB.prepare("INSERT INTO rank_history VALUES (1, ?1, NULL, ?2, ?2, ?2, ?2, ?2, ?3, ?3, ?3, ?3, ?3), (2, ?1, NULL, 1, 1, 1, 1, 1, 9, 9, 9, 9, 9)").bind(day, rank, count).run();
+		await save("2026-12-27", 11); // Out of the top 10.
+		await save("2026-12-28", 10); // A Monday.
+		await save("2026-12-29", 3);
+		await save("2027-01-01", 5); // Ends the month and the year.
+		await save("2027-01-04", 2); // A Monday.
+		await save("2027-02-01", 1, 0); // A Monday and the 1st, but nothing done.
+		await save("2027-03-01", 4); // A Monday and the 1st.
+		expect((await get("/api/users/ann")).finishes).toEqual({ "24h": { count: 5, best: 2 }, "7d": { count: 3, best: 2 }, "1m": { count: 2, best: 4 }, "1y": { count: 1, best: 5 } });
+		expect(await (await send("/users/ann")).text()).toContain("<b>Weekly top 10 ×3</b><small>Best: rank 2</small>");
+	});
+
 	it("still shows the user when the history can't be read", async () => {
 		const error = vi.spyOn(console, "error").mockImplementation(() => {});
 		const prepare = env.DB.prepare.bind(env.DB);

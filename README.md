@@ -64,7 +64,8 @@ A shared link to a profile shows a picture of that person's rank, contributions,
 
 ## Badges
 
-- A profile shows achievements in bronze, silver and gold, each with how near the next metal is, and the ones still to earn dimmed: rank, rank in the country, longest streak, contributions and years active. `badgesOf` in `public/shared.js` has the steps. They are worked out from the numbers on each visit, so nothing is stored, and a badge goes when the numbers no longer reach it.
+- A profile shows achievements in bronze, silver and gold, each with how near the next metal is, and the ones still to earn dimmed: top 10 finishes, rank in the country, longest streak, contributions and years active. `badgesOf` in `public/shared.js` has the steps. They are worked out from the numbers on each visit, so nothing is stored, and a badge goes when the numbers no longer reach it.
+- Top 10 finishes are the exception: they add up and stay. Ending a day, a week, a month or a year (UTC) in the top 10 of the 24h, 7 days, 1 month or 1 year list adds one to that achievement, such as "Weekly top 10 ×3". The metal is for the best of those ranks. `finishesOf` in `src/history.ts` counts them from the ranks saved after midnight, so they start with the first day saved, and a day that wasn't saved doesn't count.
 - The creator (`CREATOR` in `src/users.ts`), signed in at `/claim`, can also give people badges such as Sponsor, and take them away. Which there are is in `AWARDS` in `public/shared.js`, and who has them in the table `awards`. Run `pnpm migrate` before the deploy: nobody can leave without that table.
 - `/users/:login/badge.svg` is a live badge for a README, drawn by `src/badge.ts`. `show` is `country` (the default), `rank`, `streak` or `contributions`. The profile page has the code to copy. GitHub keeps its own copy for a while, so it can be some hours old there.
 
