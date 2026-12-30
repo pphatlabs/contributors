@@ -5,6 +5,7 @@ import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { DEFAULT_PERIOD, isPeriod } from "../public/shared.js";
 import type { MailProblem } from "./api";
+import { cardOf, forgetCard, redrawCard } from "./card";
 import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, SESSION_DAYS, sessionOf, signOut, startSignIn, unlinkEmail } from "./claims";
 import { isCountry } from "./country";
 import { FEED, feed } from "./feed";
@@ -13,7 +14,7 @@ import { saveRanks } from "./history";
 import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, send, sitemap, userPage } from "./pages";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
-import { addUser, findLogin, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
+import { addUser, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -55,8 +56,8 @@ app.post("/api/users", bodyLimit({ maxSize: 1024 }), async (c) => {
 	const login = parseLogin(body?.username);
 	if (!login) return c.json({ error: "Enter a GitHub username, like octocat." }, 400);
 
-	const existing = await findLogin(c.env.DB, login);
-	if (existing) return c.json({ login: existing, added: false });
+	const existing = await findUser(c.env.DB, login);
+	if (existing) return c.json({ login: existing.login, added: false });
 
 	const { success } = await c.env.SUBMIT_LIMIT.limit({ key: c.req.header("CF-Connecting-IP") ?? "unknown" });
 	if (!success) return c.json({ error: "That's a lot of users at once. Wait a minute, then try again." }, 429);
@@ -82,6 +83,11 @@ app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
 app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB, new URL(c.req.url).searchParams)));
 app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
+// Without a picture of their own, the site's.
+app.get("/users/:login/preview.jpg", async (c) => {
+	const picture = await cardOf(c.env, c.req.param("login"), originOf(c.req.url));
+	return picture ? c.body(picture, 200, { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600" }) : c.redirect("/preview.png", 302);
+});
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", ["/faq", "/faq/"], (c) => send(c.env.ASSETS, c.req.url, faqPage()));
 app.on("GET", ["/privacy", "/privacy/"], (c) => send(c.env.ASSETS, c.req.url, privacyPage()));
@@ -138,6 +144,7 @@ app.post("/claim/:action", async (c) => {
 	switch (c.req.param("action")) {
 		case "remove":
 			await leave(DB, session);
+			await forgetCard(c.env, session.github_id);
 			return c.redirect("/claim?removed", 303);
 		case "add":
 			try {
@@ -207,5 +214,7 @@ export default {
 		// From the ranks saved above. One more request, which still fits in the 50 of a run.
 		if (hourly) await sendWeekly(env, now, HOME);
 		if (hourly) await forgetSessions(env.DB, now);
+		// Every other run: 144 pictures a day, which fits in the browser's 10 free minutes.
+		if (now.getUTCMinutes() % 10 < 5) await redrawCard(env, HOME);
 	},
 } satisfies ExportedHandler<Env>;

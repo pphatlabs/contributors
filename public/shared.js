@@ -90,6 +90,17 @@ export function currentStreak(counts) {
   return end - start;
 }
 
+/**
+ * How bright a day is on the calendar, from 0 to 4. The steps are the quarters of this person's active days, so one
+ * huge day doesn't wash out the rest.
+ * @param {number[]} counts
+ */
+export function levelsOf(counts) {
+  const active = counts.filter(Boolean).sort((a, b) => a - b);
+  const cuts = [0.25, 0.5, 0.75].map((share) => active[Math.floor(share * active.length)]);
+  return counts.map((count) => (count ? 1 + cuts.filter((cut) => count > cut).length : 0));
+}
+
 /** The most days in a row. @param {number[]} counts */
 export function longestStreak(counts) {
   let [longest, now] = [0, 0];
@@ -428,9 +439,9 @@ export const PRIVACY = [
   {
     heading: "If you are on the leaderboard",
     text: [
-      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, followers, number of repositories, join date and contribution counts. We work out a country from the location, and save ranks once a day.",
-      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile and rank history too.",
-      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile and rank history here. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
+      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, followers, number of repositories, join date and contribution counts. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile.",
+      "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture and rank history too.",
+      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture and rank history here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
       "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",
     ],
   },

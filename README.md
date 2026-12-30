@@ -23,7 +23,7 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 ## First deploy
 
 1. Make a GitHub token. It only reads public data, so a fine-grained token with no extra permissions is enough.
-2. `pnpm run deploy`. This creates the database.
+2. `pnpm run deploy`. This creates the database and the KV namespace.
 3. `pnpm migrate`
 4. `pnpm wrangler secret put GITHUB_TOKEN`
 
@@ -50,6 +50,15 @@ Workers Builds deploys `main` to the live site and every other branch to a previ
 - `REPO` and `CREATOR` in `src/users.ts` say who gets the Creator and Contributor badges. The contributors are read from GitHub once an hour, so a new one gets the badge within the hour.
 - Once a UTC day, normally at midnight, everyone's rank and count in each period is saved in `rank_history`. If that fails, the next hour tries again. A user's page shows their last 90 days.
 - A renamed account keeps its entry. A deleted one is removed at its next refresh, with its history.
+
+## Pictures of profiles
+
+A shared link to a profile shows a picture of that person's rank, contributions, streak and calendar, at `/users/:login/preview.jpg`. `src/card.ts` has its design, as HTML. Cloudflare's hosted browser (Browser Run) draws it, and KV keeps it.
+
+- The schedule draws one picture every 10 minutes, so each is about a day old at most with up to 144 people. A profile without one gets it when it is first asked for.
+- The free plan has 10 minutes of the browser a day and one picture every 10 seconds. If it refuses, the link shows the site's own picture, `public/preview.png`. The logs say how long each picture took (`picture drawn`).
+- After a change to the design, raise `DESIGN`, so that every picture is drawn again.
+- Previews don't draw any and always show the site's picture. `pnpm dev` draws them with a Chrome of its own.
 
 ## The Web Story
 
@@ -109,6 +118,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/feed.ts`: the RSS feed at `/rss.xml`, with one entry a week from the ranks saved on Mondays.
 - `src/subscribers.ts`: subscribing, and sending the weekly email. `src/mail.ts` is what the emails look like.
 - `src/claims.ts`: signing in with GitHub, and what people can do with their own profile. `public/claim.js` is the page.
+- `src/card.ts`: the picture that a shared link to a profile shows.
 - `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 10 counted down, for Google. `scripts/story.html` draws its pictures and says how.
 - `public/faq.js`: the FAQ at `/faq`. Its questions are in `public/shared.js`. `/llms.txt`, which tells AI assistants about the site, repeats them, so a change to how counting works needs a change there.
 - `public/mail.js`: the pages at `/subscribe`, `/unsubscribe` and `/privacy`.

@@ -162,9 +162,8 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 	};
 }
 
-export async function findLogin(db: D1Database, login: string) {
-	return (await db.prepare(`SELECT login FROM users ${byLogin}`).bind(login).first<{ login: string }>())?.login ?? null;
-}
+export const findUser = (db: D1Database, login: string) =>
+	db.prepare(`SELECT github_id, login FROM users ${byLogin}`).bind(login).first<{ github_id: number; login: string }>();
 
 const COLUMNS = [
 	"github_id", "node_id", "login", "name", "avatar_url", "bio", "company", "location", "website", "followers", "repos", "joined_at",
@@ -227,6 +226,7 @@ export async function refreshUsers(env: Env, contributors: boolean) {
 			if (error instanceof Removed) return;
 			if (error instanceof NotFound) {
 				await env.DB.batch(["users", "rank_history", "claims"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
+				await env.CARDS?.delete(String(row.github_id));
 				tally.removed++;
 				console.log(JSON.stringify({ message: "removed: the account no longer exists", login: row.login }));
 				return;
