@@ -44,10 +44,17 @@ export const plural = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? on
 export const day = (date, options = { day: "numeric", month: "short", year: "numeric" }) =>
   new Date(date).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
 
-export const avatar = (url, size) => {
+export const avatar = (url, size, { alt = "", eager = false } = {}) => {
   const src = new URL(url);
   src.searchParams.set("s", size * 2);
-  return h("img", { class: "avatar", src: src.href, alt: "", width: size, height: size, loading: "lazy" });
+  return h("img", {
+    class: "avatar",
+    src: src.href,
+    alt,
+    width: size,
+    height: size,
+    ...(eager ? { fetchpriority: "high" } : { loading: "lazy", decoding: "async" }),
+  });
 };
 
 const regions = new Intl.DisplayNames(["en"], { type: "region" });

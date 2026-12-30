@@ -45,7 +45,7 @@ footer a { margin-left: auto; color: var(--body); text-decoration: underline; te
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: var(--target); padding: 0 14px; border: 0; border-radius: 26px; background: rgb(255 255 255 / 0.08); color: var(--body); font: 500 13px/13px Inter, Kantumruy, system-ui, sans-serif; white-space: nowrap; cursor: pointer; transition: background-color 150ms ease; }
 .btn.primary { background: #ffffff; color: #0d0d0d; }
-.btn:disabled { opacity: 0.6; cursor: progress; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
 input { min-height: var(--target); padding: 0 14px; border: 0; border-radius: 26px; background: rgb(255 255 255 / 0.05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); color: var(--text); font: inherit; transition: box-shadow 150ms ease; }
 input::placeholder { color: var(--faint); opacity: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -104,6 +104,9 @@ input::placeholder { color: var(--faint); opacity: 1; }
 .panel-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 16px; padding-top: 14px; box-shadow: inset 0 1px 0 0 var(--line); color: var(--muted); font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .panel-foot b { color: var(--text); }
 .panel-foot .error { flex: 1; min-height: 0; margin: 0; text-align: right; }
+.about { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 28px; margin-top: 32px; padding-top: 28px; box-shadow: inset 0 1px 0 0 var(--line); }
+.about h2 { margin-bottom: 6px; color: var(--body); font-size: 13.5px; line-height: 20px; }
+.about p { color: var(--faint); font-size: 12.5px; line-height: 20px; }
 .note { color: var(--muted); font-size: 12px; line-height: 16px; }
 
 .toolbar { position: sticky; z-index: 10; top: 12px; display: flex; align-items: center; gap: 12px; margin-bottom: 24px; padding: 8px; border-radius: 999px; background: rgb(24 24 24 / 0.86); box-shadow: var(--ring), 0 12px 32px rgb(0 0 0 / 0.35); backdrop-filter: blur(14px); }
@@ -224,8 +227,10 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .flag { font-family: Flags, sans-serif; }
 .who .flag { margin-left: 6px; font-size: 13px; }
 
-.back { margin: -16px 0 12px; }
+.back { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: -16px 0 12px; }
 .back a { display: inline-flex; align-items: center; gap: 7px; min-height: var(--target); color: var(--muted); font-size: 13px; }
+.back .sep { color: var(--faint); font-size: 13px; }
+.back .flag { font-size: 14px; line-height: 1; }
 /* Who it is stays beside what they did, where there is room. */
 .profile { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
 .panel.person { position: sticky; top: 24px; }
@@ -238,6 +243,7 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .bio { margin-top: 14px; color: var(--body); overflow-wrap: anywhere; }
 .facts { display: grid; gap: 10px; margin-top: 20px; padding-top: 20px; box-shadow: inset 0 1px 0 0 var(--line); color: var(--muted); font-size: 13px; line-height: 20px; }
 .facts li { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.facts a { color: var(--body); text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.25); text-underline-offset: 3px; }
 .facts .icon { width: 14px; height: 14px; }
 
 /* One block. The gaps let the lines between the figures show through. */
@@ -332,7 +338,7 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .person .btn { flex: none; }
   .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 }
-@media (width < 860px) { .columns { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+@media (width < 860px) { .columns, .about { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 @media (width < 640px) {
   body { padding-inline: 12px; }
   main { margin-top: 40px; }

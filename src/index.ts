@@ -54,8 +54,22 @@ app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
 app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB, new URL(c.req.url).searchParams)));
 app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
-app.get("/robots.txt", (c) => c.text(`User-agent: *\nAllow: /\n\nSitemap: ${originOf(c.req.url)}/sitemap.xml\n`));
-app.get("/sitemap.xml", async (c) => c.body(await sitemap(c.env.DB, originOf(c.req.url)), 200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" }));
+app.get("/favicon.ico", (c) => c.redirect("/icons/favicon.svg", 301));
+app.get("/robots.txt", (c) =>
+	c.text(
+		c.env.PREVIEW ? "User-agent: *\nAllow: /\n" : `User-agent: *\nAllow: /\n\nSitemap: ${originOf(c.req.url)}/sitemap.xml\n`,
+		200,
+		{ "Cache-Control": "public, max-age=3600" },
+	),
+);
+app.get("/sitemap.xml", async (c) => {
+	const { xml, modified } = await sitemap(c.env.DB, originOf(c.req.url));
+	return c.body(xml, 200, {
+		"Content-Type": "application/xml; charset=utf-8",
+		"Cache-Control": "public, max-age=3600",
+		...(modified && { "Last-Modified": new Date(modified).toUTCString() }),
+	});
+});
 app.get("*", (c) => send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 
 app.onError(async (error, c) => {
