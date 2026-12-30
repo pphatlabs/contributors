@@ -79,7 +79,7 @@ beforeAll(async () => {
 	await applyD1Migrations(env.DB, (env as unknown as { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).TEST_MIGRATIONS);
 });
 beforeEach(async () => {
-	await env.DB.prepare("DELETE FROM users").run();
+	await env.DB.batch(["users", "rank_history", "snapshots"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 	accounts = [];
 	asked = [];
 	intercept = () => undefined;
@@ -352,6 +352,65 @@ describe("refreshing", () => {
 		await refresh();
 		expect(asked).toHaveLength(5);
 		expect((await get("/api/users")).matches).toBe(8);
+	});
+});
+
+describe("rank history", () => {
+	const run = (time: string) => worker.scheduled({ scheduledTime: Date.parse(time) } as ScheduledController, env);
+	const saved = async () => (await env.DB.prepare("SELECT * FROM rank_history ORDER BY day, github_id").all()).results;
+	const days = async () => (await env.DB.prepare("SELECT day, tracked FROM snapshots ORDER BY day").all()).results;
+
+	beforeEach(async () => {
+		accounts = [
+			{ id: 1, login: "ann", days: [5, 0], location: "Cambodia" },
+			{ id: 2, login: "bob", days: [0, 5], years: { [YEAR - 1]: 100 } },
+			{ id: 3, login: "cy", days: [9, 0, 0, 0, 0, 0, 0, 0, 0] },
+		];
+		for (const { login } of accounts) await submit(login);
+	});
+
+	it("saves the ranks that the leaderboard shows", async () => {
+		await run("2026-12-30T00:00:00Z");
+		const rows = await saved();
+		expect(rows).toHaveLength(3);
+		expect(rows[0]).toMatchObject({ github_id: 1, day: "2026-12-30", country: "KH", r_24h: 1, c_24h: 5 });
+		expect(await days()).toEqual([{ day: "2026-12-30", tracked: 3 }]);
+		for (const [i, { login }] of accounts.entries()) {
+			for (const { period, rank, count } of (await get(`/api/users/${login}`)).periods) expect(rows[i]).toMatchObject({ [`r_${period}`]: rank, [`c_${period}`]: count });
+		}
+	});
+
+	it("saves once a day, in the first run of an hour", async () => {
+		await run("2026-12-30T00:05:00Z");
+		expect(await days()).toEqual([]);
+		await run("2026-12-30T01:00:00Z");
+		await env.DB.prepare("UPDATE users SET c_24h = 99").run();
+		await run("2026-12-30T02:00:00Z");
+		expect((await saved()).map((row) => row.c_24h)).toEqual([5, 5, 0]);
+		await run("2026-12-31T00:00:00Z");
+		expect((await days()).map(({ day }) => day)).toEqual(["2026-12-30", "2026-12-31"]);
+		expect(await saved()).toHaveLength(6);
+	});
+
+	it("saves nothing if it fails halfway, still refreshes, and tries again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		contributors = vi.fn(() => Response.json([]));
+		// Already there, so saving this user for the day fails.
+		await env.DB.prepare("INSERT INTO rank_history SELECT github_id, '2026-12-30', NULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 FROM users WHERE github_id = 3").run();
+		await run("2026-12-30T00:00:00Z");
+		expect(await saved()).toHaveLength(1);
+		expect(await days()).toEqual([]);
+		expect(contributors).toHaveBeenCalledTimes(1);
+		await env.DB.prepare("DELETE FROM rank_history").run();
+		await run("2026-12-30T01:00:00Z");
+		expect(await saved()).toHaveLength(3);
+	});
+
+	it("forgets a deleted account", async () => {
+		await run("2026-12-30T00:00:00Z");
+		accounts = accounts.slice(1);
+		await refresh(5);
+		expect((await saved()).map((row) => row.github_id)).toEqual([2, 3]);
 	});
 });
 
