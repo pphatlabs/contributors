@@ -699,6 +699,18 @@ describe("pages", () => {
 		expect((await read("/")).status).toBe(200);
 	});
 
+	it("leads from the old address to the new one, except for the API and previews", async () => {
+		const ask = (url: string) => exports.default.fetch(new Request(url, { redirect: "manual" }));
+		const old = "https://contributors.sophat.workers.dev";
+		for (const path of ["/", "/?country=KH&period=1y", "/users/Ann", "/users/a%2Fb", "/faq", "/stories/top-contributors", "/sitemap.xml", "/robots.txt", "//example.org/"]) {
+			const response = await ask(old + path);
+			expect(response.status).toBe(301);
+			expect(response.headers.get("Location")).toBe(`https://topcontributor.dev${path}`);
+		}
+		expect((await ask(`${old}/api/users`)).status).toBe(200);
+		for (const host of ["topcontributor.dev", "feat-x-contributors.sophat.workers.dev", "localhost:8787"]) expect((await ask(`https://${host}/`)).status).toBe(200);
+	});
+
 	it("answers questions on the FAQ page", async () => {
 		const page = await read("/faq");
 		expect(page).toMatchObject({ status: 200, canonical: "https://example.com/faq", hidden: false });

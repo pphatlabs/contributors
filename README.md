@@ -27,7 +27,7 @@ For local work, copy `.dev.vars.example` to `.dev.vars` and fill in `GITHUB_TOKE
 3. `pnpm migrate`
 4. `pnpm wrangler secret put GITHUB_TOKEN`
 
-Canonical links and the sitemap use the address a page was asked for at. With a domain of your own, set `workers_dev` to `false` in `wrangler.jsonc`, so that search engines don't find the site twice. Then give them `/sitemap.xml`.
+Canonical links and the sitemap use the address a page was asked for at. The live site is at `topcontributor.dev`, and `src/index.ts` redirects its old address, `contributors.sophat.workers.dev`, there. That needs `workers_dev` to stay on. With another domain of your own, set `workers_dev` to `false` in `wrangler.jsonc`, so that search engines don't find the site twice. Then give them `/sitemap.xml`.
 
 ## Previews
 
