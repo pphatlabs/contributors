@@ -63,7 +63,7 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 		pageSize: PAGE_SIZE,
 		matches: found.length,
 		top: sorted[0]?.[column] ?? 0,
-		users: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ user, rank }) => ({ ...person(user), count: user[column], rank, role: roleOf(user) })),
+		users: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ user, rank }) => ({ ...person(user), count: user[column], rank, role: roleOf(user), claimed: user.claimed })),
 		tracked: all.length,
 		leaders: all.filter((user) => user.c_7d > 0).sort((a, b) => b.c_7d - a.c_7d || byName(a, b)).slice(0, LEADERS).map(person),
 		countries,
@@ -128,6 +128,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 	return {
 		login: row.login,
 		role: roleOf(row),
+		claimed: all.some((user) => user.github_id === row.github_id && user.claimed),
 		name: row.name,
 		avatar_url: row.avatar_url,
 		bio: row.bio,
@@ -160,24 +161,34 @@ const COLUMNS = [
 	"c_24h", "c_7d", "c_1m", "c_1y", "c_total", "missing_years",
 ] as const satisfies (keyof Snapshot)[];
 
+/** They took themselves off the leaderboard, see src/claims.ts. */
+export class Removed extends Error {}
+
+/** Checks for that in the same step as it writes, so that a refresh under way can't bring back who has just left. */
 async function save(db: D1Database, user: Snapshot) {
 	const now = Date.now();
 	const columns = [...COLUMNS, "country", "years", "days", "added_at", "refreshed_at", "checked_at"];
-	await db
+	const { meta } = await db
 		.prepare(
-			`INSERT INTO users (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})
+			`INSERT INTO users (${columns.join(", ")}) SELECT ${columns.map(() => "?").join(", ")}
+			WHERE NOT EXISTS (SELECT 1 FROM removed WHERE github_id = ?)
 			ON CONFLICT (github_id) DO UPDATE SET ${columns
 				.filter((column) => column !== "github_id" && column !== "added_at")
 				.map((column) => `${column} = excluded.${column}`)
 				.join(", ")}`,
 		)
-		.bind(...COLUMNS.map((column) => user[column]), countryOf(user.location), JSON.stringify(user.years), JSON.stringify(user.days), now, now, now)
+		.bind(...COLUMNS.map((column) => user[column]), countryOf(user.location), JSON.stringify(user.years), JSON.stringify(user.days), now, now, now, user.github_id)
 		.run();
+	if (!meta.changes) throw new Removed(user.login);
 }
 
-/** Reads the user from GitHub and adds them. Throws NotFound if there is no such account. */
-export async function addUser(env: Env, login: string) {
+/**
+ * Reads the user from GitHub and adds them. Throws NotFound if there is no such account, or if the name now
+ * belongs to another one than `id`, and Removed if they don't want to be listed.
+ */
+export async function addUser(env: Env, login: string, id?: number) {
 	const user = await fetchUser(env.GITHUB_TOKEN, { login });
+	if (id !== undefined && user.github_id !== id) throw new NotFound("The name belongs to another account");
 	await save(env.DB, user);
 	forget();
 	return user.login;
@@ -202,8 +213,10 @@ export async function refreshUsers(env: Env, contributors: boolean) {
 			await save(env.DB, await fetchUser(env.GITHUB_TOKEN, { nodeId: row.node_id }, JSON.parse(row.years), 1));
 			tally.refreshed++;
 		} catch (error) {
+			// They left while this was reading them. Nothing to keep.
+			if (error instanceof Removed) return;
 			if (error instanceof NotFound) {
-				await env.DB.batch(["users", "rank_history"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
+				await env.DB.batch(["users", "rank_history", "claims"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
 				tally.removed++;
 				console.log(JSON.stringify({ message: "removed: the account no longer exists", login: row.login }));
 				return;

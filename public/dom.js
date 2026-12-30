@@ -1,4 +1,4 @@
-import { avatarUrl, flagOf, ROLES } from "./shared.js";
+import { avatarUrl, CLAIMED, flagOf, ROLES } from "./shared.js";
 
 /**
  * @import { Role } from "../src/api"
@@ -125,6 +125,9 @@ export const icon = (name) =>
 
 /** Marks the people who build this project. Nothing for everyone else. @param {Role | null} role */
 export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, ROLES[role][0]);
+
+/** Beside the name of who claimed their profile. @param {boolean} claimed */
+export const claimedMark = (claimed) => claimed && h("span", { class: "claimed", role: "img", "aria-label": "Claimed", title: CLAIMED }, "✓");
 
 /** A bar for a count, next to the highest one. The number is always beside it, so it's hidden from screen readers. @param {number} share */
 export function bar(share) {

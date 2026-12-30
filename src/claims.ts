@@ -1,0 +1,131 @@
+import type { Account, MailProblem } from "./api";
+import { forget } from "./board";
+import { askToLink, hex } from "./subscribers";
+import { addUser, Removed } from "./users";
+
+/** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
+
+const DAY = 24 * 60 * 60_000;
+/** The policy in public/shared.js says so. */
+export const SESSION_DAYS = 7;
+
+export interface Session {
+	hash: string;
+	github_id: number;
+	login: string;
+}
+
+const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+const sha256 = async (text: string) => new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+
+const callback = (origin: string) => `${origin}/auth/github/callback`;
+
+/** Where to send someone to sign in, and what their browser has to bring back. Null if it isn't set up. */
+export async function startSignIn(env: Env, origin: string) {
+	if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return null;
+	const [state, verifier] = [random(), random()];
+	const challenge = btoa(String.fromCharCode(...(await sha256(verifier)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+	// No scope: GitHub then only tells us what everyone can see.
+	const query = new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, redirect_uri: callback(origin), state, code_challenge: challenge, code_challenge_method: "S256" });
+	return { url: `https://github.com/login/oauth/authorize?${query}`, cookie: `${state}.${verifier}` };
+}
+
+/** Who signed in. GitHub's token is used once, here, and kept nowhere. */
+async function whoIs(env: Env, origin: string, code: string, verifier: string) {
+	const headers = { Accept: "application/json", "User-Agent": "contributors-leaderboard" };
+	const exchange = await fetch("https://github.com/login/oauth/access_token", {
+		method: "POST",
+		headers: { ...headers, "Content-Type": "application/json" },
+		body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callback(origin), code_verifier: verifier }),
+		signal: AbortSignal.timeout(15_000),
+	});
+	const { access_token: token, error } = await exchange.json<{ access_token?: string; error?: string }>();
+	if (!exchange.ok || !token) throw new Error(`GitHub refused the code: ${exchange.status} ${error ?? ""}`);
+	const answer = await fetch("https://api.github.com/user", { headers: { ...headers, Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) });
+	if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
+	const { id, login } = await answer.json<{ id: unknown; login: unknown }>();
+	if (!Number.isSafeInteger(id) || typeof login !== "string") throw new Error("GitHub didn't say who this is");
+	return { id: id as number, login };
+}
+
+/** Signs someone in and claims their profile, adding it if it isn't there yet. Gives back the cookie. */
+export async function finishSignIn(env: Env, origin: string, code: string, verifier: string) {
+	const { id, login } = await whoIs(env, origin, code, verifier);
+	const token = random();
+	await env.DB.prepare("INSERT INTO sessions (hash, github_id, login, expires_at) VALUES (?, ?, ?, ?)")
+		.bind(hex(await sha256(token)), id, login, Date.now() + SESSION_DAYS * DAY)
+		.run();
+	try {
+		await claim(env, { github_id: id, login });
+	} catch (error) {
+		// They left, and signing in alone doesn't bring them back. The page offers that.
+		if (!(error instanceof Removed)) console.error(JSON.stringify({ message: "claim failed", login, error: String(error) }));
+	}
+	return token;
+}
+
+async function claim(env: Env, { github_id, login }: Pick<Session, "github_id" | "login">) {
+	const mark = () => env.DB.prepare("INSERT OR IGNORE INTO claims (github_id, claimed_at) SELECT github_id, ? FROM users WHERE github_id = ?").bind(Date.now(), github_id).run();
+	const listed = await env.DB.prepare("SELECT 1 FROM users WHERE github_id = ?").bind(github_id).first();
+	if (!listed) await addUser(env, login, github_id);
+	await mark();
+	forget();
+}
+
+export async function sessionOf(db: D1Database, cookie: string | undefined): Promise<Session | null> {
+	if (!cookie) return null;
+	return db.prepare("SELECT hash, github_id, login FROM sessions WHERE hash = ? AND expires_at > ?").bind(hex(await sha256(cookie)), Date.now()).first<Session>();
+}
+
+export const signOut = (db: D1Database, { hash }: Session) => db.prepare("DELETE FROM sessions WHERE hash = ?").bind(hash).run();
+
+/** What the page at /claim shows. */
+export async function accountOf(env: Env, session: Session | null): Promise<Account> {
+	const available = Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
+	if (!session) return { available, user: null };
+	const [row, weekly] = await Promise.all([
+		env.DB.prepare("SELECT users.login, users.name, users.avatar_url FROM users JOIN claims USING (github_id) WHERE github_id = ?").bind(session.github_id).first<{ login: string; name: string | null; avatar_url: string }>(),
+		env.DB.prepare("SELECT 1 FROM subscribers WHERE github_id = ? AND confirmed_at IS NOT NULL").bind(session.github_id).first(),
+	]);
+	const known = row ?? { login: session.login, name: null, avatar_url: `https://avatars.githubusercontent.com/u/${session.github_id}` };
+	return { available, user: { ...known, listed: Boolean(row), weekly: Boolean(weekly) } };
+}
+
+/** Takes someone off the leaderboard for good, with their history. They stay signed in, so that they can undo it. */
+export async function leave(db: D1Database, { github_id }: Session) {
+	await db.batch([
+		db.prepare("INSERT OR IGNORE INTO removed (github_id, removed_at) VALUES (?, ?)").bind(github_id, Date.now()),
+		...["users", "rank_history", "claims", "email_links"].map((table) => db.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(github_id)),
+		db.prepare("UPDATE subscribers SET github_id = NULL WHERE github_id = ?").bind(github_id),
+	]);
+	forget();
+}
+
+/** Undoes that, except for the history. */
+export async function comeBack(env: Env, session: Session) {
+	const gone = await env.DB.prepare("DELETE FROM removed WHERE github_id = ? RETURNING removed_at").bind(session.github_id).first<{ removed_at: number }>();
+	try {
+		await claim(env, session);
+	} catch (error) {
+		// Still off the leaderboard, so others still can't add them.
+		if (gone) await env.DB.prepare("INSERT OR IGNORE INTO removed (github_id, removed_at) VALUES (?, ?)").bind(session.github_id, gone.removed_at).run();
+		throw error;
+	}
+}
+
+/** Only for a profile that is claimed and listed, as there is no rank to send otherwise. */
+export async function linkEmail(env: Env, session: Session, email: string, origin: string): Promise<MailProblem | null> {
+	const claimed = await env.DB.prepare("SELECT 1 FROM claims WHERE github_id = ?").bind(session.github_id).first();
+	return claimed ? askToLink(env, email, session, origin) : "failed";
+}
+
+/** They stay subscribed to the top 10. */
+export const unlinkEmail = (db: D1Database, { github_id }: Session) => db.prepare("UPDATE subscribers SET github_id = NULL WHERE github_id = ?").bind(github_id).run();
+
+export async function forgetSessions(db: D1Database, now: Date) {
+	try {
+		await db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now.getTime()).run();
+	} catch (error) {
+		console.error(JSON.stringify({ message: "old sessions not deleted", error: String(error) }));
+	}
+}

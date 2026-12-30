@@ -68,6 +68,18 @@ People subscribe at `/subscribe` or in the footer, and get the top 10 after they
 - Previews have no key, so they send nothing. Neither does `pnpm dev` without `RESEND_API_KEY` in `.dev.vars`: it prints the confirmation email in the terminal, with its link.
 - The privacy policy is in `public/shared.js`. If what the site stores changes, change it too.
 
+## Claiming a profile
+
+People sign in with GitHub at `/claim` to show that a profile is theirs. They can then get their own rank in the weekly email, or take themselves off the leaderboard. `src/claims.ts` has the details.
+
+1. Make a GitHub OAuth app (Settings, Developer settings, OAuth Apps). Its callback URL is `https://topcontributor.dev/auth/github/callback`. Add `http://localhost:8787/auth/github/callback` as a second one for local work, or make another app for it.
+2. `pnpm wrangler secret put GITHUB_CLIENT_ID` and `pnpm wrangler secret put GITHUB_CLIENT_SECRET`. For local work, put them in `.dev.vars`. Without them, the page says that signing in isn't available.
+3. `pnpm migrate`, before the deploy: nobody can be added or refreshed without the new tables.
+
+- It asks GitHub for no scope, uses the token once to read who signed in, and doesn't keep it.
+- Who leaves is deleted. Only their account number stays, in `removed`, so that nobody can add them again. They can come back by signing in.
+- To take someone off by hand, add their number to `removed` and delete them from `users`, `rank_history` and `claims`.
+
 ## Staying within D1's free plan
 
 The free plan allows 5 million rows read and 100,000 rows written a day, and D1 refuses to answer beyond that.
@@ -81,8 +93,9 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 | Request | Answer |
 | --- | --- |
 | `GET /api/users?period=7d&country=KH&q=&page=1` | 25 users per page, and the list of countries. `period` is `24h`, `7d`, `1m`, `1y` or `total`. With `country`, ranks are within it |
+| `GET /api/claim` | Who is signed in, for the page at `/claim` |
 | `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year, ranks on the last 90 saved days, who stands nearby |
-| `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed. 10 lookups a minute per IP address |
+| `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed, `403` if they left the leaderboard. 10 lookups a minute per IP address |
 
 ## Where things are
 
@@ -95,6 +108,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/pages.ts`: the pages without JavaScript, for search engines and link previews, and the sitemap.
 - `src/feed.ts`: the RSS feed at `/rss.xml`, with one entry a week from the ranks saved on Mondays.
 - `src/subscribers.ts`: subscribing, and sending the weekly email. `src/mail.ts` is what the emails look like.
+- `src/claims.ts`: signing in with GitHub, and what people can do with their own profile. `public/claim.js` is the page.
 - `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 10 counted down, for Google. `scripts/story.html` draws its pictures and says how.
 - `public/faq.js`: the FAQ at `/faq`. Its questions are in `public/shared.js`. `/llms.txt`, which tells AI assistants about the site, repeats them, so a change to how counting works needs a change there.
 - `public/mail.js`: the pages at `/subscribe`, `/unsubscribe` and `/privacy`.

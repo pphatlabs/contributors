@@ -6,6 +6,7 @@ export interface Entry {
 	avatar_url: string;
 	country: string | null;
 	contributor: number;
+	claimed: boolean;
 	c_24h: number;
 	c_7d: number;
 	c_1m: number;
@@ -26,15 +27,28 @@ export function forget() {
 	kept = undefined;
 }
 
+/** Only a mark beside a name, so the lists work without. */
+async function claimed(db: D1Database): Promise<Set<number>> {
+	try {
+		const { results } = await db.prepare("SELECT github_id FROM claims").all<{ github_id: number }>();
+		return new Set(results.map((claim) => claim.github_id));
+	} catch (error) {
+		console.error(JSON.stringify({ message: "claims not read", error: String(error) }));
+		return new Set();
+	}
+}
+
 export async function everyone(db: D1Database): Promise<Entry[]> {
 	const now = Date.now();
 	if (kept && now - kept.at < KEEP) return kept.entries;
 	try {
-		const { results } = await db
-			.prepare("SELECT github_id, login, name, avatar_url, country, contributor, c_24h, c_7d, c_1m, c_1y, c_total, refreshed_at FROM users")
-			.all<Entry>();
-		kept = { at: now, entries: results };
-		return results;
+		const [{ results }, claims] = await Promise.all([
+			db.prepare("SELECT github_id, login, name, avatar_url, country, contributor, c_24h, c_7d, c_1m, c_1y, c_total, refreshed_at FROM users").all<Omit<Entry, "claimed">>(),
+			claimed(db),
+		]);
+		const entries = results.map((user) => ({ ...user, claimed: claims.has(user.github_id) }));
+		kept = { at: now, entries };
+		return entries;
 	} catch (error) {
 		// An old list is better than none, such as when the day's free reads are used up.
 		if (!kept) throw error;

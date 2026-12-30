@@ -1,15 +1,19 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { csrf } from "hono/csrf";
+import { HTTPException } from "hono/http-exception";
 import { DEFAULT_PERIOD, isPeriod } from "../public/shared.js";
 import type { MailProblem } from "./api";
+import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, SESSION_DAYS, sessionOf, signOut, startSignIn, unlinkEmail } from "./claims";
 import { isCountry } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
-import { faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, send, sitemap, userPage } from "./pages";
+import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, send, sitemap, userPage } from "./pages";
 import { STORY, story } from "./story";
-import { confirm, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
-import { addUser, findLogin, getUser, listUsers, parseLogin, refreshUsers } from "./users";
+import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
+import { addUser, findLogin, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -60,12 +64,19 @@ app.post("/api/users", bodyLimit({ maxSize: 1024 }), async (c) => {
 	try {
 		return c.json({ login: await addUser(c.env, login), added: true }, 201);
 	} catch (error) {
+		if (error instanceof Removed) return c.json({ error: `${login} asked not to be on the leaderboard.` }, 403);
 		if (error instanceof NotFound) return c.json({ error: `GitHub has no user called ${login}. Organizations can't be added.` }, 404);
 		console.error(JSON.stringify({ message: "submit failed", login, error: String(error) }));
 		if (error instanceof RateLimited) return c.json({ error: "GitHub is limiting our requests. Try again in a few minutes." }, 503);
 		return c.json({ error: "GitHub didn't answer. Try again in a moment." }, 502);
 	}
 });
+
+/** Sent only to this site, only over HTTPS (or to localhost), and out of reach of scripts. */
+const COOKIE = { prefix: "host", path: "/", secure: true, httpOnly: true, sameSite: "Lax" } as const;
+const signedIn = (c: Context<{ Bindings: Env }>) => sessionOf(c.env.DB, getCookie(c, "session", "host"));
+
+app.get("/api/claim", async (c) => c.json(await accountOf(c.env, await signedIn(c)), 200, { "Cache-Control": "private, no-store" }));
 
 app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
@@ -77,7 +88,7 @@ app.on("GET", ["/privacy", "/privacy/"], (c) => send(c.env.ASSETS, c.req.url, pr
 
 // Plain forms, which work without JavaScript. Each answer is a page of its own, so that reloading doesn't send again.
 // Links in emails open a page with a button, as mail scanners follow links by themselves.
-app.on("GET", ["/subscribe", "/subscribe/confirm", "/unsubscribe"], (c) => send(c.env.ASSETS, c.req.url, mailPage(new URL(c.req.url))));
+app.on("GET", ["/subscribe", "/subscribe/confirm", "/unsubscribe", "/claim/email"], (c) => send(c.env.ASSETS, c.req.url, mailPage(new URL(c.req.url))));
 app.post("/subscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
 	const problem = (code: MailProblem) => c.redirect(`/subscribe?problem=${code}`, 303);
 	const email = parseEmail((await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)).email);
@@ -93,6 +104,63 @@ app.post("/unsubscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
 	// Mail programs send this, and mustn't be redirected (RFC 8058).
 	const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
 	return body["List-Unsubscribe"] ? c.text("Unsubscribed.") : c.redirect("/unsubscribe?done", 303);
+});
+
+app.get("/claim", async (c) => send(c.env.ASSETS, c.req.url, claimPage(await accountOf(c.env, await signedIn(c)), new URL(c.req.url).searchParams)));
+app.get("/auth/github", async (c) => {
+	const start = await startSignIn(c.env, originOf(c.req.url));
+	if (!start) return c.redirect("/claim?problem=off", 303);
+	setCookie(c, "signin", start.cookie, { ...COOKIE, maxAge: 600 });
+	return c.redirect(start.url, 302);
+});
+app.get("/auth/github/callback", async (c) => {
+	const [state, verifier] = (getCookie(c, "signin", "host") ?? "").split(".");
+	deleteCookie(c, "signin", COOKIE);
+	const code = c.req.query("code");
+	// Without the cookie, someone else may have started this, to sign the visitor in as them.
+	if (!code || !state || !verifier || c.req.query("state") !== state) return c.redirect("/claim?problem=signin", 303);
+	try {
+		setCookie(c, "session", await finishSignIn(c.env, originOf(c.req.url), code, verifier), { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
+	} catch (error) {
+		console.error(JSON.stringify({ message: "sign-in failed", error: String(error) }));
+		return c.redirect("/claim?problem=signin", 303);
+	}
+	return c.redirect("/claim", 303);
+});
+
+// Forms that change something for who is signed in, so other sites mustn't be able to send them.
+app.use("/claim/*", csrf(), bodyLimit({ maxSize: 2048 }));
+app.post("/claim/email/confirm", async (c) => c.redirect((await confirmLink(c.env.DB, c.req.query("token") ?? "")) ? "/claim/email?done" : "/claim/email", 303));
+app.post("/claim/:action", async (c) => {
+	const session = await signedIn(c);
+	if (!session) return c.redirect("/claim", 303);
+	const { DB } = c.env;
+	switch (c.req.param("action")) {
+		case "remove":
+			await leave(DB, session);
+			return c.redirect("/claim?removed", 303);
+		case "add":
+			try {
+				await comeBack(c.env, session);
+			} catch (error) {
+				console.error(JSON.stringify({ message: "claim failed", login: session.login, error: String(error) }));
+				return c.redirect("/claim?problem=github", 303);
+			}
+			return c.redirect("/claim", 303);
+		case "weekly": {
+			const email = parseEmail((await c.req.parseBody().catch(() => ({}) as Record<string, unknown>)).email);
+			const problem = email ? await linkEmail(c.env, session, email, originOf(c.req.url)) : "email";
+			return c.redirect(problem ? `/claim?problem=${problem}` : "/claim?sent", 303);
+		}
+		case "stop-weekly":
+			await unlinkEmail(DB, session);
+			return c.redirect("/claim", 303);
+		case "sign-out":
+			await signOut(DB, session);
+			deleteCookie(c, "session", COOKIE);
+			return c.redirect("/claim", 303);
+	}
+	return c.redirect("/claim", 303);
 });
 
 app.get(FEED, async (c) => c.body(await feed(c.env.DB, originOf(c.req.url)), 200, { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=3600" }));
@@ -118,6 +186,8 @@ app.get("/sitemap.xml", async (c) => {
 app.get("*", (c) => send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 
 app.onError(async (error, c) => {
+	// Refused on purpose, such as a form that another site sent.
+	if (error instanceof HTTPException) return error.getResponse();
 	console.error(JSON.stringify({ message: "request failed", path: c.req.path, error: error.message }));
 	if (c.req.path.startsWith("/api/")) return c.json({ error: "Something went wrong. Try again." }, 500);
 	// The empty page: its scripts ask again, and say so if that fails too.
@@ -136,5 +206,6 @@ export default {
 		await refreshUsers(env, hourly);
 		// From the ranks saved above. One more request, which still fits in the 50 of a run.
 		if (hourly) await sendWeekly(env, now, HOME);
+		if (hourly) await forgetSessions(env.DB, now);
 	},
 } satisfies ExportedHandler<Env>;

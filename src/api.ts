@@ -14,6 +14,8 @@ export interface RankedUser extends Person {
 	count: number;
 	rank: number;
 	role: Role | null;
+	/** They signed in with GitHub to show that it's theirs. */
+	claimed: boolean;
 }
 
 /** `GET /api/users` */
@@ -50,6 +52,7 @@ export interface RankDay {
 /** `GET /api/users/:login` */
 export interface UserDetail extends Person {
 	role: Role | null;
+	claimed: boolean;
 	bio: string | null;
 	company: string | null;
 	location: string | null;
@@ -73,3 +76,18 @@ export interface UserDetail extends Person {
 
 /** Why a subscription failed, as it stands in the address of the page that says so. */
 export type MailProblem = "email" | "busy" | "full" | "failed";
+
+/** `GET /api/claim`: who is signed in, for the page at /claim. */
+export interface Account {
+	/** Whether signing in is set up. */
+	available: boolean;
+	user: {
+		login: string;
+		name: string | null;
+		avatar_url: string;
+		/** On the leaderboard, and claimed. */
+		listed: boolean;
+		/** Whether their own rank is in a weekly email. */
+		weekly: boolean;
+	} | null;
+}

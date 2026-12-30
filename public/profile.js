@@ -1,5 +1,5 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, flag, h, icon, roleBadge } from "./dom.js";
+import { api, avatar, claimedMark, flag, h, icon, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { listPath, medalOf, missingUser, number, PERIODS, plural, SITE, userPath, userView } from "./shared.js";
 
@@ -55,7 +55,7 @@ export async function profile(login, openAdd) {
       h("div", { class: "profile" },
         h("section", { class: "panel person", "aria-label": "Profile" },
           avatar(user.avatar_url, 128, { alt: name, eager: true }),
-          h("div", { class: "name" }, h("h1", {}, name), roleBadge(user.role)),
+          h("div", { class: "name" }, h("h1", {}, name), claimedMark(user.claimed), roleBadge(user.role)),
           h("p", { class: "handle" }, `@${user.login}`),
           user.bio && h("p", { class: "bio" }, user.bio),
           h("p", { class: "actions" },
@@ -63,7 +63,8 @@ export async function profile(login, openAdd) {
             website && h("a", { class: "btn", href: website, rel: "noopener nofollow ugc" }, "Website", icon("arrow"))),
           h("ul", { class: "facts" },
             facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
-            h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity))),
+            h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
+          h("p", { class: "mine" }, "Is this you? ", h("a", { href: "/claim" }, user.claimed ? "Manage your profile" : "Claim this profile"))),
         h("div", { class: "work" },
           h("dl", { class: "kpis" },
             user.periods.map(({ period, count, rank }) =>

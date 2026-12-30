@@ -2,3 +2,6 @@
 GITHUB_TOKEN=
 # Optional. A Resend API key, which sends real emails.
 # RESEND_API_KEY=
+# Optional. A GitHub OAuth app for claiming profiles, with http://localhost:8787/auth/github/callback as its callback URL.
+# GITHUB_CLIENT_ID=
+# GITHUB_CLIENT_SECRET=
