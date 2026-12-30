@@ -118,15 +118,19 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 	// What the creator gave first, then the best metals.
 	const ORDER = Object.keys(METALS);
 	const rankOf = (metal: string) => (metal === "rose" || metal === "violet" ? -1 : ORDER.indexOf(metal));
-	const shownBadges = [...badges].sort((a, b) => rankOf(a.metal) - rankOf(b.metal)).slice(0, 3);
+	const shownBadges = [...badges].sort((a, b) => rankOf(a.metal) - rankOf(b.metal)).slice(0, 5);
 	const listX = PAD + WEEKS * step + 32;
+	// Two columns, 3 then 2, so the best read down the first.
+	const columnGap = 16;
+	const columnWidth = (WIDTH - PAD - listX - columnGap) / 2;
 	const more = badges.length - shownBadges.length;
 	const achievements = html`<g><text x="${listX}" y="${lowY + 12}" font-size="12" font-weight="500" fill="${t.muted}">${badges.length ? `${plural(badges.length, "achievement")}${more > 0 ? ` · showing the best ${shownBadges.length}` : ""}` : "Achievements"}</text>${
 		shownBadges.length
 			? shownBadges.map((badge, i) => {
 					const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
-					const y = lowY + 24 + i * 32;
-					return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><polygon points="${hexagon(listX, y, 24, 27)}" fill="url(#m${i})"/><polygon points="${hexagon(listX + 2.5, y + 2.8, 19, 21.4)}" fill="${deep}"/><path d="${ICONS[badge.icon] ?? ICONS.star}" transform="translate(${listX + 6} ${y + 7.5}) scale(0.5)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="${listX + 36}" y="${y + 12}" font-size="14" font-weight="600" fill="${t.body}">${clip(badge.name, 30)}</text><text x="${listX + 36}" y="${y + 26}" font-size="11.5" fill="${t.muted}">${clip(badge.note, 40)}</text>`;
+					const x = listX + Math.floor(i / 3) * (columnWidth + columnGap);
+					const y = lowY + 24 + (i % 3) * 32;
+					return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><polygon points="${hexagon(x, y, 24, 27)}" fill="url(#m${i})"/><polygon points="${hexagon(x + 2.5, y + 2.8, 19, 21.4)}" fill="${deep}"/><path d="${ICONS[badge.icon] ?? ICONS.star}" transform="translate(${x + 6} ${y + 7.5}) scale(0.5)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="${x + 36}" y="${y + 12}" font-size="14" font-weight="600" fill="${t.body}">${clip(badge.name, 19)}</text><text x="${x + 36}" y="${y + 26}" font-size="11.5" fill="${t.muted}">${clip(badge.note, 23)}</text>`;
 				})
 			: html`<text x="${listX}" y="${lowY + 44}" font-size="14" fill="${t.body}">None yet.</text><text x="${listX}" y="${lowY + 64}" font-size="12" fill="${t.muted}">Longest streak so far: ${plural(longestStreak(user.days.counts), "day")}</text>`
 	}</g>`;
