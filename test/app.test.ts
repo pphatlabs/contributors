@@ -731,6 +731,9 @@ describe("pages", () => {
 		expect(text.match(/<amp-story-page-attachment /g)).toHaveLength(5);
 		expect(text).toContain('<tr class="week"><th>7 days</th><td>6,000</td><td>1</td></tr>');
 		expect(text).toContain('<a class="full" href="https://example.com/users/story6">');
+		expect(text).toContain('title="Number 1 this week"');
+		// The chart gives one number, on the busiest month.
+		expect(text.match(/<div class="most" style="height: 100%"><b>[\d,]+<\/b><span>/g)).toHaveLength(text.match(/<div class="months"/g)!.length);
 		await env.DB.prepare("ALTER TABLE users RENAME TO away").run();
 		try {
 			const without = await (await ask(STORY)).text();
