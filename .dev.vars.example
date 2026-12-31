@@ -5,3 +5,5 @@ GITHUB_TOKEN=
 # Optional. A GitHub OAuth app for claiming profiles, with http://localhost:8787/auth/github/callback as its callback URL.
 # GITHUB_CLIENT_ID=
 # GITHUB_CLIENT_SECRET=
+# Optional. Countries that can't add accounts or have theirs added, as two-letter codes: AA,BB
+# BANNED_COUNTRIES=

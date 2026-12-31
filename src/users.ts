@@ -1,7 +1,7 @@
 import type { Award, Period, Role, UserDetail, UserList } from "./api";
 import { isAward } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
-import { countryOf } from "./country";
+import { countryOf, isBanned } from "./country";
 import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
 import { finishesOf, ranksOf } from "./history";
 
@@ -189,6 +189,8 @@ const COLUMNS = [
 
 /** They took themselves off the leaderboard, see src/claims.ts. */
 export class Removed extends Error {}
+/** The account, or whoever signed in with it, is in a banned country. */
+export class Banned extends Error {}
 
 /** Checks for that in the same step as it writes, so that a refresh under way can't bring back who has just left. */
 async function save(db: D1Database, user: Snapshot) {
@@ -210,11 +212,13 @@ async function save(db: D1Database, user: Snapshot) {
 
 /**
  * Reads the user from GitHub and adds them. Throws NotFound if there is no such account, or if the name now
- * belongs to another one than `id`, and Removed if they don't want to be listed.
+ * belongs to another one than `id`, Removed if they don't want to be listed, and Banned if their location is in
+ * a banned country. Only for adding: who is listed already stays.
  */
 export async function addUser(env: Env, login: string, id?: number) {
 	const user = await fetchUser(env.GITHUB_TOKEN, { login });
 	if (id !== undefined && user.github_id !== id) throw new NotFound("The name belongs to another account");
+	if (isBanned(env.BANNED_COUNTRIES, countryOf(user.location))) throw new Banned(user.login);
 	await save(env.DB, user);
 	forget();
 	return user.login;

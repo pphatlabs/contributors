@@ -1,7 +1,7 @@
 import type { Account, Award, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
-import { addUser, CREATOR, findUser, Removed, standingOf } from "./users";
+import { addUser, Banned, CREATOR, findUser, Removed, standingOf } from "./users";
 
 /** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
 
@@ -48,25 +48,27 @@ async function whoIs(env: Env, origin: string, code: string, verifier: string) {
 	return { id: id as number, login };
 }
 
-/** Signs someone in and claims their profile, adding it if it isn't there yet. Gives back the cookie. */
-export async function finishSignIn(env: Env, origin: string, code: string, verifier: string) {
+/** Signs someone in and claims their profile, adding it if it isn't there yet and `mayAdd` is set. Gives back the cookie, and whether they weren't added for that reason. */
+export async function finishSignIn(env: Env, origin: string, code: string, verifier: string, mayAdd: boolean) {
 	const { id, login } = await whoIs(env, origin, code, verifier);
 	const token = random();
 	await env.DB.prepare("INSERT INTO sessions (hash, github_id, login, expires_at) VALUES (?, ?, ?, ?)")
 		.bind(hex(await sha256(token)), id, login, Date.now() + SESSION_DAYS * DAY)
 		.run();
 	try {
-		await claim(env, { github_id: id, login });
+		await claim(env, { github_id: id, login }, mayAdd);
 	} catch (error) {
+		if (error instanceof Banned) return { token, banned: true };
 		// They left, and signing in alone doesn't bring them back. The page offers that.
 		if (!(error instanceof Removed)) console.error(JSON.stringify({ message: "claim failed", login, error: String(error) }));
 	}
-	return token;
+	return { token, banned: false };
 }
 
-async function claim(env: Env, { github_id, login }: Pick<Session, "github_id" | "login">) {
+async function claim(env: Env, { github_id, login }: Pick<Session, "github_id" | "login">, mayAdd = true) {
 	const mark = () => env.DB.prepare("INSERT OR IGNORE INTO claims (github_id, claimed_at) SELECT github_id, ? FROM users WHERE github_id = ?").bind(Date.now(), github_id).run();
 	const listed = await env.DB.prepare("SELECT 1 FROM users WHERE github_id = ?").bind(github_id).first();
+	if (!listed && !mayAdd) throw new Banned(login);
 	if (!listed) await addUser(env, login, github_id);
 	await mark();
 	forget();
