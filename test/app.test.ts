@@ -1496,7 +1496,7 @@ describe("badges for READMEs", () => {
 		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
 		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
-		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>15</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>16</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
 		// The other layout of the big card. Its photo is inside it, too.
 		const activity = await send("/users/ann/cards/activity.svg?theme=light");
@@ -1662,5 +1662,20 @@ describe("badges for READMEs", () => {
 		expect(product).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(product).not.toBe(await (await send("/users/ann/cards/product.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/product.svg")).text()).toContain(">Followers</text>");
+	});
+
+	it("draws the radar design", async () => {
+		await addTwo();
+		// The radar has a beam for each week, and a point for each period.
+		const radar = await (await send("/users/ann/cards/radar.svg?theme=light")).text();
+		expect(radar).toContain('width="860" height="430"');
+		expect(radar.match(/stroke-width="3\.4"/g)).toHaveLength(52);
+		expect(radar).toContain(">#1 in Cambodia</text>");
+		// It moves, unless the reader asked for less of that.
+		expect(radar).toContain('<g class="hand">');
+		expect(radar).toMatch(/prefers-reduced-motion: reduce\) \{ \.star, \.turn, \.hand, \.wave, \.pulse \{ animation: none; \} \}/);
+		expect(radar).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(radar).not.toBe(await (await send("/users/ann/cards/radar.svg?theme=dark")).text());
+		expect(await (await send("/users/bob/cards/radar.svg")).text()).toContain(" in a year</text>");
 	});
 });
