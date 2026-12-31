@@ -3,7 +3,7 @@ import { claim } from "./claim.js";
 import { faq } from "./faq.js";
 import { leaderboard } from "./leaderboard.js";
 import { mail, privacy } from "./mail.js";
-import { profile } from "./profile.js";
+import { profile, readmePage } from "./profile.js";
 import { FAQ_PAGE, NEW_YEAR, PRIVACY_PAGE, ROBOTS, SITE, userPath } from "./shared.js";
 
 /** @import { Go, OpenAdd, Page } from "./dom.js" */
@@ -18,12 +18,12 @@ let visit = 0;
 async function render() {
   const mine = ++visit;
   const { pathname } = location;
-  const user = pathname.match(/^\/users\/([^/]+)\/?$/);
+  const user = pathname.match(/^\/users\/([^/]+)(\/readme)?\/?$/);
   main.setAttribute("aria-busy", "true");
   /** @type {Page} */
   let page;
   try {
-    if (user) page = await profile(user[1], openAdd);
+    if (user) page = await (user[2] ? readmePage : profile)(user[1], openAdd);
     else if (pathname === "/") page = await leaderboard(new URLSearchParams(location.search), { go, openAdd });
     else if (pathname.replace(/\/$/, "") === FAQ_PAGE.path) page = faq();
     else if (pathname === "/claim") page = await claim(new URLSearchParams(location.search));

@@ -116,8 +116,8 @@ export function readme(user) {
     ["code", README_TABS.code, text],
     ["preview", README_TABS.preview, h("div", {}, doc, h("p", { class: "note limits" }, README_LIMITS))],
   ], (at) => (format.hidden = at !== 0));
-  return h("section", { class: "card readme", id: "readme", tabindex: -1, "aria-label": README_TITLE },
-    h("h2", {}, README_TITLE),
+  return h("section", { class: "card readme" },
+    h("h1", {}, README_TITLE),
     h("p", { class: "note" }, README_TEXT),
     h("div", { class: "editor" },
       h("div", { class: "head" }, list, format, h("div", { class: "tools" }, reset, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label))),

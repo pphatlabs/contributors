@@ -13,7 +13,7 @@ import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
 import { siteIcon } from "./icon";
-import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, send, sitemap, userPage } from "./pages";
+import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, readmePage, send, sitemap, userPage } from "./pages";
 import { isTheme, readmeCard } from "./readme";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
@@ -85,6 +85,7 @@ app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
 app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB, new URL(c.req.url).searchParams)));
 app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
+app.on("GET", ["/users/:login/readme", "/users/:login/readme/"], async (c) => send(c.env.ASSETS, c.req.url, await readmePage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
 // Without a picture of their own, the site's.
 app.get("/users/:login/preview.jpg", async (c) => {
 	const picture = await cardOf(c.env, c.req.param("login"), originOf(c.req.url));
