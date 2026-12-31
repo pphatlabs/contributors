@@ -371,11 +371,17 @@ h1 + .claimed { width: 24px; height: 24px; }
 .person h1 { font-size: 26px; line-height: 32px; letter-spacing: -0.02em; }
 .handle { color: var(--muted); }
 .person .actions { margin-top: 20px; }
+.btn.outline { min-height: max(40px, var(--target)); background: none; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); }
+.btn.outline .icon { width: 18px; height: 18px; color: inherit; }
 /* Only an icon. Its name shows on hover. */
-.btn.round { width: 40px; min-height: 40px; padding: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); }
-.btn.round .icon { width: 18px; height: 18px; color: inherit; }
-.btn .site { width: 20px; height: 20px; border-radius: 4px; object-fit: contain; }
-@media (pointer: coarse) { .btn.round { width: 44px; min-height: 44px; } }
+.btn.round { width: max(40px, var(--target)); padding: 0; border-radius: 50%; }
+/* The chain turns into the website's own icon, once that is there. */
+.swap { display: grid; place-items: center; }
+.swap > * { grid-area: 1 / 1; }
+.swap .icon, .swap .site { transition: opacity 200ms ease, transform 200ms ease; }
+.swap .site { width: 18px; height: 18px; border-radius: 4px; object-fit: contain; opacity: 0; transform: rotate(-90deg) scale(0.4); }
+.btn:focus-visible .swap:has(.site) .icon { opacity: 0; transform: rotate(90deg) scale(0.4); }
+.btn:focus-visible .swap .site { opacity: 1; transform: none; }
 .live-dot { flex: none; width: 6px; height: 6px; margin: 0 4px; border-radius: 50%; background: #3dd598; box-shadow: 0 0 0 3px rgb(61 213 152 / 0.16); }
 .bio { margin-top: 14px; color: var(--body); overflow-wrap: anywhere; }
 .facts { display: grid; gap: 10px; margin-top: 20px; padding-top: 20px; box-shadow: inset 0 1px 0 0 var(--line); color: var(--muted); font-size: 13px; line-height: 20px; }
@@ -571,8 +577,10 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .badge:hover { background: var(--raised); }
   .format button:hover { background: rgb(var(--ink) / 0.1); }
   .format button:hover .icon, .editor .btn:hover .icon { color: var(--text); transform: none; }
-  .btn.round:hover { background: rgb(var(--ink) / 0.08); }
-  .btn.round:hover .icon { color: inherit; transform: none; }
+  .btn.outline:hover { background: rgb(var(--ink) / 0.08); }
+  .btn.outline:hover .icon { color: inherit; transform: none; }
+  .btn.outline:hover .swap:has(.site) .icon { opacity: 0; transform: rotate(90deg) scale(0.4); }
+  .btn:hover .swap .site { opacity: 1; transform: none; }
   .btn:hover .icon, .badge:hover .icon, .board tr:hover .icon { color: var(--text); transform: translate(2px, -2px); }
   .slide:hover { padding: 0 24px 0 56px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 10px 32px rgb(85 207 255 / 0.28); }
   .slide:hover i { right: calc(100% - 44px); rotate: 45deg; }

@@ -61,8 +61,8 @@ export async function profile(login, openAdd) {
           h("p", { class: "handle" }, `@${user.login}`),
           user.bio && h("p", { class: "bio" }, user.bio),
           h("p", { class: "actions" },
-            h("a", { class: "btn round", href: github, rel: "noopener", "aria-label": "View on GitHub", title: "View on GitHub" }, icon("github")),
-            website && h("a", { class: "btn round", href: website, rel: "noopener nofollow ugc", "aria-label": "Website", title: "Website" }, siteIcon(user.login))),
+            h("a", { class: "btn outline round", href: github, rel: "noopener", "aria-label": "View on GitHub", title: "View on GitHub" }, icon("github")),
+            website && h("a", { class: "btn outline", href: website, rel: "noopener nofollow ugc" }, siteIcon(user.login), "Website")),
           h("ul", { class: "facts" },
             facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
             h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
@@ -102,13 +102,16 @@ export async function profile(login, openAdd) {
   };
 }
 
-/** The icon of someone's website. A link stands in until it's there, and stays if there is none. @param {string} login */
+/** A chain that turns into the icon of someone's website when pointed at, see style.css. It stays a chain if there is none. @param {string} login */
 function siteIcon(login) {
-  const link = icon("link");
-  const image = h("img", { class: "site", alt: "", width: 20, height: 20 });
-  image.onload = () => link.replaceWith(image);
-  image.src = siteIconPath(login);
-  return link;
+  const swap = h("span", { class: "swap" }, icon("link"));
+  // Got before it is needed, so that it's there at once. Not where nothing can be pointed at.
+  if (matchMedia("(hover: hover)").matches) {
+    const image = h("img", { class: "site", alt: "", width: 18, height: 18 });
+    image.onload = () => swap.append(image);
+    image.src = siteIconPath(login);
+  }
+  return swap;
 }
 
 /**
