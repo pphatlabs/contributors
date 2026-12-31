@@ -62,7 +62,7 @@ export async function profile(login, openAdd) {
           user.bio && h("p", { class: "bio" }, user.bio),
           h("p", { class: "actions" },
             h("a", { class: "btn outline round", href: github, rel: "noopener", "aria-label": "View on GitHub", title: "View on GitHub" }, icon("github")),
-            website && h("a", { class: "btn outline", href: website, rel: "noopener nofollow ugc" }, siteIcon(user.login), "Website")),
+            website && h("a", { class: "btn outline visit", href: website, rel: "noopener nofollow ugc" }, "Website", siteIcon(user.login))),
           h("ul", { class: "facts" },
             facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
             h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
