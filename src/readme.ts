@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BLOCKS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -77,11 +77,11 @@ async function photoOf(url: string): Promise<string | null> {
 }
 
 /** The last weeks, a column each, starting on Sunday, as on the profile. */
-function weeksOf({ start, counts }: UserDetail["days"]) {
+function weeksOf({ start, counts }: UserDetail["days"], weeks = WEEKS) {
 	const levels = levelsOf(counts);
 	const last = counts.length - 1;
 	const weekday = new Date(Date.parse(start) + last * 86_400_000).getUTCDay();
-	const from = Math.max(0, last - weekday - (WEEKS - 1) * 7);
+	const from = Math.max(0, last - weekday - (weeks - 1) * 7);
 	const shown = counts.slice(from).reduce((sum, count) => sum + count, 0);
 	return { cells: levels.slice(from).map((level, i) => ({ column: Math.floor(i / 7), row: i % 7, level })), shown };
 }
@@ -726,6 +726,93 @@ async function blocksCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } g rect { shape-rendering: crispEdges; }`)}</style><defs><clipPath id="card"><rect width="${width}" height="${height}" rx="20"/></clipPath><clipPath id="world"><rect x="560" width="300" height="180"/></clipPath></defs><g clip-path="url(#card)">${portrait}${person}${world}${facts}${chart}${foot}</g></svg>`);
 }
 
+/** The big card as a bento grid: rounded tiles of different sizes, each with one fact and a small picture of it. */
+async function bentoCard(user: UserDetail, theme: Theme): Promise<string> {
+	const c = theme === "dark"
+		? { bg: "#0b0b0d", tile: "#1a1a1e", line: "#2b2b31", text: "#ffffff", muted: "#a5a5ae", soft: "#34343c", hot: "#ff9f45", good: "#4fd68b" }
+		: { bg: "#eef0f4", tile: "#ffffff", line: "#e2e5eb", text: "#16171a", muted: "#63666f", soft: "#e3e6ec", hot: "#e8690b", good: "#148a4c" };
+	const t = THEMES[theme];
+	const { width, height } = BENTO.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const { start, counts } = user.days;
+	const longest = longestStreak(counts);
+	const photo = await photoOf(user.avatar_url);
+
+	// 6 columns and 3 rows.
+	const [pad, gap] = [15, 12];
+	const [column, line] = [(width - 2 * pad - 5 * gap) / 6, (height - 2 * pad - 2 * gap) / 3];
+	const at = (col: number, row: number, cols = 1, rows = 1) => ({ x: pad + col * (column + gap), y: pad + row * (line + gap), w: cols * column + (cols - 1) * gap, h: rows * line + (rows - 1) * gap });
+	const tile = ({ x, y, w, h }: ReturnType<typeof at>, fill = c.tile) => html`<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="18" fill="${fill}" stroke="${fill === c.tile ? c.line : "none"}"/>`;
+	const small = (x: number, y: number, text: string, color = c.muted, anchor = "start") => html`<text x="${x}" y="${y}" font-size="12.5" font-weight="500" text-anchor="${anchor}" fill="${color}">${text}</text>`;
+	/** A number that gets smaller if it is too long for `room`. */
+	const large = (x: number, y: number, text: string, room: number, size: number, color = c.text) => html`<text x="${x}" y="${y}" font-size="${Math.min(size, Math.floor(room / text.length / 0.6))}" font-weight="700" letter-spacing="-0.5" fill="${color}">${text}</text>`;
+
+	const who = at(0, 0, 2, 2);
+	const face = { x: who.x + 57, y: who.y + 58, r: 36 };
+	const about = user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`;
+	const loud = clip(name, 21);
+	const person = html`${tile(who)}${faceOf(name, photo, crown, face.x, face.y, face.r, t)}<g text-anchor="end">${large(who.x + who.w - 18, who.y + 54, number(user.followers), 110, 19)}</g>${small(who.x + who.w - 18, who.y + 73, user.followers === 1 ? "follower" : "followers", c.muted, "end")}<text x="${who.x + 18}" y="${who.y + 130}" font-size="${[...loud].length > 15 ? 19 : 23}" font-weight="700" letter-spacing="-0.3" fill="${c.text}">${loud}</text>${small(who.x + 18, who.y + 150, clip(place ? `@${user.login} · ${place}` : `@${user.login}`, 36))}${linesOf(about, 39, 2).map((text, i) => small(who.x + 18, who.y + 177 + i * 17, text, c.text))}`;
+
+	// Where the rank is among everyone: all the way to the right is the first place.
+	const world = at(2, 0, 2);
+	const standing = year.count > 0 ? (user.tracked > 1 ? 1 - (year.rank - 1) / (user.tracked - 1) : 1) : 0;
+	const [from, to] = [world.x + 22, world.x + world.w - 22];
+	const worldwide = html`${tile(world, "url(#sky)")}${small(world.x + 18, world.y + 26, "Worldwide", "#ffffff")}${year.count > 0 && small(world.x + world.w - 18, world.y + 26, shareOf(year.rank, user.tracked), "#ffffff", "end")}${large(world.x + 18, world.y + 64, `#${number(year.rank)}`, 150, 36, "#ffffff")}${small(world.x + world.w - 18, world.y + 62, `of ${number(user.tracked)}`, "#ffffff", "end")}<rect x="${from - 4}" y="${world.y + 80}" width="${to - from + 8}" height="6" rx="3" fill="#ffffff" fill-opacity="0.3"/>${year.count > 0 && html`<circle cx="${(from + standing * (to - from)).toFixed(1)}" cy="${world.y + 83}" r="7" fill="#ffffff"/>`}`;
+
+	const near = at(4, 0);
+	const country = html`${tile(near)}${
+		place && user.country_rank
+			? html`${small(near.x + 16, near.y + 26, clip(place, 15))}${large(near.x + 16, near.y + 62, `#${number(user.country_rank)}`, near.w - 32, 32)}${small(near.x + 16, near.y + 84, `of ${number(user.country_tracked)}`)}`
+			: html`${small(near.x + 16, near.y + 26, "Active days")}${large(near.x + 16, near.y + 62, number(counts.filter(Boolean).length), near.w - 32, 32)}${small(near.x + 16, near.y + 84, "in the past year")}`
+	}`;
+
+	// A ring that is full when the current streak is the best one of the year.
+	const tall = at(5, 0, 1, 2);
+	const hub = { x: tall.x + tall.w / 2, y: tall.y + 98, r: 41 };
+	const around = 2 * Math.PI * hub.r;
+	const share = streak / Math.max(1, longest);
+	// The round ends add to the line, so it is shorter by them.
+	const arc = share >= 1 ? around : Math.max(0.1, share * around - 9);
+	const flame = html`${tile(tall)}${small(tall.x + 16, tall.y + 26, "Streak")}${sign(ICONS.flame!, tall.x + tall.w - 34, tall.y + 11, 0.8, c.hot)}<circle cx="${hub.x}" cy="${hub.y}" r="${hub.r}" fill="none" stroke="${c.soft}" stroke-width="9"/>${share > 0 && html`<circle cx="${hub.x}" cy="${hub.y}" r="${hub.r}" fill="none" stroke="${c.hot}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${arc.toFixed(1)} ${(around * 2).toFixed(1)}" transform="rotate(${(share >= 1 ? -90 : -90 + (4.5 / around) * 360).toFixed(1)} ${hub.x} ${hub.y})"/>`}<g text-anchor="middle">${large(hub.x, hub.y + 9, number(streak), 62, 27)}</g>${small(hub.x, tall.y + 174, streak === 1 ? "day now" : "days now", c.text, "middle")}${small(hub.x, tall.y + 194, `${number(longest)} at best`, c.muted, "middle")}`;
+
+	const wide = at(2, 1, 3);
+	const step = (wide.w - 32 + 1.4) / 52;
+	const calendar = html`${tile(wide)}${small(wide.x + 16, wide.y + 24, "Past year")}<text x="${wide.x + wide.w - 16}" y="${wide.y + 25}" font-size="15" font-weight="700" text-anchor="end" fill="${c.text}">${number(year.count)}<tspan font-size="12.5" font-weight="500" fill="${c.muted}" dx="5">${year.count === 1 ? "contribution" : "contributions"}</tspan></text>${weeksOf(user.days, 52).cells.map(({ column, row, level }) => html`<rect x="${(wide.x + 16 + column * step).toFixed(1)}" y="${(wide.y + 37 + row * step).toFixed(1)}" width="${(step - 1.4).toFixed(1)}" height="${(step - 1.4).toFixed(1)}" rx="1.6" fill="${t.levels[level]}"/>`)}`;
+
+	const awards = at(0, 2, 2);
+	const best = bestOf(badges, badges.length);
+	const apart = Math.min(34, (awards.w - 36 - 24) / Math.max(1, best.length - 1));
+	const medals = html`${tile(awards)}${small(awards.x + 18, awards.y + 26, "Achievements")}<text x="${awards.x + awards.w - 18}" y="${awards.y + 27}" font-size="15" font-weight="700" text-anchor="end" fill="${c.text}">${number(badges.length)}</text>${best.map((badge, i) => {
+		const [x, y] = [awards.x + 30 + i * apart, awards.y + 65];
+		const [metal, deep] = METALS[badge.metal] ?? METALS.bronze!;
+		return html`<circle cx="${x.toFixed(1)}" cy="${y}" r="14" fill="${metal}" stroke="${c.tile}" stroke-width="2.5"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 7.2, y - 7.2, 0.6, deep)}`;
+	})}${!best.length && small(awards.x + 18, awards.y + 69, "The first one is still to come")}`;
+
+	const all = at(2, 2);
+	const sum = html`${tile(all)}${small(all.x + 16, all.y + 26, "In total")}${large(all.x + 16, all.y + 62, number(total.count), all.w - 32, 32)}${small(all.x + 16, all.y + 84, "contributions")}`;
+
+	// From Monday to Sunday, in UTC as everywhere else.
+	const week = at(3, 2, 2);
+	const days = Array.from({ length: 7 }, () => 0);
+	counts.forEach((count, i) => (days[(new Date(Date.parse(start) + i * 86_400_000).getUTCDay() + 6) % 7]! += count));
+	const most = Math.max(...days);
+	const busiest = most > 0 ? days.indexOf(most) : -1;
+	const weekdays = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+	const rhythm = html`${tile(week)}${small(week.x + 16, week.y + 26, "Busiest day")}<text x="${week.x + 16}" y="${week.y + 58}" font-size="20" font-weight="700" letter-spacing="-0.3" fill="${c.text}">${weekdays[busiest] ?? "None yet"}</text>${busiest >= 0 && small(week.x + 16, week.y + 84, `${Math.round((most / days.reduce((a, b) => a + b, 0)) * 100)}% of the year`)}${days.map((count, i) => {
+		const x = week.x + week.w - 16 - (7 - i) * 17 + 5;
+		const high = Math.max(3, (count / Math.max(1, most)) * 52);
+		return html`<rect x="${x}" y="${(week.y + 70 - high).toFixed(1)}" width="12" height="${high.toFixed(1)}" rx="${Math.min(4, high / 2)}" fill="${i === busiest ? c.good : c.soft}"/><text x="${x + 6}" y="${week.y + 86}" font-size="11" font-weight="500" text-anchor="middle" fill="${i === busiest ? c.text : c.muted}">${weekdays[i]![0]}</text>`;
+	})}`;
+
+	const site = at(5, 2);
+	const brand = html`${tile(site)}${sign(ICONS.code!, site.x + site.w / 2 - 14.4, site.y + 22, 1.2, t.accent)}<text x="${site.x + site.w / 2}" y="${site.y + 75}" font-size="13" font-weight="600" text-anchor="middle" fill="${c.text}">TopContributor</text>`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0a66c2"/><stop offset="1" stop-color="#5b3fd6"/></linearGradient><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="30" fill="${c.bg}"/>${person}${worldwide}${country}${flame}${calendar}${medals}${sum}${rhythm}${brand}</svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -803,6 +890,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === GLASS.id) return glassCard(user, theme);
 	if (user && id === NEUBRUTALISM.id) return neubrutalismCard(user, theme);
 	if (user && id === BLOCKS.id) return blocksCard(user, theme);
+	if (user && id === BENTO.id) return bentoCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
