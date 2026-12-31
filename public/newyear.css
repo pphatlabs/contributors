@@ -5,8 +5,8 @@
 .new-year::before { content: ""; position: absolute; z-index: -2; inset: 0 0 45%; background: radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 27% 62%, #cfe3ff, transparent), radial-gradient(1px 1px at 41% 14%, #fff, transparent), radial-gradient(1px 1px at 58% 48%, #fff, transparent), radial-gradient(1.5px 1.5px at 73% 20%, #ffe9b8, transparent), radial-gradient(1px 1px at 86% 58%, #fff, transparent), radial-gradient(1px 1px at 95% 36%, #cfe3ff, transparent), radial-gradient(1px 1px at 7% 78%, #fff, transparent); opacity: 0.8; }
 /* Over the whole window, behind the words. */
 .new-year canvas { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100dvh; pointer-events: none; }
-/* Angkor Wat and its reflection, from behind the button down. The sky fades into the popup's own. It keeps its size: a low window scrolls. */
-.new-year .temple { position: relative; z-index: -1; display: block; width: calc(100% + 56px); max-width: none; height: 363px; margin: -99px -28px 0; object-fit: cover; object-position: 50% 0; filter: brightness(0.85); mask-image: linear-gradient(transparent, #000000 40%); }
+/* Angkor Wat and its reflection, up to the words. The sky fades into the popup's own, and the button is on the dark ground between the two. It keeps its size: a low window scrolls. */
+.new-year .temple { position: relative; z-index: -1; display: block; width: calc(100% + 56px); max-width: none; height: 363px; margin: -88px -28px 0; object-fit: cover; object-position: 50% 0; filter: brightness(0.85); mask-image: linear-gradient(transparent, #000000 40%); }
 .new-year h2 { margin: 0; color: var(--faint); font-size: 14px; line-height: 20px; }
 .new-year.party h2 { color: #ffffff; font-size: 22px; line-height: 28px; }
 .new-year button.close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: var(--target); height: var(--target); border: 0; border-radius: 50%; background: none; cursor: pointer; }
@@ -27,11 +27,11 @@
 .new-year .said { margin-top: 16px; color: #dfe5f2; font-size: 14px; line-height: 20px; text-wrap: balance; }
 .new-year .said:empty { display: none; }
 .new-year .said [lang] { display: block; margin-bottom: 6px; color: #ffffff; font: 600 24px/36px Kantumruy, system-ui, sans-serif; }
-.new-year .place { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 14px 0 20px; color: var(--faint); font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.new-year .place { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 14px 0 0; color: #dfe5f2; font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; }
 .new-year .place .icon { color: var(--gold); }
 .new-year .place b { color: #ffffff; }
 .new-year .place span + span { padding: 0 8px; border-radius: 20px; background: rgb(255 255 255 / 0.1); color: #ffffff; }
-.new-year .btn.primary { min-height: 44px; padding: 0 22px; background: #ffffff; color: #0d0d0d; }
+.new-year .btn.primary { display: flex; width: fit-content; margin: -162px auto 118px; min-height: 44px; padding: 0 22px; background: #ffffff; color: #0d0d0d; }
 
 /* Digits that roll, see rolling() in newyear.js. */
 :is(.new-year, .dock) .digits { display: inline-flex; }
