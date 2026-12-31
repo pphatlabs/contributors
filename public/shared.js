@@ -222,8 +222,8 @@ export const README_TEXT = "Add cards, make the text your own, then copy it into
 export const readmePath = (login) => `${userPath(login)}/readme`;
 /** What its page is called. It has no path of its own, as search engines should list the profile instead. @param {UserDetail} user */
 export const readmePageView = ({ name, login }) => ({ title: `README for ${name ?? login} (@${login})`, description: `A GitHub profile README for @${login}, to edit, preview and copy.` });
-/** What it looks like, and its code. In the browser one of them shows, or both beside each other. Without scripts one is under the other, and the code can only be read. */
-export const README_TABS = { edit: "Edit", split: "Split", preview: "Preview", code: "Markdown" };
+/** What it looks like, and its code. In the browser one of them shows. Without scripts one is under the other, and the code can only be read. */
+export const README_TABS = { edit: "Edit", preview: "Preview", code: "Markdown" };
 /** What the preview, drawn by markdownView, leaves out. */
 export const README_LIMITS = "Tables, HTML and images from other sites only show on GitHub.";
 /** In place of a bio, for them to replace. */
