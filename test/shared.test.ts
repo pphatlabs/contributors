@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgesOf, bestRank, currentStreak, listPath, longestStreak, markdownView, medalOf, monthsOf, rankNote, readmeCode, safeLink, userView } from "../public/shared.js";
+import { badgesOf, bestRank, currentStreak, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, rankNote, readmeCode, safeLink, timeLeft, userView } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -169,6 +169,17 @@ describe("what the Worker and the browser share", () => {
 			{ label: "Jan", name: "January 2026", count: 4 },
 		]);
 		expect(monthsOf({ start: "", counts: [] })).toEqual([]);
+	});
+
+	it("counts down to midnight in Phnom Penh", () => {
+		const there = (at: number) => new Date(at).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh" });
+		expect(there(NEW_YEAR.at)).toBe("01/01/2027, 00:00:00");
+		expect(there(NEW_YEAR.until)).toBe("02/01/2027, 00:00:00");
+		expect(new Date(NEW_YEAR.at).toISOString()).toBe("2026-12-31T17:00:00.000Z");
+		expect(timeLeft(NEW_YEAR.at - Date.parse("2026-12-30T10:58:57.001Z"))).toEqual({ total: 108063, days: 1, hours: 6, minutes: 1, seconds: 3 });
+		expect(timeLeft(1)).toMatchObject({ total: 1, seconds: 1 });
+		expect(timeLeft(0)).toBeNull();
+		expect(timeLeft(-5)).toBeNull();
 	});
 
 	it("only links to web addresses", () => {

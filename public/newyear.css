@@ -1,0 +1,52 @@
+/* The new year popup, see newyear.js. A night sky in both themes. */
+.new-year { --ink: 255 255 255; --faint: #a3adc2; --gold: #ffd566; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 34px 28px 112px; overflow: hidden auto; background: radial-gradient(120% 70% at 50% 108%, #a2562f 0%, #4b2b4f 34%, transparent 70%), linear-gradient(#070b1a, #131a38); box-shadow: 0 24px 80px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.12); color: #ffffff; text-align: center; animation: appear 300ms ease; }
+[data-theme="light"] .new-year::backdrop, .new-year::backdrop { background: rgb(4 6 14 / 0.72); }
+/* Stars. */
+.new-year::before { content: ""; position: absolute; z-index: -2; inset: 0 0 45%; background: radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 27% 62%, #cfe3ff, transparent), radial-gradient(1px 1px at 41% 14%, #fff, transparent), radial-gradient(1px 1px at 58% 48%, #fff, transparent), radial-gradient(1.5px 1.5px at 73% 20%, #ffe9b8, transparent), radial-gradient(1px 1px at 86% 58%, #fff, transparent), radial-gradient(1px 1px at 93% 12%, #cfe3ff, transparent), radial-gradient(1px 1px at 7% 78%, #fff, transparent); opacity: 0.8; }
+/* Over the whole window, behind the words. */
+.new-year canvas { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100dvh; pointer-events: none; }
+.new-year .skyline { position: absolute; right: 0; bottom: 0; left: 0; z-index: -1; width: 100%; height: 92px; fill: #05070f; }
+.new-year h2 { margin: 0; color: var(--faint); font-size: 14px; line-height: 20px; }
+.new-year.party h2 { color: #ffffff; font-size: 22px; line-height: 28px; }
+.new-year .close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: var(--target); height: var(--target); border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.new-year .close .icon { width: 16px; height: 16px; color: var(--faint); }
+.new-year .close:hover { background: rgb(255 255 255 / 0.1); }
+.new-year :focus-visible { outline-color: #ffffff; }
+.new-year .year { display: flex; justify-content: center; margin-top: 6px; color: var(--gold); font: italic 400 clamp(84px, 27vw, 124px)/1.12 Instrument, Georgia, serif; letter-spacing: -0.01em; background: radial-gradient(50% 50%, rgb(255 190 90 / 0.16), transparent); }
+/* A window on the last digit, with the next one below it. */
+.new-year .year span { height: 1.12em; margin-right: -0.12em; padding-right: 0.12em; overflow: hidden; }
+.new-year .year i { display: block; height: 1.12em; font: inherit; transition: translate 1100ms cubic-bezier(0.65, 0, 0.35, 1); }
+.new-year.party .year i { translate: 0 -100%; }
+.new-year .clock { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+.new-year .clock div { flex: 1; max-width: 100px; padding: 12px 4px 10px; border-radius: 16px; background: rgb(255 255 255 / 0.07); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
+.new-year .clock b { display: block; font-size: 32px; line-height: 38px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.new-year .clock small { color: var(--faint); font-size: 12px; line-height: 16px; }
+.new-year .clock.last b { color: var(--gold); }
+.new-year .said { margin-top: 16px; color: #dfe5f2; font-size: 14px; line-height: 20px; text-wrap: balance; }
+.new-year .said:empty { display: none; }
+.new-year .said [lang] { display: block; margin-bottom: 6px; color: #ffffff; font: 600 24px/36px Kantumruy, system-ui, sans-serif; }
+.new-year .place { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 14px 0 20px; color: var(--faint); font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.new-year .place .icon { color: var(--gold); }
+.new-year .place b { color: #ffffff; }
+.new-year .place span + span { padding: 0 8px; border-radius: 20px; background: rgb(255 255 255 / 0.1); color: #ffffff; }
+.new-year .btn.primary { min-height: 44px; padding: 0 22px; background: #ffffff; color: #0d0d0d; }
+
+/* Digits that roll, see rolling() in newyear.js. */
+:is(.new-year, .dock) .digits { display: inline-flex; }
+:is(.new-year, .dock) .digits > span { display: inline-grid; overflow: hidden; }
+:is(.new-year, .dock) .digits i { grid-area: 1 / 1; color: inherit; font: inherit; }
+
+/* What stays at the top once the popup is closed. It goes under the menu, see place() in newyear.js. */
+.dock { position: fixed; z-index: 20; top: 8px; left: 50%; display: flex; align-items: center; max-width: calc(100vw - 16px); height: 40px; padding: 0 4px; border-radius: 40px; translate: -50% 0; background: radial-gradient(90% 160% at 50% 150%, #7d4437, #3d2849 45%, transparent 75%), linear-gradient(#0a1022, #131a38); box-shadow: 0 8px 28px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.14); color: #dfe5f2; font-size: 13px; transition: top 200ms ease-out; animation: dock 450ms cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes dock { from { opacity: 0; translate: -50% -56px; } }
+.dock button { height: 32px; border: 0; border-radius: 32px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.dock button:hover { background: rgb(255 255 255 / 0.1); }
+.dock button:focus-visible { outline-color: #ffffff; outline-offset: 0; }
+.dock .open { display: flex; align-items: center; gap: 7px; padding: 0 10px; white-space: nowrap; }
+.dock .open > i { color: #ffd566; font: italic 400 23px/1 Instrument, Georgia, serif; }
+.dock b { display: inline-flex; color: #ffffff; line-height: 20px; white-space: pre; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dock .away { display: grid; place-items: center; width: 32px; }
+.dock .away .icon { color: #a3adc2; }
+@media (pointer: coarse) { .dock { height: 44px; padding: 0; } .dock button { height: 44px; } .dock .away { width: 44px; } }
+html:has(.dock) { scroll-padding-top: 144px; }
+html:has(.dock) .panel.person { top: 62px; }

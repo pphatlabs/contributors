@@ -4,7 +4,7 @@ import { faq } from "./faq.js";
 import { leaderboard } from "./leaderboard.js";
 import { mail, privacy } from "./mail.js";
 import { profile } from "./profile.js";
-import { FAQ_PAGE, PRIVACY_PAGE, ROBOTS, SITE, userPath } from "./shared.js";
+import { FAQ_PAGE, NEW_YEAR, PRIVACY_PAGE, ROBOTS, SITE, userPath } from "./shared.js";
 
 /** @import { Go, OpenAdd, Page } from "./dom.js" */
 
@@ -181,3 +181,5 @@ form.addEventListener("submit", async (event) => {
 });
 
 restore();
+// A failure only means that there is no popup.
+if (Date.now() >= NEW_YEAR.from && Date.now() < NEW_YEAR.until) import("./newyear.js").then(({ newYear }) => newYear()).catch(() => {});
