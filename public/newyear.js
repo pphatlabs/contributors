@@ -1,5 +1,5 @@
-import { h, icon } from "./dom.js";
-import { NEW_YEAR, timeLeft, utcOffset } from "./shared.js";
+import { flag, h, icon } from "./dom.js";
+import { midnightIn, NEW_YEAR, timeLeft, utcOffset } from "./shared.js";
 
 /** The popup for the new year. app.js only loads this in the days around it. After that, this file and newyear.css can go. */
 
@@ -86,12 +86,12 @@ const LANDMARKS = {
   // From rawpixel, CC0: https://www.rawpixel.com/image/5924622/photo-image-public-domain-statue-free
   US: { src: "/new-year/us.webp", alt: "The Statue of Liberty at sunset" },
 };
-/** @type {Promise<{ src: string, alt: string }> | undefined} */
-let chosen;
-/** The photo for where the visitor is. If that isn't known soon, it's Angkor Wat, where this site is from. */
-const landmark = () => (chosen ??= fetch("/api/country", { signal: AbortSignal.timeout(2500) })
+/** @type {Promise<string | null> | undefined} */
+let asked;
+/** The code of the country that the visitor is in, if that's known soon. */
+const here = () => (asked ??= fetch("/api/country", { signal: AbortSignal.timeout(2500) })
   .then((response) => /** @type {Promise<{ country: string | null }>} */ (response.json()))
-  .then(({ country }) => LANDMARKS[country ?? ""] ?? LANDMARKS.KH, () => LANDMARKS.KH));
+  .then(({ country }) => country, () => null));
 
 /** What stays of the popup once it's closed: a small bar at the top of every page, which opens it again. */
 function dock() {
@@ -178,7 +178,17 @@ function show() {
   const year = h("p", { class: "year", role: "img", "aria-label": "2026 to 2027" }, "202", h("span", {}, h("i", {}, "6"), h("i", {}, "7")));
   const clock = h("div", { class: "clock", role: "timer", "aria-label": "Time left" }, tiles.map(({ tile }) => tile));
   const photo = h("img", { class: "landmark", alt: "", width: "1000", height: "790" });
-  landmark().then((one) => Object.assign(photo, one));
+  const pin = h("span", { class: "pin" }, icon("pin"));
+  const midnight = h("span", {}, midnightIn(null));
+  here().then((country) => {
+    // Without a photo of its own, a country has its flag. If it isn't known, it's Angkor Wat, where this site is from.
+    const landmark = LANDMARKS[country ?? "KH"];
+    if (landmark) Object.assign(photo, landmark);
+    if (!country) return;
+    if (!landmark) photo.replaceWith(h("div", { class: "landmark cloth", "aria-hidden": "true" }, flag(country)));
+    pin.replaceWith(flag(country));
+    midnight.textContent = midnightIn(country);
+  });
   const button = h("button", { type: "button", class: "btn primary", onclick: () => (dialog.classList.contains("party") && !still() ? fire() : shrink()) }, "See you at midnight");
   const dialog = h("dialog", { class: "new-year", "aria-labelledby": "new-year-title", onclick: outside, oncancel: (/** @type {Event} */ event) => (event.preventDefault(), shrink()), onclose: () => void closed() },
     canvas,
@@ -188,7 +198,7 @@ function show() {
     year,
     clock,
     said,
-    h("p", { class: "place" }, icon("pin"), h("span", {}, "Midnight where you are"), h("span", {}, utcOffset(new Date(NEW_YEAR.at).getTimezoneOffset()))),
+    h("p", { class: "place" }, pin, midnight, h("span", { class: "offset" }, utcOffset(new Date(NEW_YEAR.at).getTimezoneOffset()))),
     photo,
     button);
 

@@ -1069,8 +1069,9 @@ describe("the weekly email", () => {
 			return response.json();
 		};
 		expect(await from("JP")).toEqual({ country: "JP" });
-		// Tor, and no answer.
-		expect(await from("T1")).toEqual({ country: null });
+		expect(await from("GI")).toEqual({ country: "GI" });
+		// Tor, not known, and no answer.
+		for (const code of ["T1", "XX"]) expect(await from(code)).toEqual({ country: null });
 		expect(await from()).toEqual({ country: null });
 	});
 

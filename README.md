@@ -143,7 +143,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `public/countries.js`: the strip of countries that glides under the headline and filters the list.
 - `public/ranks.js`: the rank history on a user's page.
 - `public/readme.js`: the editor and preview of the profile README, at `/users/:login/readme`. `public/editor.js` has what its buttons, Enter and colors do to the text.
-- `public/newyear.js`: the popup that counts down to 2027, to midnight in the visitor's own time zone, with `public/newyear.css`. Its photo is a landmark of the country the visitor is in, from `public/new-year/`, or else `public/angkor-wat.webp`. Cloudflare works out the country and `/api/country` passes it on. All of the photos are in the public domain or CC0. It only loads from 25 December 2026 to 1 January 2027, set by `NEW_YEAR` in `public/shared.js`, and can be deleted after that.
+- `public/newyear.js`: the popup that counts down to 2027, to midnight in the visitor's own time zone, with `public/newyear.css`. Its photo is a landmark of the country the visitor is in, from `public/new-year/`. A country without a photo has its flag there, and `public/angkor-wat.webp` is for Cambodia and for when the country is not known. It names that country next to its flag, whether it has a photo or not. Cloudflare works out the country and `/api/country` passes it on. All of the photos are in the public domain or CC0. It only loads from 25 December 2026 to 1 January 2027, set by `NEW_YEAR` in `public/shared.js`, and can be deleted after that.
 - `public/globe.js`: the globe behind the headline. Its dots are in `public/land.js`, made by `scripts/make-land.mjs`.
 
 ## Credits
