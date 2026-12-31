@@ -1496,7 +1496,7 @@ describe("badges for READMEs", () => {
 		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
 		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
-		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>13</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>14</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
 		// The other layout of the big card. Its photo is inside it, too.
 		const activity = await send("/users/ann/cards/activity.svg?theme=light");
@@ -1518,6 +1518,43 @@ describe("badges for READMEs", () => {
 		expect(built).toContain("</tspan> Go</text>");
 		expect(built).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(await (await send("/users/bob/cards/projects.svg")).text()).toMatch(/>(Top repositories will show here soon|No public repositories yet)\.<\/text>/);
+		// Each has a picture of its own.
+		const small = await send("/users/bob/cards/contributions.svg?theme=light");
+		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
+		expect(small.headers.get("Content-Security-Policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
+		expect(await small.text()).toContain("<title>1K contributions: 1,200 in total</title>");
+		expect(await text("/users/ann/cards/place.svg")).toBe("#1: In Cambodia");
+		// One has every period. It is as wide as the others.
+		const wide = await (await send("/users/ann/cards/contribution-stats.svg?theme=light")).text();
+		expect(wide).toContain('width="390" height="212"');
+		expect(wide).toContain("<title>Contribution stats of @ann: 24h 12, rank 2; ");
+		expect(wide).toContain(">Top 100%</text>");
+		expect(await text("/users/nobody/cards/contribution-stats.svg")).toBe("@nobody: Not on the leaderboard yet");
+		// READMEs keep the address, so there is always a picture.
+		expect(await text("/users/ann/cards/contributions.svg")).toBe("@ann: Not earned at the moment");
+		expect(await text("/users/nobody/cards/rank.svg")).toBe("@nobody: Not on the leaderboard yet");
+		// Search engines list the profile instead.
+		expect(page).toMatch(/<meta name="robots" content="noindex/);
+		expect(page).not.toContain('rel="canonical"');
+		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
+		// Without scripts there are no tabs: both show, in the order of the tabs.
+		expect(page.indexOf('<p class="label">Preview</p><div class="doc"><p class="h1">')).toBeGreaterThan(0);
+		expect(page.indexOf('<p class="label">Markdown</p><div class="code">')).toBeGreaterThan(page.indexOf('<p class="label">Preview</p>'));
+		// The preview has the same sections as the code.
+		expect(page).toContain('<p class="h2">Top repositories</p><ul><li><a href="https://github.com/ann/one" rel="noopener nofollow ugc"><b>one</b></a>: About one · ★ 50 · Go</li>');
+		expect(page).toContain('<a href="https://www.linkedin.com/in/ann" rel="noopener nofollow ugc">LinkedIn</a>');
+		expect(page).toContain("## Contact\n\n[GitHub](https://github.com/ann) · [LinkedIn](https://www.linkedin.com/in/ann)");
+	});
+
+	// The designs are in tests of their own, a few in each: every picture takes time, and a test has 5 seconds.
+	const addTwo = async () => {
+		accounts = [{ id: 1, login: "ann", days: [5, 7], location: "Phnom Penh, Cambodia" }, { id: 2, login: "bob", days: [1200], years: { [YEAR]: 1200 } }];
+		for (const { login } of accounts) await submit(login);
+	};
+
+	it("draws the neon, cyberpunk, tactile and desk designs", async () => {
+		await addTwo();
 		// The one in neon is dark in light mode, too.
 		const neon = await (await send("/users/ann/cards/neon.svg?theme=light")).text();
 		expect(neon).toContain('width="860" height="360"');
@@ -1550,6 +1587,10 @@ describe("badges for READMEs", () => {
 		expect(desk).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(desk).not.toBe(await (await send("/users/bob/cards/desk.svg?theme=dark")).text());
 		expect(await (await send("/users/ann/cards/desk.svg")).text()).toContain(">Cambodia</text>");
+	});
+
+	it("draws the designs from glass to retro", async () => {
+		await addTwo();
 		// The glass one blurs a copy of its background behind each of the three panes.
 		const glass = await (await send("/users/ann/cards/glass.svg?theme=light")).text();
 		expect(glass).toContain('width="860" height="360"');
@@ -1589,7 +1630,19 @@ describe("badges for READMEs", () => {
 		expect(magazine).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(magazine).not.toBe(await (await send("/users/ann/cards/magazine.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/magazine.svg")).text()).toContain(">PROFILE</text>");
-		// The chaos one is a pile of stickers, with a name in cut-out letters.
+		// The retro one has a tower for each month.
+		const retro = await (await send("/users/ann/cards/retro.svg?theme=light")).text();
+		expect(retro).toContain('width="860" height="360"');
+		expect(retro).toContain(">WORLDWIDE</text>");
+		expect(retro).toContain(">Cambodia</text>");
+		expect(retro).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(retro).not.toBe(await (await send("/users/ann/cards/retro.svg?theme=dark")).text());
+		expect(await (await send("/users/bob/cards/retro.svg")).text()).toContain(">In total</text>");
+	});
+
+	it("draws the chaos design", async () => {
+		await addTwo();
+		// It is a pile of stickers, with the name in cut-out letters.
 		const chaos = await (await send("/users/ann/cards/chaos.svg?theme=light")).text();
 		expect(chaos).toContain('width="860" height="360"');
 		expect(chaos).toContain(">Worldwide</text>");
@@ -1597,32 +1650,5 @@ describe("badges for READMEs", () => {
 		expect(chaos).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(chaos).not.toBe(await (await send("/users/ann/cards/chaos.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/chaos.svg")).text()).toContain(">Active days</text>");
-		// Each has a picture of its own.
-		const small = await send("/users/bob/cards/contributions.svg?theme=light");
-		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
-		expect(small.headers.get("Content-Security-Policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
-		expect(await small.text()).toContain("<title>1K contributions: 1,200 in total</title>");
-		expect(await text("/users/ann/cards/place.svg")).toBe("#1: In Cambodia");
-		// One has every period. It is as wide as the others.
-		const wide = await (await send("/users/ann/cards/contribution-stats.svg?theme=light")).text();
-		expect(wide).toContain('width="390" height="212"');
-		expect(wide).toContain("<title>Contribution stats of @ann: 24h 12, rank 2; ");
-		expect(wide).toContain(">Top 100%</text>");
-		expect(await text("/users/nobody/cards/contribution-stats.svg")).toBe("@nobody: Not on the leaderboard yet");
-		// READMEs keep the address, so there is always a picture.
-		expect(await text("/users/ann/cards/contributions.svg")).toBe("@ann: Not earned at the moment");
-		expect(await text("/users/nobody/cards/rank.svg")).toBe("@nobody: Not on the leaderboard yet");
-		// Search engines list the profile instead.
-		expect(page).toMatch(/<meta name="robots" content="noindex/);
-		expect(page).not.toContain('rel="canonical"');
-		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
-		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
-		// Without scripts there are no tabs: both show, in the order of the tabs.
-		expect(page.indexOf('<p class="label">Preview</p><div class="doc"><p class="h1">')).toBeGreaterThan(0);
-		expect(page.indexOf('<p class="label">Markdown</p><div class="code">')).toBeGreaterThan(page.indexOf('<p class="label">Preview</p>'));
-		// The preview has the same sections as the code.
-		expect(page).toContain('<p class="h2">Top repositories</p><ul><li><a href="https://github.com/ann/one" rel="noopener nofollow ugc"><b>one</b></a>: About one · ★ 50 · Go</li>');
-		expect(page).toContain('<a href="https://www.linkedin.com/in/ann" rel="noopener nofollow ugc">LinkedIn</a>');
-		expect(page).toContain("## Contact\n\n[GitHub](https://github.com/ann) · [LinkedIn](https://www.linkedin.com/in/ann)");
 	});
 });
