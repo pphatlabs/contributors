@@ -181,9 +181,11 @@ function show() {
   const pin = h("span", { class: "pin" }, icon("pin"));
   const midnight = h("span", {}, midnightIn(null));
   here().then((country) => {
-    // Without a photo of its own, it's Angkor Wat, where this site is from.
-    Object.assign(photo, LANDMARKS[country ?? ""] ?? LANDMARKS.KH);
+    // Without a photo of its own, a country has its flag. If it isn't known, it's Angkor Wat, where this site is from.
+    const landmark = LANDMARKS[country ?? "KH"];
+    if (landmark) Object.assign(photo, landmark);
     if (!country) return;
+    if (!landmark) photo.replaceWith(h("div", { class: "landmark cloth", "aria-hidden": "true" }, flag(country)));
     pin.replaceWith(flag(country));
     midnight.textContent = midnightIn(country);
   });
