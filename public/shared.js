@@ -308,7 +308,8 @@ export const OVERVIEW = { id: "card", name: "Overview", note: "Calendar and achi
 export const ACTIVITY = { id: "activity", name: "Activity", note: "Your past year as a graph", alt: "ranks, streak and a graph of the past year", size: { width: 860, height: 320 } };
 export const PROJECTS = { id: "projects", name: "Projects", note: "Your top repositories", alt: "followers, rank, streak and top repositories", size: { width: 860, height: 340 } };
 export const NEON = { id: "neon", name: "Neon", note: "Glowing, and always dark", alt: "ranks, contributions, streak and achievements in neon", size: { width: 860, height: 360 } };
-export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON];
+export const CYBERPUNK = { id: "cyberpunk", name: "Cyberpunk", note: "Sharp, yellow and glitched", alt: "ranks, contributions, streak and achievements in a cyberpunk style", size: { width: 860, height: 360 } };
+export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK];
 /** @typedef {typeof OVERVIEW} ProfileCard */
 /** @param {string} login @param {ProfileCard} card @param {"dark" | "light"} theme */
 export const profileCardPath = (login, { id }, theme) => (id === OVERVIEW.id ? cardSvgPath(login, theme) : smallCardPath(login, id, theme));
@@ -502,7 +503,7 @@ export function markdownView(text, depth = 0, starts = []) {
 /** Under a line of text, it makes that a heading. */
 const UNDERLINE = /^ {0,3}(=+|-+) *$/;
 /** The address of a big card from this site. */
-const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon))\.svg/;
+const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon|cyberpunk))\.svg/;
 
 /** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login @param {ProfileCard} card */
 const cardView = (login, card) =>

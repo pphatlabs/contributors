@@ -520,7 +520,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .beside .earned small + .next { margin-top: 0; }
 .whole { display: grid; gap: 10px; list-style: none; }
 .whole li { padding: 8px 8px 10px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-.whole img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.whole img { display: block; width: 100%; height: auto; }
 .whole .light, [data-theme="light"] .whole .dark { display: none; }
 [data-theme="light"] .whole .light { display: block; }
 .whole :is(b, small) { display: block; margin: 0 38px 0 6px; }
@@ -579,7 +579,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .readme .label { margin: 18px 0 8px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
 /* The card, in the version for the page's theme. */
 .readme .preview { display: block; border-radius: 22px; }
-.readme .preview img { display: block; width: 100%; height: auto; border-radius: 22px; }
+.readme .preview img { display: block; width: 100%; height: auto; }
 .readme .preview .light, [data-theme="light"] .readme .preview .dark { display: none; }
 [data-theme="light"] .readme .preview .light { display: block; }
 /* The whole README, drawn the way GitHub draws Markdown. */
