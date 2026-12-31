@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, FLOW, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -1423,6 +1423,95 @@ async function diagramCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.1" fill="${c.dot}"/></pattern><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="about"><rect x="${person.x + 8}" y="${person.y + 84}" width="${person.w - 16}" height="44"/></clipPath></defs><rect width="${width}" height="${height}" rx="20" fill="${c.bg}"/><rect width="${width}" height="${height}" rx="20" fill="url(#dots)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="19.5" fill="none" stroke="${c.line}"/>${edges}${brand}${who}${made}${sum}${flame}${first}${home}${medals}${ends}${cursor}</svg>`);
 }
 
+/** A smooth line through all points, to go on after an "M" or "L" to the first. */
+const smooth = (points: [number, number][]) =>
+	points.slice(1).map(([x, y], i) => {
+		const [[ax, ay], [bx, by], [dx, dy]] = [points[i - 1] ?? points[i]!, points[i]!, points[i + 2] ?? [x, y]];
+		return `C${[bx + (x - ax) / 6, by + (y - ay) / 6, x - (dx - bx) / 6, y - (dy - by) / 6, x, y].map((value) => value.toFixed(1)).join(" ")}`;
+	}).join("");
+
+/** The big card without a box: the past year is a river that starts at the photo, and is wider in the weeks with more contributions. */
+async function flowCard(user: UserDetail, theme: Theme): Promise<string> {
+	const dark = theme === "dark";
+	const c = dark
+		? { bg: ["#0c1324", "#101a33"], text: "#ffffff", muted: "#a8b3cc", accent: "#5fe0d0", line: "#ffffff", pill: "#0c1324", streams: [["#0f8f8a", "#5b46c9"], ["#17b8a6", "#7a5cf0"], ["#2b9df0", "#b35cf0"], ["#5fd4f5", "#f07ab8"]] }
+		: { bg: ["#f4f9ff", "#fdf5fb"], text: "#141a2b", muted: "#56607a", accent: "#0b7a75", line: "#ffffff", pill: "#ffffff", streams: [["#a5e8de", "#cdbffa"], ["#6fd8cc", "#ac96f7"], ["#4fb4f5", "#c583f3"], ["#2f8fe8", "#ee6fae"]] };
+	const { width, height } = FLOW.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const { start, counts } = user.days;
+	const photo = await photoOf(user.avatar_url);
+	const [left, right] = [36, width - 36];
+	const small = (x: number, y: number, text: unknown, color = c.muted, anchor = "start") => html`<text x="${x}" y="${y}" font-size="13" font-weight="500" text-anchor="${anchor}" fill="${color}">${text}</text>`;
+
+	const weeks = weeksToNow(user.days);
+	const most = Math.max(0, ...weeks.map(({ count }) => count));
+	const top = most > 0 ? weeks.findLastIndex(({ count }) => count === most) : -1;
+	const xOf = (i: number) => (i / Math.max(1, weeks.length - 1)) * width;
+	const middleOf = (x: number) => 204 + 10 * Math.sin(x / 95 + 0.6);
+	// Half as wide as the river. Each week is softened by the ones beside it, and an empty one is still a stream.
+	const banks = (weeks.length > 1 ? weeks : [{ count: 0 }, { count: 0 }]).map(({ count }, i, all) => {
+		const [before, after] = [all[i - 1]?.count ?? count, all[i + 1]?.count ?? count];
+		return 6 + ((before + 2 * count + after) / 4 / Math.max(1, most)) * 32;
+	});
+	const points = banks.map((half, i) => ({ x: (i / (banks.length - 1)) * width, half }));
+	/** A line along the river: -1 is its upper bank and 1 its lower one. */
+	const along = (share: number, phase: number) => points.map(({ x, half }): [number, number] => [x, middleOf(x) + half * share + half * 0.14 * Math.sin(x / 48 + phase)]);
+	const at = (points: [number, number][]) => `${points[0]![0].toFixed(1)} ${points[0]![1].toFixed(1)}${smooth(points)}`;
+	const low = along(1, 0).reverse();
+	// Each stream covers the lower part of the one before it, so there is no gap between two.
+	const river = [-1, -0.42, 0.1, 0.58].map((share, i) => html`<path d="M${at(along(share, i * 1.7))}L${at(low)}Z" fill="url(#stream${i})"/>`);
+	const shine = [-0.7, -0.15, 0.36, 0.8].map((share, i) => html`<path d="M${at(along(share, i * 2.3 + 1))}" fill="none" stroke="${c.line}" stroke-opacity="${dark ? 0.28 : 0.55}" stroke-width="1.2"/>`);
+
+	const face = { x: 84, y: 82, r: 44 };
+	// It widens on its way down, and ends in the middle of the river.
+	const mouth = [250, 200, 150, 100, 50, 0].map((x): [number, number] => [x, middleOf(x)]);
+	const source = html`<path d="M68 120C70 158 48 184 0 ${(middleOf(0) - 3).toFixed(1)}L${at([...mouth].reverse())}C176 198 102 176 100 120Z" fill="url(#source)"/>`;
+	const loud = clip(name, 26);
+	const about = linesOf(user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`, 66, 2);
+	const person = html`<circle cx="${face.x}" cy="${face.y}" r="${face.r + 8}" fill="url(#source)"/>${faceOf(name, photo, crown, face.x, face.y, face.r, THEMES[theme])}<text x="152" y="66" font-size="${Math.min(30, Math.floor(390 / [...loud].length / 0.56))}" font-weight="700" letter-spacing="-0.4" fill="${c.text}">${loud}</text>${small(152, 89, clip([`@${user.login}`, place].filter(Boolean).join(" · "), 54))}<g clip-path="url(#about)">${about.map((line, i) => small(152, 116 + i * 19, line, c.text))}</g>`;
+
+	// A rank without contributions is the last one, which says nothing.
+	const rank = `#${number(year.rank)}`;
+	const world = html`${small(right, 42, "Worldwide", c.muted, "end")}<text x="${right}" y="96" font-size="${Math.min(58, Math.floor(210 / rank.length / 0.6))}" font-weight="700" letter-spacing="-1.5" text-anchor="end" fill="${c.text}">${rank}</text>${small(right, 121, `of ${number(user.tracked)}${year.count > 0 ? ` · ${shareOf(year.rank, user.tracked)}` : ""}`, c.muted, "end")}`;
+
+	const crest = top >= 0 && (() => {
+		const [x, note] = [xOf(top), `Best week: ${number(most)}`];
+		const long = note.length * 7.2 + 24;
+		const from = Math.min(right - long, Math.max(left, x - long / 2));
+		const y = middleOf(x);
+		return html`<rect x="${from.toFixed(1)}" y="${(y - 13).toFixed(1)}" width="${long.toFixed(1)}" height="26" rx="13" fill="${c.pill}" fill-opacity="0.92"/><text x="${(from + long / 2).toFixed(1)}" y="${(y + 4.5).toFixed(1)}" font-size="13" font-weight="600" text-anchor="middle" fill="${c.text}">${note}</text>`;
+	})();
+	// The months where they start, along the river.
+	const nameOf = (end: number) => new Date(Date.parse(start) + (end - 1) * 86_400_000).toLocaleDateString("en", { month: "short", timeZone: "UTC" });
+	const months = weeks.map(({ end }, i) => ({ month: nameOf(end), x: xOf(i) })).filter(({ month }, i, all) => i > 0 && month !== all[i - 1]!.month).filter(({ x }) => x > 24 && x < width - 24);
+	const calendar = months.map(({ month, x }) => html`<text x="${x.toFixed(1)}" y="282" font-size="11.5" font-weight="500" text-anchor="middle" fill="${c.muted}">${month}</text>`);
+
+	const facts: [string, string][] = [
+		place && user.country_rank ? [clip(place, 15), `#${number(user.country_rank)}`] : ["Active days", number(counts.filter(Boolean).length)],
+		["Past year", number(year.count)],
+		["In total", number(total.count)],
+		["Streak", plural(streak, "day")],
+	];
+	const numbers = facts.map(([label, value], i) => html`${small(left + i * 122, 313, label)}<text x="${left + i * 122}" y="338" font-size="${Math.min(22, Math.floor(108 / value.length / 0.58))}" font-weight="700" letter-spacing="-0.3" fill="${i ? c.text : c.accent}">${value}</text>`);
+
+	// Drops that float beside each other, up and down.
+	const best = bestOf(badges, badges.length);
+	const apart = Math.min(31, 290 / Math.max(1, best.length));
+	const drops = best.length
+		? best.map((badge, i) => {
+			const [x, y] = [right - 14 - (best.length - 1 - i) * apart, 303 + 3 * Math.sin(i * 1.1)];
+			const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
+			return html`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13.5" fill="${metal}"/><path d="M${(x - 9).toFixed(1)} ${(y - 3).toFixed(1)}a9.5 9.5 0 0 1 6-6" fill="none" stroke="${pale}" stroke-width="2" stroke-linecap="round"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 6.6).toFixed(1)), Number((y - 6.6).toFixed(1)), 0.55, deep)}`;
+		})
+		: small(right, 313, "No achievements yet", c.muted, "end");
+	const brand = html`${sign(ICONS.code!, right - 121, 326, 0.7, c.accent)}<text x="${right}" y="339" font-size="13" font-weight="600" text-anchor="end" fill="${c.text}">TopContributor</text>`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year${most > 0 ? `, ${number(most)} in the best week` : ""}, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></linearGradient>${c.streams.map(([from, to], i) => html`<linearGradient id="stream${i}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${width}" y2="0"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`)}<linearGradient id="source" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="220"><stop stop-color="${c.streams[3]![0]}"/><stop offset="1" stop-color="${c.streams[0]![0]}"/></linearGradient><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="about"><rect x="150" y="98" width="450" height="46"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="28"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#bg)"/>${source}${river}${shine}</g>${person}${world}${crest}${calendar}${numbers}${drops}${brand}</svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -1508,6 +1597,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === RADAR.id) return radarCard(user, theme);
 	if (user && id === PIXEL.id) return pixelCard(user, theme);
 	if (user && id === DIAGRAM.id) return diagramCard(user, theme);
+	if (user && id === FLOW.id) return flowCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
