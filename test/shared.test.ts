@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY, badgesOf, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
+import { ACTIVITY, badgesOf, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -136,7 +136,7 @@ describe("what the Worker and the browser share", () => {
 		expect(bare).toMatch(/## Contact\n\n\[GitHub\]\(https:\/\/github\.com\/bob\)$/);
 
 		// The other templates, from the same details.
-		const from = (user: object, id: (typeof README_TEMPLATES)[number]["id"]) => readmeCode({ ...base, ...user } as unknown as Parameters<typeof readmeCode>[0], id);
+		const from = (user: object, id: string) => readmeCode({ ...base, ...user } as unknown as Parameters<typeof readmeCode>[0], id);
 		const contact = "## Contact\n\n[GitHub](https://github.com/ann) · ";
 		expect(from(ann, "full")).toBe(codeOf(ann));
 		expect(from(ann, "simple")).toContain(`# Hi, I’m Ann Lee\n\nBuilds compilers.\n\n- Based in Phnom Penh\n- On GitHub since February 2020\n- Languages: Rust\n\n${contact}`);
@@ -148,7 +148,20 @@ describe("what the Worker and the browser share", () => {
 		// Nothing earned and no repositories: no empty sections.
 		expect(from({ login: "bob", name: null, bio: null, website: null, top_repos: [], socials: [] }, "showcase").match(/^#.*/gm)).toEqual(["# Hi, I’m bob", "## Contact"]);
 		// No two are the same, so that the page can tell which one is in use.
-		for (const user of [ann, { login: "bob", name: null, bio: null, website: null, top_repos: [], socials: [] }]) expect(new Set(README_TEMPLATES.map(({ id }) => from(user, id))).size).toBe(README_TEMPLATES.length);
+		for (const user of [ann, { login: "bob", name: null, bio: null, website: null, top_repos: [], socials: [] }]) {
+			const ids = [...README_TEMPLATES, ...README_THEMES.map(({ card }) => card)].map(({ id }) => id);
+			expect(new Set(ids.map((id) => from(user, id))).size).toBe(ids.length);
+		}
+
+		// The themes: every card with a style has one, with that card and headings to match.
+		expect(README_THEMES.map(({ card }) => card)).toEqual(PROFILE_CARDS.slice(3));
+		for (const { card } of README_THEMES) expect(from(ann, card.id)).toContain(cardCode("ann", card));
+		const headings = (id: string, user: object = ann) => from(user, id).match(/^#.*/gm);
+		expect(headings("pixel")).toEqual(["# 🕹️ Hi, I’m Ann Lee", "## 👾 ABOUT ME", "## 🏆 ACHIEVEMENTS", "## 💾 TOP REPOSITORIES", "## 💬 CONTACT"]);
+		expect(headings("cyberpunk")).toContain("## 🧬 `about_me`");
+		expect(from(ann, "magazine")).toContain("## _About me_\n\n> Builds compilers.\n\n- Based in Phnom Penh");
+		expect(from(ann, "magazine")).toContain("\n\n---\n\n## _Contact_\n\n[GitHub]");
+		expect(headings("flow", { login: "bob", name: null, bio: null, website: null, top_repos: [], socials: [] })).toEqual(["# 🌊 Hi, I’m bob", "## 💧 About me", "## ⚓ Contact"]);
 	});
 
 	// As the Worker and the browser draw it, without the escaping.

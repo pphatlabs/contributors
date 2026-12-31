@@ -1,6 +1,6 @@
 import { ask, badgeCard, h, icon } from "./dom.js";
 import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
-import { badgesOf, cardCode, isCardRow, markdownView, plural, PROFILE_CARDS, profileCardPath, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
+import { badgesOf, cardCode, isCardRow, markdownView, plural, PROFILE_CARDS, profileCardPath, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -56,14 +56,19 @@ export function readme(user) {
   const whole = PROFILE_CARDS.map((one) => ({ one, card: cardOf({ id: one.id, label: `${one.name} card` }, cardCode(user.login, one)) }));
   const big = whole.map(({ card }) => card);
   const cards = [...big, ...[...badges, ...stats].map(({ card }) => card)];
-  const templates = README_TEMPLATES.map(({ id, name, note, sketch }) => {
+  /** @param {{ id: string, name: string, note: string }} about @param {HTMLElement} sketch */
+  const templateOf = ({ id, name, note }, sketch) => {
     const code = readmeCode(user, id);
-    const button = h("button", { type: "button", onclick: () => use(code, button) },
-      h("i", { class: "sketch", "aria-hidden": "true" }, sketch.map((part) => h("i", { class: part }))),
-      h("span", {}, h("b", {}, name), h("small", {}, note)),
-      icon("check"));
+    const button = h("button", { type: "button", onclick: () => use(code, button) }, sketch, h("span", {}, h("b", {}, name), h("small", {}, note)), icon("check"));
     return { code, button };
-  });
+  };
+  const layouts = README_TEMPLATES.map((one) => templateOf(one, h("i", { class: "sketch", "aria-hidden": "true" }, one.sketch.map((part) => h("i", { class: part })))));
+  // Around the card itself, as nothing else shows a style as well.
+  const themes = README_THEMES.map(({ card }) => templateOf(card, h("i", { class: "sketch page", "aria-hidden": "true" },
+    h("i", { class: "title" }),
+    /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => h("img", { class: theme, src: profileCardPath(user.login, card, theme), alt: "", ...card.size, loading: "lazy", draggable: "false" })),
+    h("i"), h("i", { class: "short" }))));
+  const templates = [...layouts, ...themes];
   /** @param {Card} card */
   const drags = (card) => ({ draggable: "true", ondragstart: (/** @type {DragEvent} */ event) => drag(event, card), ondragend: stop });
   // The words are what the search looks through, in the order of the list. Only the first shows at first. The counts say what is in the README without opening them.
@@ -355,7 +360,8 @@ export function readme(user) {
     h("div", { class: "intro" }, h("h1", {}, README_TITLE), h("p", {}, README_TEXT)),
     h("section", { class: "readme" }, editor),
     // They replace the README instead of going into it, so they aren't with the cards.
-    h("section", { class: "starters", "aria-labelledby": "starters" }, h("h2", { id: "starters" }, "Templates"), h("ul", { class: "templates" }, templates.map(({ button }) => h("li", {}, button)))),
+    h("section", { class: "starters", "aria-labelledby": "starters" }, h("h2", { id: "starters" }, "Templates"), h("ul", { class: "templates" }, layouts.map(({ button }) => h("li", {}, button))),
+      h("h3", {}, "Themes"), h("ul", { class: "templates themes" }, themes.map(({ button }) => h("li", {}, button)))),
     h("aside", { class: "library", "aria-label": "Cards for your README" }, library.list, h("div", { class: "find" }, icon("search"), search, h("kbd", { class: "hint", "aria-hidden": "true" }, "/")), results, library.panels));
 }
 
