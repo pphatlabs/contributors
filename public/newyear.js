@@ -67,9 +67,9 @@ const LANDMARKS = {
   CH: { src: photoOf("switzerland"), alt: "The Matterhorn at dusk" },
   // By H2v5o68z, CC0: https://commons.wikimedia.org/wiki/File:Great_Wall_of_China_at_Jinshanling_5.jpg
   CN: { src: photoOf("china"), alt: "The Great Wall at Jinshanling" },
-  // From rawpixel, CC0: https://www.rawpixel.com/image/6041478/photo-image-public-domain-free-travel
-  DE: { src: photoOf("germany"), alt: "Neuschwanstein Castle in the evening sun" },
-  // From rawpixel, CC0: https://www.rawpixel.com/image/5927258/photo-image-public-domain-free-landscape
+  // By Leonhard Lenz, CC0: https://commons.wikimedia.org/wiki/File:Brandenburger_Tor_from_Pariser_Platz_at_night_2023-02-25_02.jpg
+  DE: { src: photoOf("germany"), alt: "The Brandenburg Gate in Berlin at night" },
+  // By Jan Keromnes, CC0: https://commons.wikimedia.org/wiki/File:The_Eiffel_Tower_2.jpg
   FR: { src: photoOf("france"), alt: "The Eiffel Tower at dusk" },
   // By Alex Liivet, CC0: https://commons.wikimedia.org/wiki/File:London_2008_-_Dusk_(37558333684).jpg
   GB: { src: photoOf("united-kingdom"), alt: "The Palace of Westminster and the Thames at dusk" },
@@ -85,7 +85,7 @@ const LANDMARKS = {
   KR: { src: photoOf("south-korea"), alt: "Gyeongbokgung Palace in Seoul" },
   // By DvTor8303, CC0: https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_at_night_20250904_(2).jpg
   SG: { src: photoOf("singapore"), alt: "Marina Bay in Singapore at night" },
-  // From rawpixel, CC0: https://www.rawpixel.com/image/5924622/photo-image-public-domain-statue-free
+  // By Elijah Lubetkin, CC0: https://commons.wikimedia.org/wiki/File:Statue_of_Liberty-New_York_City.jpg
   US: { src: photoOf("united-states"), alt: "The Statue of Liberty at sunset" },
 };
 /** @type {Promise<string | null> | undefined} */
