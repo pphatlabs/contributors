@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, monthsOf, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -271,6 +271,52 @@ async function projectsCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="banner" x1="0" y1="0" x2="1" y2="0"><stop stop-color="${t.glow2}"/><stop offset="1" stop-color="${t.glow}"/></linearGradient><clipPath id="card"><rect width="${width}" height="${height}" rx="22"/></clipPath><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="${t.bg}"/><rect width="${width}" height="${banner}" fill="url(#banner)"/>${skyline}</g><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="21.5" fill="none" stroke="${t.line}"/><g transform="translate(${right - 120} 18)">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.body}">TopContributor</text></g><circle cx="${face.x}" cy="${face.y}" r="${face.r + 7}" fill="${t.bg}"/>${faceOf(name, photo, crown, face.x, face.y, face.r, t)}<text x="${left + 104}" y="${banner + 33}" font-size="22" font-weight="700" fill="${t.text}">${clip(name, 22)}</text><text x="${left + 104}" y="${banner + 53}" font-size="13.5" fill="${t.muted}">${clip(handle, 40)}</text><g text-anchor="end">${facts}</g>${repos.length ? tiles : none}</svg>`);
 }
 
+/** The big card as a neon sign: the photo in the middle, numbers on both sides, and the past year as an equalizer. It has no light version, as nothing glows on white. */
+async function neonCard(user: UserDetail): Promise<string> {
+	const t = THEMES.dark;
+	const [cyan, pink, violet, lime, bg] = ["#2ff3ff", "#ff3fd8", "#a56bff", "#5dffb4", "#0a0716"];
+	const { width, height } = NEON.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const photo = await photoOf(user.avatar_url);
+	const [left, right, middle] = [36, width - 36, width / 2];
+	const face = { y: 92, r: 46 };
+
+	const box = { width: 196, height: 70 };
+	const signs: [string, string, string, number, number][] = [
+		["Worldwide", `#${number(year.rank)}`, cyan, left, 36],
+		place && user.country_rank ? [clip(place, 22), `#${number(user.country_rank)}`, pink, left, 122] : ["In total", number(total.count), pink, left, 122],
+		["Past year", number(year.count), violet, right - box.width, 36],
+		["Current streak", plural(streak, "day"), lime, right - box.width, 122],
+	];
+	// A tube leads from each sign to the photo, behind it.
+	const tubes = signs.map(([, , color, x, y]) => {
+		const [from, bend] = x < middle ? [x + box.width, 38] : [x, -38];
+		const at = y + box.height / 2;
+		return html`<path d="M${from} ${at}h${bend}L${middle} ${face.y}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round" stroke-opacity="0.45"/>`;
+	});
+	const tiles = signs.map(([label, value, color, x, y]) => html`<rect x="${x}" y="${y}" width="${box.width}" height="${box.height}" rx="14" fill="${bg}"/><rect x="${x}" y="${y}" width="${box.width}" height="${box.height}" rx="14" fill="${color}" fill-opacity="0.07" stroke="${color}" stroke-width="2" filter="url(#glow)"/><text x="${x + 18}" y="${y + 26}" font-size="13" fill="${color}">${label}</text><text x="${x + 18}" y="${y + 55}" font-size="26" font-weight="700" fill="${t.text}">${value}</text>`);
+
+	// Dark lines across the columns make them lights, on and off.
+	const [high, low, light] = [222, 302, 8];
+	const weeks = weeksToNow(user.days);
+	const most = Math.max(1, ...weeks.map(({ count }) => count));
+	const step = (right - left) / Math.max(1, weeks.length);
+	const columns = weeks.map(({ count }, i) => {
+		const x = (left + i * step + 2).toFixed(1);
+		const on = Math.ceil(((count / most) * (low - high)) / light) * light;
+		return html`<rect x="${x}" y="${high}" width="${(step - 4).toFixed(1)}" height="${low - high}" fill="#ffffff" fill-opacity="0.05"/>${on > 0 && html`<rect x="${x}" y="${low - on}" width="${(step - 4).toFixed(1)}" height="${on}" fill="url(#levels)"/>`}`;
+	});
+	const lines = Array.from({ length: (low - high) / light }, (_, i) => html`<rect x="${left}" y="${high + i * light}" width="${right - left}" height="2" fill="${bg}"/>`);
+
+	const medals = bestOf(badges, badges.length).map((badge, i) => html`<g filter="url(#glow)">${sign(ICONS[badge.icon] ?? ICONS.star!, left + i * 30, 317, 0.8, (METALS[badge.metal] ?? METALS.bronze!)[0])}</g>`);
+	const count = badges.length > 0 && html`<text x="${left + badges.length * 30 + 4}" y="331" font-size="12.5" fill="${t.muted}">${plural(badges.length, "achievement")}</text>`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="far"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="near"/><feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="tube" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${cyan}"/><stop offset="0.5" stop-color="${violet}"/><stop offset="1" stop-color="${pink}"/></linearGradient><linearGradient id="levels" gradientUnits="userSpaceOnUse" x1="0" y1="${low}" x2="0" y2="${high}"><stop stop-color="${cyan}"/><stop offset="0.55" stop-color="${violet}"/><stop offset="1" stop-color="${pink}"/></linearGradient><radialGradient id="haze" gradientUnits="userSpaceOnUse" cx="${middle}" cy="${face.y}" r="330"><stop stop-color="${violet}" stop-opacity="0.3"/><stop offset="1" stop-color="${violet}" stop-opacity="0"/></radialGradient><clipPath id="face"><circle cx="${middle}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="22" fill="${bg}"/><rect width="${width}" height="${height}" rx="22" fill="url(#haze)"/><rect x="11" y="11" width="${width - 22}" height="${height - 22}" rx="16" fill="none" stroke="url(#tube)" stroke-width="2.5" filter="url(#glow)"/>${tubes}${tiles}<circle cx="${middle}" cy="${face.y}" r="${face.r + 11}" fill="${bg}" stroke="url(#tube)" stroke-width="3" filter="url(#glow)"/>${faceOf(name, photo, crown, middle, face.y, face.r, t)}<g text-anchor="middle"><text x="${middle}" y="180" font-size="24" font-weight="700" fill="${pink}" filter="url(#glow)">${clip(name, 22)}</text><text x="${middle}" y="180" font-size="24" font-weight="700" fill="#fff4fd">${clip(name, 22)}</text><text x="${middle}" y="202" font-size="13.5" fill="${cyan}">@${clip(user.login, 39)}</text></g>${columns}${lines}${medals}${count}<g transform="translate(${right - 118} 317)">${sign(ICONS.code!, 0, 0, 0.75, cyan)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.body}">TopContributor</text></g></svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -341,6 +387,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === ALL_PERIODS) return periodsCard(user, theme);
 	if (user && id === ACTIVITY.id) return activityCard(user, theme);
 	if (user && id === PROJECTS.id) return projectsCard(user, theme);
+	if (user && id === NEON.id) return neonCard(user);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
