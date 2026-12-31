@@ -48,6 +48,12 @@ const namesOf = (people) => and.format(people.map(({ name, login }) => name ?? l
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
 /** @param {string} code */
 export const countryName = (code) => (regions.of(code) ?? code).replace(/ SAR China$/, "");
+/** The name inside a sentence, as in "from the Netherlands". @param {string} code */
+export function countryIn(code) {
+  const name = countryName(code);
+  const the = /^(United|Philippines|Bahamas|Maldives|Gambia|Seychelles|Comoros|Isle of)|(Netherlands|Islands|Territory|Territories|Republic)$/.test(name);
+  return `${the ? "the " : ""}${name}`;
+}
 /** The flag as an emoji. @param {string} code */
 export const flagOf = (code) => String.fromCodePoint(...[...code].map((letter) => letter.charCodeAt(0) + 0x1f1a5));
 
@@ -840,9 +846,7 @@ export function utcOffset(offset) {
 /** @param {string | null} country */
 export function midnightIn(country) {
   if (!country) return "Midnight where you are";
-  const name = countryName(country);
-  const the = /^(United|Philippines|Bahamas|Maldives|Gambia|Seychelles|Comoros|Isle of)|(Netherlands|Islands|Territory|Territories|Republic)$/.test(name);
-  return `Midnight in ${the ? "the " : ""}${name}`;
+  return `Midnight in ${countryIn(country)}`;
 }
 /** For a clock. Null once there is none left. @param {number} ms */
 export function timeLeft(ms) {

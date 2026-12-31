@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { BANNED, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS } from "../public/shared.js";
+import { BANNED, countryIn, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS } from "../public/shared.js";
 import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
@@ -71,7 +71,7 @@ app.post("/api/users", bodyLimit({ maxSize: 1024 }), async (c) => {
 	try {
 		return c.json({ login: await addUser(c.env, login), added: true }, 201);
 	} catch (error) {
-		if (error instanceof Banned) return c.json({ error: `${login} can't be added. Accounts from their country aren't accepted.` }, 403);
+		if (error instanceof Banned) return c.json({ error: error.country ? `Sorry, we don’t accept accounts from ${countryIn(error.country)}.` : BANNED }, 403);
 		if (error instanceof Removed) return c.json({ error: `${login} asked not to be on the leaderboard.` }, 403);
 		if (error instanceof NotFound) return c.json({ error: `GitHub has no user called ${login}. Organizations can't be added.` }, 404);
 		console.error(JSON.stringify({ message: "submit failed", login, error: String(error) }));

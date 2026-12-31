@@ -1134,7 +1134,7 @@ describe("banned countries", () => {
 		await visiting("KH", async (from) => {
 			const refused = await from("/api/users", add("cy"));
 			expect(refused.status).toBe(403);
-			expect(await refused.json()).toEqual({ error: "cy can't be added. Accounts from their country aren't accepted." });
+			expect(await refused.json()).toEqual({ error: "Sorry, we don’t accept accounts from South Africa." });
 			for (const login of ["di", "ed"]) expect((await from("/api/users", add(login))).status).toBe(201);
 		});
 		expect((await send("/api/users/cy")).status).toBe(404);
