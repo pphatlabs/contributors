@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { ACTIVITY, DEFAULT_PERIOD, HOME, isAward, isPeriod } from "../public/shared.js";
+import { DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS } from "../public/shared.js";
 import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
@@ -116,7 +116,7 @@ app.get("/users/:login/cards/:file{[a-z0-9-]+\\.svg}", async (c) => {
 	return c.body(await smallCard(c.env.DB, c.req.param("login"), id, isTheme(theme) ? theme : "dark"), 200, {
 		"Content-Type": "image/svg+xml; charset=utf-8",
 		"Cache-Control": "public, max-age=3600",
-		"Content-Security-Policy": `default-src 'none'; ${id === ACTIVITY.id ? "img-src data:; " : ""}style-src 'unsafe-inline'`,
+		"Content-Security-Policy": `default-src 'none'; ${PROFILE_CARDS.some((card) => card.id === id) ? "img-src data:; " : ""}style-src 'unsafe-inline'`,
 		"X-Content-Type-Options": "nosniff",
 	});
 });
