@@ -142,8 +142,6 @@ function show() {
   const button = h("button", { type: "button", class: "btn primary", onclick: () => (dialog.classList.contains("party") && !still() ? fire() : shrink()) }, "See you at midnight");
   const dialog = h("dialog", { class: "new-year", "aria-labelledby": "new-year-title", onclick: outside, oncancel: (/** @type {Event} */ event) => (event.preventDefault(), shrink()), onclose: () => void closed() },
     canvas,
-    // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
-    h("img", { class: "temple", src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise", width: "1000", height: "790" }),
     // Not a cross: it shrinks to the dock.
     h("button", { type: "button", class: "close", "aria-label": "Minimize", title: "Minimize", onclick: shrink }, icon("minimize")),
     heading,
@@ -151,7 +149,9 @@ function show() {
     clock,
     said,
     h("p", { class: "place" }, icon("pin"), h("span", {}, h("b", {}, NEW_YEAR.place), ` ${NEW_YEAR.coordinates}`), h("span", {}, "UTC+7")),
-    button);
+    button,
+    // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
+    h("img", { class: "temple", src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise", width: "1000", height: "790" }));
 
   function tick() {
     const left = timeLeft(NEW_YEAR.at - Date.now());
