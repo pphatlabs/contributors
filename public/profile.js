@@ -1,7 +1,7 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { CARD_SIZE, cardSvgPath, levelText, listPath, medalCount, missingUser, number, plural, README_TEXT, README_TITLE, readmeCode, readmeView, SITE, userPath, userView } from "./shared.js";
+import { CARD_SIZE, cardSvgPath, levelText, listPath, medalCount, missingUser, number, plural, README_TABS, README_TEXT, README_TITLE, readmeCode, readmeView, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -119,10 +119,41 @@ function readme(user) {
   return h("section", { class: "card readme" },
     h("h2", {}, README_TITLE),
     h("p", { class: "note" }, README_TEXT),
-    h("p", { class: "label" }, "Preview"),
-    preview(user),
-    h("p", { class: "label" }, "Code"),
-    h("div", { class: "code" }, box, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)));
+    tabs(README_TITLE, [
+      ["code", README_TABS.code, h("div", { class: "code" }, box, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label))],
+      ["preview", README_TABS.preview, preview(user)],
+    ]));
+}
+
+/**
+ * Tabs, with the first one open. The arrow keys, Home and End move between them, and Tab goes on to what is open.
+ * @param {string} label
+ * @param {[id: string, name: string, content: HTMLElement][]} items
+ */
+function tabs(label, items) {
+  const panels = items.map(([id, , content]) => h("div", { id: `panel-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}` }, content));
+  const buttons = items.map(([id, name], i) => h("button", { type: "button", id: `tab-${id}`, role: "tab", "aria-controls": `panel-${id}`, onclick: () => open(i) }, name));
+  /** @param {number} at */
+  function open(at) {
+    buttons.forEach((button, i) => {
+      button.setAttribute("aria-selected", String(i === at));
+      button.tabIndex = i === at ? 0 : -1;
+      panels[i].hidden = i !== at;
+    });
+  }
+  /** @param {KeyboardEvent} event */
+  function onkeydown(event) {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const at = buttons.findIndex((button) => button.tabIndex === 0);
+    const last = buttons.length - 1;
+    const to = { ArrowLeft: at ? at - 1 : last, ArrowRight: at < last ? at + 1 : 0, Home: 0, End: last }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    open(to);
+    buttons[to].focus();
+  }
+  open(0);
+  return [h("div", { class: "pills", role: "tablist", "aria-label": label, onkeydown }, buttons), ...panels];
 }
 
 /** The README as GitHub draws it, from the same words as its code. Not headings, so that the page keeps its own outline. @param {UserDetail} user */
