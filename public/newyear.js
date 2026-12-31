@@ -1,5 +1,5 @@
 import { h, icon } from "./dom.js";
-import { NEW_YEAR, timeLeft } from "./shared.js";
+import { NEW_YEAR, timeLeft, utcOffset } from "./shared.js";
 
 /** The popup for the new year. app.js only loads this in the days around it. After that, this file and newyear.css can go. */
 
@@ -148,7 +148,7 @@ function show() {
     year,
     clock,
     said,
-    h("p", { class: "place" }, icon("pin"), h("span", {}, h("b", {}, NEW_YEAR.place), ` ${NEW_YEAR.coordinates}`), h("span", {}, "UTC+7")),
+    h("p", { class: "place" }, icon("pin"), h("span", {}, "Midnight where you are"), h("span", {}, utcOffset(new Date(NEW_YEAR.at).getTimezoneOffset()))),
     // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
     h("img", { class: "temple", src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise", width: "1000", height: "790" }),
     button);
@@ -198,9 +198,6 @@ function show() {
     return dock();
   }
 
-  // For those elsewhere, when it is.
-  const at = new Date(NEW_YEAR.at);
-  if (at.getTimezoneOffset() !== -420) said.textContent = `Midnight there is ${at.toLocaleString("en-GB", { hour: "2-digit", minute: "2-digit", day: "numeric", month: "long" }).replace(/^(.*?),? (?:at )?(\d\d:\d\d)$/, "$2 on $1")} where you are.`;
   document.body.append(dialog);
   dialog.showModal();
   button.focus({ preventScroll: true });
