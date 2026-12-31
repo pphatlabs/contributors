@@ -1021,7 +1021,7 @@ export const PRIVACY = [
     heading: "Who else is involved",
     text: [
       "Cloudflare hosts the site and its database. Resend delivers the emails, so it receives subscribers’ addresses and keeps its own records of what it sent.",
-      "Profile photos load from GitHub, and the Web Story loads its player from Google’s AMP servers. Your browser asks them directly, so they see your IP address.",
+      "Profile photos and the photos in our New Year countdown load from GitHub, and the Web Story loads its player from Google’s AMP servers. Your browser asks them directly, so they see your IP address.",
     ],
   },
 ];

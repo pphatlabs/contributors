@@ -55,36 +55,38 @@ function rolling() {
   return { node, set };
 }
 
-/** A landmark for each country that has one here. They are cropped and darkened to fit. @type {Record<string, { src: string, alt: string }>} */
+/** The photos are in a repository of their own. @param {string} name */
+const photoOf = (name) => `https://raw.githubusercontent.com/pphatdev/assets/main/countries/${name}/background.webp`;
+/** A landmark for each country that has one there. They are cropped and darkened to fit. @type {Record<string, { src: string, alt: string }>} */
 const LANDMARKS = {
   // By the U.S. Department of State, public domain: https://commons.wikimedia.org/wiki/File:A_View_of_the_Sydney_Opera_House_in_Australia_(48453308656).jpg
-  AU: { src: "/new-year/au.webp", alt: "Sydney Opera House at night" },
+  AU: { src: photoOf("australia"), alt: "Sydney Opera House at night" },
   // By Jon Sullivan, public domain: https://commons.wikimedia.org/wiki/File:Moraine_lake_near_lake_louise_in_Canada.jpg
-  CA: { src: "/new-year/ca.webp", alt: "Moraine Lake in the Rocky Mountains" },
+  CA: { src: photoOf("canada"), alt: "Moraine Lake in the Rocky Mountains" },
   // By 風景写真が好き, CC0: https://commons.wikimedia.org/wiki/File:20240622_Matterhorn.jpg
-  CH: { src: "/new-year/ch.webp", alt: "The Matterhorn at dusk" },
+  CH: { src: photoOf("switzerland"), alt: "The Matterhorn at dusk" },
   // By H2v5o68z, CC0: https://commons.wikimedia.org/wiki/File:Great_Wall_of_China_at_Jinshanling_5.jpg
-  CN: { src: "/new-year/cn.webp", alt: "The Great Wall at Jinshanling" },
+  CN: { src: photoOf("china"), alt: "The Great Wall at Jinshanling" },
   // From rawpixel, CC0: https://www.rawpixel.com/image/6041478/photo-image-public-domain-free-travel
-  DE: { src: "/new-year/de.webp", alt: "Neuschwanstein Castle in the evening sun" },
+  DE: { src: photoOf("germany"), alt: "Neuschwanstein Castle in the evening sun" },
   // From rawpixel, CC0: https://www.rawpixel.com/image/5927258/photo-image-public-domain-free-landscape
-  FR: { src: "/new-year/fr.webp", alt: "The Eiffel Tower at dusk" },
+  FR: { src: photoOf("france"), alt: "The Eiffel Tower at dusk" },
   // By Alex Liivet, CC0: https://commons.wikimedia.org/wiki/File:London_2008_-_Dusk_(37558333684).jpg
-  GB: { src: "/new-year/gb.webp", alt: "The Palace of Westminster and the Thames at dusk" },
+  GB: { src: photoOf("united-kingdom"), alt: "The Palace of Westminster and the Thames at dusk" },
   // By Mcbobgorge, CC0: https://commons.wikimedia.org/wiki/File:Borobudur_temple_from_the_west,_September_2026.jpg
-  ID: { src: "/new-year/id.webp", alt: "The temple of Borobudur" },
+  ID: { src: photoOf("indonesia"), alt: "The temple of Borobudur" },
   // By Ali Sabbagh, CC0: https://commons.wikimedia.org/wiki/File:Colosseo,_Rome_at_night3.jpg
-  IT: { src: "/new-year/it.webp", alt: "The Colosseum at night" },
+  IT: { src: photoOf("italy"), alt: "The Colosseum at night" },
   // By Alpsdake, public domain: https://commons.wikimedia.org/wiki/File:01_Fujisan_from_Yamanakako_2004-2-7.jpg
-  JP: { src: "/new-year/jp.webp", alt: "Mount Fuji and its reflection" },
+  JP: { src: photoOf("japan"), alt: "Mount Fuji and its reflection" },
   // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
-  KH: { src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise" },
+  KH: { src: photoOf("cambodia"), alt: "Angkor Wat at sunrise" },
   // By Brady Bellini, CC0: https://commons.wikimedia.org/wiki/File:Gyeongbokgung(palace)_Geunjeongjeon(hall).jpg
-  KR: { src: "/new-year/kr.webp", alt: "Gyeongbokgung Palace in Seoul" },
+  KR: { src: photoOf("south-korea"), alt: "Gyeongbokgung Palace in Seoul" },
   // By DvTor8303, CC0: https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_at_night_20250904_(2).jpg
-  SG: { src: "/new-year/sg.webp", alt: "Marina Bay in Singapore at night" },
+  SG: { src: photoOf("singapore"), alt: "Marina Bay in Singapore at night" },
   // From rawpixel, CC0: https://www.rawpixel.com/image/5924622/photo-image-public-domain-statue-free
-  US: { src: "/new-year/us.webp", alt: "The Statue of Liberty at sunset" },
+  US: { src: photoOf("united-states"), alt: "The Statue of Liberty at sunset" },
 };
 /** @type {Promise<string | null> | undefined} */
 let asked;
@@ -196,9 +198,13 @@ function show() {
   here().then((country) => {
     // Without a photo of its own, a country has its flag. If it isn't known, it's Angkor Wat, where this site is from.
     const landmark = LANDMARKS[country ?? "KH"];
-    if (landmark) Object.assign(photo, landmark);
+    const cloth = () => country && photo.replaceWith(h("div", { class: "landmark cloth", "aria-hidden": "true" }, flag(country)));
+    if (landmark) {
+      // Where GitHub can't be reached.
+      photo.addEventListener("error", () => (country && country !== "KH" ? cloth() : (photo.src = "/angkor-wat.webp")), { once: true });
+      Object.assign(photo, landmark);
+    } else cloth();
     if (!country) return;
-    if (!landmark) photo.replaceWith(h("div", { class: "landmark cloth", "aria-hidden": "true" }, flag(country)));
     pin.replaceWith(flag(country));
     midnight.textContent = midnightIn(country);
   });
