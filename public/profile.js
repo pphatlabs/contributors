@@ -1,11 +1,11 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { levelText, listPath, markdownView, medalCount, missingUser, number, plural, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, SITE, userPath, userView } from "./shared.js";
+import { readme } from "./readme.js";
+import { levelText, listPath, medalCount, missingUser, number, plural, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
- * @import { MarkdownNode } from "./shared.js"
  * @import { Child, IconName, OpenAdd, Page } from "./dom.js"
  */
 
@@ -100,102 +100,6 @@ export async function profile(login, openAdd) {
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };
-}
-
-/** The README for someone's GitHub profile: its code, to edit and copy, and what it will look like. @param {UserDetail} user */
-function readme(user) {
-  const written = readmeCode(user);
-  // Edits stay in this browser, so that a reload or a link in the preview doesn't lose them.
-  const key = `readme:${user.login}`;
-  const box = h("textarea", { "aria-label": "Code for your README, in Markdown", spellcheck: "false", autocomplete: "off", oninput: edited });
-  const label = h("span", { role: "status" }, "Copy");
-  const reset = h("button", { type: "button", class: "btn", onclick: startOver }, "Reset");
-  const doc = h("div", { class: "doc" });
-
-  function show() {
-    // For browsers that can't fit it to its text by themselves, see style.css.
-    box.rows = Math.min(30, box.value.split("\n").length + 1);
-    reset.hidden = box.value === written;
-    label.textContent = "Copy";
-    const drawn = draw(markdownView(box.value));
-    doc.replaceChildren(...(drawn.length ? drawn : [h("p", { class: "missing" }, "Nothing to preview yet.")]));
-  }
-  function edited() {
-    show();
-    try {
-      if (box.value === written) localStorage.removeItem(key);
-      else localStorage.setItem(key, box.value);
-    } catch {
-      // Storage can be off or full. The edits then last until the page closes.
-    }
-  }
-  function startOver() {
-    if (!confirm("Reset the README? Your edits will be lost.")) return;
-    box.value = written;
-    edited();
-    box.focus();
-  }
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(box.value);
-      label.textContent = "Copied";
-    } catch {
-      // Not allowed: select it, so that the keys work.
-      box.select();
-      label.textContent = "Press Ctrl+C";
-    }
-  }
-
-  box.value = written;
-  try {
-    box.value = localStorage.getItem(key) ?? written;
-  } catch {
-    // Storage is off.
-  }
-  show();
-  return h("section", { class: "card readme" },
-    h("h2", {}, README_TITLE),
-    h("p", { class: "note" }, README_TEXT),
-    tabs(README_TITLE, [
-      ["code", README_TABS.code, h("div", { class: "code" }, h("div", { class: "tools" }, reset, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)), box)],
-      ["preview", README_TABS.preview, h("div", {}, doc, h("p", { class: "note limits" }, README_LIMITS))],
-    ]));
-}
-
-/**
- * Tabs, with the first one open. The arrow keys, Home and End move between them, and Tab goes on to what is open.
- * @param {string} label
- * @param {[id: string, name: string, content: HTMLElement][]} items
- */
-function tabs(label, items) {
-  const panels = items.map(([id, , content]) => h("div", { id: `panel-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}` }, content));
-  const buttons = items.map(([id, name], i) => h("button", { type: "button", id: `tab-${id}`, role: "tab", "aria-controls": `panel-${id}`, onclick: () => open(i) }, name));
-  /** @param {number} at */
-  function open(at) {
-    buttons.forEach((button, i) => {
-      button.setAttribute("aria-selected", String(i === at));
-      button.tabIndex = i === at ? 0 : -1;
-      panels[i].hidden = i !== at;
-    });
-  }
-  /** @param {KeyboardEvent} event */
-  function onkeydown(event) {
-    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-    const at = buttons.findIndex((button) => button.tabIndex === 0);
-    const last = buttons.length - 1;
-    const to = { ArrowLeft: at ? at - 1 : last, ArrowRight: at < last ? at + 1 : 0, Home: 0, End: last }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    open(to);
-    buttons[to].focus();
-  }
-  open(0);
-  return [h("div", { class: "pills", role: "tablist", "aria-label": label, onkeydown }, buttons), ...panels];
-}
-
-/** What markdownView gives, as elements. @param {MarkdownNode[]} nodes @returns {(Node | string)[]} */
-function draw(nodes) {
-  return nodes.map((node) => (typeof node === "string" ? node : h(/** @type {keyof HTMLElementTagNameMap} */ (node.tag), node.props, draw(node.children))));
 }
 
 /**
