@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, CYBERPUNK, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, CYBERPUNK, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -389,6 +389,60 @@ async function cyberpunkCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .mono { font-family: ${MONO}; letter-spacing: 0.5px; }`)}</style><defs><pattern id="hazard" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="${c.ink}"/></pattern><pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.2" fill="#000000" fill-opacity="0.28"/></pattern><clipPath id="photo"><polygon points="${cutBox(left, side.y, side.size, side.size, 20)}"/></clipPath><clipPath id="slice"><rect x="${main - 4}" y="${(90 - size * 0.24).toFixed(1)}" width="${right - main}" height="${(size / 10).toFixed(1)}"/></clipPath></defs><polygon points="${cutBox(0, 0, width, height, 34)}" fill="${c.bg}"/><polygon points="${cutBox(1.5, 1.5, width - 3, height - 3, 33.4)}" fill="none" stroke="${c.ink}" stroke-width="3"/>${mono(left, 36, `RANK ${number(year.rank)}/${number(user.tracked)}`, c.muted)}${mono(main, 36, "CONTRIBUTOR FILE", c.muted)}<rect x="${right - 210}" y="25" width="170" height="12" fill="url(#hazard)"/>${portrait}${bars}${mono(left, 278, clip(user.login, 17).toUpperCase(), c.muted, 11.5)}${glitch}${mono(main, 116, `@${clip(user.login, 39)}${place ? ` // ${clip(place, 24).toUpperCase()}` : ""}`, theme === "dark" ? cyan : c.text, 13)}${tiles}${signal}${foot}</svg>`);
 }
 
+/** The big card as a small device: knobs for the ranks, a slider for each month, a screen, and a button for each achievement. The light comes from the top left. */
+async function tactileCard(user: UserDetail, theme: Theme): Promise<string> {
+	const orange = "#ff6b35";
+	const c = theme === "dark"
+		? { top: "#363940", low: "#26282d", well: "#1b1d21", lit: "#5a5f6a", shade: "#000000", dark: 0.55, bright: 0.09, text: "#f4f3ef", muted: "#a9abb2", screen: "#0c1a13", ink: "#7dffb3", dim: "#4fae7c" }
+		: { top: "#f3f1eb", low: "#dedad1", well: "#cbc6bb", lit: "#ffffff", shade: "#6d6552", dark: 0.38, bright: 0.95, text: "#2a2b2f", muted: "#625f57", screen: "#b8c6a0", ink: "#1c2716", dim: "#4c5b3f" };
+	const { width, height } = TACTILE.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const longest = longestStreak(user.days.counts);
+	const photo = await photoOf(user.avatar_url);
+	const [left, right] = [38, width - 38];
+
+	// Pressed into the plastic: dark above, a light edge below.
+	const press = (x: number, y: number, w: number, h: number, r: number, fill = c.well) => html`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="url(#edge)" stroke-width="2"/>`;
+	const face = { x: left + 44, y: 82, r: 38 };
+	const person = html`<circle cx="${face.x}" cy="${face.y}" r="${face.r + 9}" fill="${c.well}" stroke="url(#edge)" stroke-width="2"/>${faceOf(name, photo, crown, face.x, face.y, face.r, THEMES[theme])}<text x="${left + 108}" y="80" font-size="25" font-weight="700" fill="${c.lit}" transform="translate(0 1.2)">${clip(name, 22)}</text><text x="${left + 108}" y="80" font-size="25" font-weight="700" fill="${c.text}">${clip(name, 22)}</text><text x="${left + 108}" y="104" font-size="14" fill="${c.muted}">@${clip(user.login, 39)}</text>`;
+
+	const lcd = { x: 536, y: 36, width: right - 536, height: 92 };
+	const screen = html`${press(lcd.x - 6, lcd.y - 6, lcd.width + 12, lcd.height + 12, 16)}<rect x="${lcd.x}" y="${lcd.y}" width="${lcd.width}" height="${lcd.height}" rx="10" fill="${c.screen}"/><g class="mono"><text x="${lcd.x + 16}" y="${lcd.y + 24}" font-size="12" fill="${c.dim}">PAST YEAR</text><text x="${lcd.x + 16}" y="${lcd.y + 60}" font-size="34" font-weight="700" fill="${c.ink}">${number(year.count)}</text><text x="${lcd.x + 16}" y="${lcd.y + 80}" font-size="12" fill="${c.dim}">TOTAL ${number(total.count)}</text><g text-anchor="end"><text x="${right - 16}" y="${lcd.y + 24}" font-size="12" fill="${c.dim}">STREAK</text><text x="${right - 16}" y="${lcd.y + 60}" font-size="34" font-weight="700" fill="${c.ink}">${number(streak)}</text><text x="${right - 16}" y="${lcd.y + 80}" font-size="12" fill="${c.dim}">${streak === 1 ? "DAY" : "DAYS"}</text></g></g><path d="M${lcd.x} ${lcd.y + 10}a10 10 0 0 1 10-10h${lcd.width * 0.42}l-46 ${lcd.height}h-${lcd.width * 0.42 - 46}a10 10 0 0 1-10-10z" fill="#ffffff" fill-opacity="0.06"/>`;
+
+	// All the way to the right is the best there is.
+	const standing = (rank: number, all: number) => (year.count > 0 ? (all > 1 ? 1 - (rank - 1) / (all - 1) : 1) : 0);
+	const knobs: [string, string, number][] = [
+		[`#${number(year.rank)}`, "Worldwide", standing(year.rank, user.tracked)],
+		place && user.country_rank ? [`#${number(user.country_rank)}`, clip(place, 18), standing(user.country_rank, user.country_tracked)] : [`${Math.round((streak / Math.max(1, longest)) * 100)}%`, "Of the best streak", streak / Math.max(1, longest)],
+	];
+	const dials = knobs.map(([value, label, share], i) => {
+		const [x, y, r] = [left + 58 + i * 148, 202, 33];
+		const ticks = Array.from({ length: 11 }, (_, n) => html`<rect x="${x - 1.25}" y="${y - r - 13}" width="2.5" height="7" rx="1.25" transform="rotate(${-135 + n * 27} ${x} ${y})" fill="${share > 0 && n / 10 <= share + 0.001 ? orange : c.well}"/>`);
+		return html`${ticks}<circle cx="${x}" cy="${y}" r="${r}" fill="url(#cap)" filter="url(#up)"/><circle cx="${x}" cy="${y}" r="${r - 7}" fill="url(#dish)"/><rect x="${x - 2.5}" y="${y - r + 4}" width="5" height="15" rx="2.5" transform="rotate(${(-135 + Math.max(0, Math.min(1, share)) * 270).toFixed(1)} ${x} ${y})" fill="${orange}"/><g text-anchor="middle"><text x="${x}" y="264" font-size="20" font-weight="700" fill="${c.text}">${value}</text><text x="${x}" y="282" font-size="12.5" fill="${c.muted}">${label}</text></g>`;
+	});
+
+	const months = monthsOf(user.days).slice(-12);
+	const most = Math.max(1, ...months.map(({ count }) => count));
+	const track = { left: left + 318, high: 160, low: 262 };
+	const step = (right - track.left) / Math.max(1, months.length);
+	const at = months.map(({ label, count }, i) => ({ label, count, x: track.left + step * (i + 0.5), y: track.low - 8 - (count / most) * (track.low - track.high - 16) }));
+	const slots = at.map(({ x, y, count, label }) => html`<rect x="${(x - 5).toFixed(1)}" y="${track.high}" width="10" height="${track.low - track.high}" rx="5" fill="${c.well}" stroke="${c.shade}" stroke-opacity="${c.dark}"/>${count > 0 && html`<rect x="${(x - 2.5).toFixed(1)}" y="${y.toFixed(1)}" width="5" height="${(track.low - 3 - y).toFixed(1)}" rx="2.5" fill="${orange}"/>`}<text x="${x}" y="282" font-size="12" text-anchor="middle" fill="${c.muted}">${label}</text>`);
+	const caps = at.map(({ x, y, count }) => html`<rect x="${(x - 14).toFixed(1)}" y="${(y - 8).toFixed(1)}" width="28" height="16" rx="5" fill="${count === most ? orange : "url(#cap)"}"/>`);
+	const grips = at.map(({ x, y, count }) => html`<rect x="${(x - 8).toFixed(1)}" y="${(y - 1).toFixed(1)}" width="16" height="2" rx="1" fill="${count === most ? "#ffffff" : c.muted}"/>`);
+
+	const best = bestOf(badges, badges.length);
+	const key = (i: number) => left + i * 42;
+	const keys = html`<g filter="url(#up)">${best.map((badge, i) => {
+		const [metal, , pale] = METALS[badge.metal] ?? METALS.bronze!;
+		return html`<linearGradient id="k${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.6" stop-color="${metal}"/></linearGradient><rect x="${key(i)}" y="298" width="34" height="34" rx="10" fill="url(#k${i})"/>`;
+	})}</g>${best.map((badge, i) => sign(ICONS[badge.icon] ?? ICONS.star!, key(i) + 7.4, 305.4, 0.8, (METALS[badge.metal] ?? METALS.bronze!)[1]))}${badges.length > 0 && html`<text x="${key(best.length) + 6}" y="320" font-size="12.5" fill="${c.muted}">${plural(badges.length, "achievement")}</text>`}`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .mono text { font-family: ${MONO}; }`)}</style><defs><linearGradient id="body" x1="0" y1="0" x2="0.4" y2="1"><stop stop-color="${c.top}"/><stop offset="1" stop-color="${c.low}"/></linearGradient><linearGradient id="cap" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="${c.lit}"/><stop offset="1" stop-color="${c.low}"/></linearGradient><linearGradient id="dish" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="${c.low}"/><stop offset="1" stop-color="${c.top}"/></linearGradient><linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c.shade}" stop-opacity="${c.dark}"/><stop offset="1" stop-color="${c.lit}"/></linearGradient><linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity="${c.bright}"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${c.dark}"/></linearGradient><filter id="up" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow in="SourceGraphic" dx="3" dy="5" stdDeviation="4" flood-color="${c.shade}" flood-opacity="${c.dark}" result="low"/><feDropShadow in="SourceGraphic" dx="-2" dy="-2" stdDeviation="2.5" flood-color="#ffffff" flood-opacity="${c.bright}" result="high"/><feMerge><feMergeNode in="low"/><feMergeNode in="high"/></feMerge></filter><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="30" fill="url(#body)"/><rect x="1.5" y="1.5" width="${width - 3}" height="${height - 3}" rx="28.5" fill="none" stroke="url(#rim)" stroke-width="3"/>${person}${screen}${dials}${slots}<g filter="url(#up)">${caps}</g>${grips}${keys}<g transform="translate(${right - 118} 306)">${sign(ICONS.code!, 0, 0, 0.75, orange)}<text x="24" y="14" font-size="13" font-weight="600" fill="${c.text}">TopContributor</text></g></svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -461,6 +515,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === PROJECTS.id) return projectsCard(user, theme);
 	if (user && id === NEON.id) return neonCard(user);
 	if (user && id === CYBERPUNK.id) return cyberpunkCard(user, theme);
+	if (user && id === TACTILE.id) return tactileCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);

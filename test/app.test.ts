@@ -1496,7 +1496,7 @@ describe("badges for READMEs", () => {
 		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
 		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
-		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>5</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>6</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
 		// The other layout of the big card. Its photo is inside it, too.
 		const activity = await send("/users/ann/cards/activity.svg?theme=light");
@@ -1534,6 +1534,14 @@ describe("badges for READMEs", () => {
 		expect(cyber).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(cyber).not.toBe(await (await send("/users/ann/cards/cyberpunk.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/cyberpunk.svg")).text()).toContain(">IN TOTAL</text>");
+		// The tactile one has a slider for each month, and a second knob even without a country.
+		const tactile = await (await send("/users/ann/cards/tactile.svg?theme=light")).text();
+		expect(tactile).toContain('width="860" height="360"');
+		expect(tactile).toContain("<title>ann on TopContributor: rank 2 of 2, #1 in Cambodia, 12 contributions in the past year");
+		expect(tactile).toContain(">Cambodia</text>");
+		expect(tactile).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(tactile).not.toBe(await (await send("/users/ann/cards/tactile.svg?theme=dark")).text());
+		expect(await (await send("/users/bob/cards/tactile.svg")).text()).toContain(">Of the best streak</text>");
 		// Each has a picture of its own.
 		const small = await send("/users/bob/cards/contributions.svg?theme=light");
 		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
