@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PROJECTS, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PROJECTS, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -953,6 +953,97 @@ async function retroCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .wide { font-family: Futura, "Century Gothic", "Avenir Next", ${FONT}; }`)}</style><defs><linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${mustard}"/><stop offset="0.55" stop-color="${orange}"/><stop offset="1" stop-color="${red}"/></linearGradient><clipPath id="disc"><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r + 1}"/></clipPath><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="28"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="${c.sky}"/>${stars}${bands}${world}${porthole}${person}${pills}${medals}${city}</g></svg>`);
 }
 
+/** The big card as a pile of stickers: clashing colors, a name in cut-out letters, a tape across, and hardly a straight line. */
+async function chaosCard(user: UserDetail, theme: Theme): Promise<string> {
+	const [ink, white, pink, lime, cyan, orange, violet, yellow] = ["#140a24", "#ffffff", "#ff3d9a", "#c8ff1a", "#27e0ff", "#ff8a1f", "#7a35ff", "#ffe81f"];
+	const c = theme === "dark" ? { bg: "#1a0b33", blobs: ["#a3126b", "#3d1bb8", "#066a80", "#6d2bd9"], blob: 0.85, doodle: lime } : { bg: "#ffd1ea", blobs: ["#ff8ac6", "#ffe45c", "#7be9ff", "#b79bff"], blob: 0.95, doodle: violet };
+	const { width, height } = CHAOS.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const { counts } = user.days;
+	const photo = await photoOf(user.avatar_url);
+
+	const tilt = (angle: number, x: number, y: number, inside: unknown) => html`<g transform="rotate(${angle} ${x} ${y})">${inside}</g>`;
+	/** A star with `points` tips, as a badge on a price tag has. */
+	const burst = (x: number, y: number, points: number, far: number, near: number) =>
+		Array.from({ length: points * 2 }, (_, i) => {
+			const [angle, r] = [(i / points) * Math.PI, i % 2 ? near : far];
+			return `${(x + r * Math.sin(angle)).toFixed(1)},${(y - r * Math.cos(angle)).toFixed(1)}`;
+		}).join(" ");
+	const sparkle = (x: number, y: number, r: number, color: string) => html`<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="${color}"/>`;
+	/** The size at which `text` fits in `room`. */
+	const fit = (text: string, room: number, most: number) => Math.min(most, Math.floor(room / text.length / 0.62));
+
+	const back = html`<rect width="${width}" height="${height}" fill="${c.bg}"/>${[[60, 330], [420, 0], [850, 330], [800, 10]].map(([x, y], i) => html`<circle cx="${x}" cy="${y}" r="270" fill="url(#blob${i})"/>`)}<rect width="${width}" height="${height}" fill="url(#dots)"/><path d="M572 28q9-16 18 0t18 0 18 0" fill="none" stroke="${orange}" stroke-width="5" stroke-linecap="round"/>`;
+
+	// The words are at fixed places, as their width depends on the reader's font.
+	const tape = tilt(-2.5, 430, 222, html`<rect x="-20" y="209" width="900" height="25" fill="${ink}"/>${Array.from({ length: 6 }, (_, i) => html`<text x="${i * 154 + 4}" y="226.5" font-size="13" font-weight="800" letter-spacing="0.6" fill="${lime}">TopContributor</text>${sparkle(i * 154 + 132, 221.5, 8, pink)}`)}`);
+
+	const face = { x: 108, y: 108, r: 62 };
+	const portrait = html`<polygon points="${burst(face.x, face.y, 14, 104, 84)}" fill="${yellow}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>${tilt(-6, face.x, face.y, html`<rect x="${face.x - 70}" y="${face.y - 70}" width="140" height="140" rx="22" fill="${white}" stroke="${ink}" stroke-width="3"/>${
+		photo
+			? html`<image href="${photo}" x="${face.x - face.r}" y="${face.y - face.r}" width="${face.r * 2}" height="${face.r * 2}" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`
+			: html`<rect x="${face.x - face.r}" y="${face.y - face.r}" width="${face.r * 2}" height="${face.r * 2}" rx="16" fill="${pink}"/><text x="${face.x}" y="${face.y + 27}" text-anchor="middle" font-size="76" font-weight="800" fill="${white}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
+	}`)}${crown && crownOn(face.x + 8, face.y - 6, 76, crown)}`;
+
+	// Each letter is cut from another page. Scripts that join or stack their letters stay in one piece.
+	const main = { x: 222, w: 330 };
+	const loud = clip(name, 20);
+	const letters = [...loud];
+	const papers = [[pink, white], [white, ink], [lime, ink], [ink, yellow], [cyan, ink], [violet, white], [yellow, ink], [orange, ink]] as const;
+	const cut = Math.min(44, main.w / letters.length);
+	const title = /^[\p{Script=Latin}\p{N}\p{P}\p{S} ]+$/u.test(loud)
+		? letters.map((letter, i) => {
+				if (letter === " ") return "";
+				const [paper, print] = papers[i % papers.length]!;
+				const [x, y] = [main.x + i * cut, 46 + [0, 5, -4, 3, -2][i % 5]!];
+				const high = Math.min(50, cut * 1.7);
+				return tilt([-6, 4, -2, 7, -4, 3][i % 6]!, x + cut / 2, y, html`<rect x="${(x + 0.5).toFixed(1)}" y="${(y - high / 2).toFixed(1)}" width="${(cut - 1).toFixed(1)}" height="${high.toFixed(1)}" fill="${paper}" stroke="${ink}" stroke-width="2"/><text class="cut${i % 4}" x="${(x + cut / 2).toFixed(1)}" y="${(y + cut * 0.31).toFixed(1)}" text-anchor="middle" font-size="${(cut * 0.88).toFixed(1)}" font-weight="800" fill="${print}">${letter.toUpperCase()}</text>`);
+			})
+		: tilt(-2, main.x + main.w / 2, 46, html`<rect x="${main.x}" y="20" width="${main.w}" height="52" fill="${lime}" stroke="${ink}" stroke-width="3"/><text x="${main.x + main.w / 2}" y="56" text-anchor="middle" font-size="${fit(loud, main.w - 24, 30)}" font-weight="800" fill="${ink}">${loud}</text>`);
+	const about = linesOf(user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`, 44, 2);
+	const person = html`${title}<rect x="${main.x}" y="84" width="${main.w}" height="26" rx="13" fill="${ink}"/><text x="${main.x + 14}" y="101.5" font-size="13" font-weight="700" fill="${white}">${clip(place ? `@${user.login} · ${place}` : `@${user.login}`, 42)}</text>${tilt(1, 390, 150, html`<path d="M246 122H538a16 16 0 0 1 16 16V162a16 16 0 0 1-16 16H252L228 192L234 172A16 16 0 0 1 230 162V138a16 16 0 0 1 16-16Z" fill="${violet}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><g clip-path="url(#bubble)">${about.map((line, i) => html`<text x="248" y="${(about.length > 1 ? 145 : 154.5) + i * 18}" font-size="13" font-weight="600" fill="${white}">${line}</text>`)}</g>`)}`;
+
+	const rank = `#${number(year.rank)}`;
+	const sun = { x: 704, y: 106 };
+	const world = html`<polygon points="${burst(sun.x + 6, sun.y + 6, 16, 126, 98)}" fill="${ink}"/><polygon points="${burst(sun.x, sun.y, 16, 126, 98)}" fill="${pink}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><circle cx="${sun.x}" cy="${sun.y}" r="88" fill="${lime}" stroke="${ink}" stroke-width="3"/>${tilt(-5, sun.x, sun.y, html`<g text-anchor="middle" fill="${ink}"><text x="${sun.x}" y="68" font-size="14" font-weight="800">Worldwide</text><text class="cut0" x="${sun.x}" y="127" font-size="${fit(rank, 156, 60)}" font-weight="800">${rank}</text><text x="${sun.x}" y="151" font-size="13" font-weight="700">of ${number(user.tracked)}</text>${year.count > 0 && html`<text x="${sun.x}" y="169" font-size="13" font-weight="700">${shareOf(year.rank, user.tracked)}</text>`}</g>`)}`;
+
+	const sticker = (x: number, y: number, w: number, angle: number, paper: string, label: string, value: string, note: string) => tilt(angle, x + w / 2, y + 34, html`<rect x="${x + 4}" y="${y + 5}" width="${w}" height="68" rx="14" fill="${ink}"/><rect x="${x}" y="${y}" width="${w}" height="68" rx="14" fill="${paper}" stroke="${ink}" stroke-width="3"/><g fill="${ink}"><text x="${x + 14}" y="${y + 20}" font-size="12" font-weight="700">${label}</text><text x="${x + 14}" y="${y + 43}" font-size="${fit(value, w - 28, 23)}" font-weight="800">${value}</text><text x="${x + 14}" y="${y + 59}" font-size="11.5" font-weight="600">${note}</text></g>`);
+	const stickers = html`${
+		place && user.country_rank
+			? sticker(24, 240, 152, -4, cyan, clip(place, 17), `#${number(user.country_rank)}`, `of ${number(user.country_tracked)}`)
+			: sticker(24, 240, 152, -4, cyan, "Active days", number(counts.filter(Boolean).length), "in the past year")
+	}${sticker(190, 246, 152, 3, orange, "Current streak", plural(streak, "day"), `${streak > 0 ? "No cap. " : ""}Best: ${number(longestStreak(counts))}`)}${sticker(692, 244, 144, 4, yellow, "In total", number(total.count), total.count === 1 ? "contribution" : "contributions")}`;
+
+	// A window that popped up over the rest, with a bar for each month.
+	const pop = { x: 362, y: 232, w: 312, h: 112 };
+	const months = monthsOf(user.days).slice(-12);
+	const most = Math.max(0, ...months.map(({ count }) => count));
+	const top = most > 0 ? months.findLastIndex(({ count }) => count === most) : -1;
+	const step = (pop.w - 24) / Math.max(1, months.length);
+	const popup = tilt(-1.5, pop.x + pop.w / 2, pop.y + pop.h / 2, html`<rect x="${pop.x + 5}" y="${pop.y + 6}" width="${pop.w}" height="${pop.h}" fill="${ink}"/><rect x="${pop.x}" y="${pop.y}" width="${pop.w}" height="${pop.h}" fill="${white}" stroke="${ink}" stroke-width="3"/><rect x="${pop.x + 1.5}" y="${pop.y + 1.5}" width="${pop.w - 3}" height="23" fill="url(#holo)"/><rect x="${pop.x}" y="${pop.y + 24}" width="${pop.w}" height="2.5" fill="${ink}"/><g fill="${ink}"><text x="${pop.x + 11}" y="${pop.y + 17.5}" font-size="12.5" font-weight="800">Past year: ${number(year.count)}</text></g>${[pink, yellow, lime].map((color, i) => html`<circle cx="${pop.x + pop.w - 48 + i * 17}" cy="${pop.y + 13}" r="5.5" fill="${color}" stroke="${ink}" stroke-width="2"/>`)}${months.map(({ label, count }, i) => {
+		const x = pop.x + 12 + i * step;
+		const high = count > 0 ? Math.max(4, (count / most) * 54) : 0;
+		return html`${high > 0 && html`<rect x="${(x + 2.5).toFixed(1)}" y="${(pop.y + 92 - high).toFixed(1)}" width="${(step - 5).toFixed(1)}" height="${high.toFixed(1)}" fill="${i === top ? pink : [cyan, violet, lime, orange][i % 4]}" stroke="${ink}" stroke-width="2"/>`}<text x="${(x + step / 2).toFixed(1)}" y="${pop.y + 105}" font-size="11" font-weight="700" text-anchor="middle" fill="${ink}">${label[0]}</text>`;
+	})}${top < 0 && html`<text x="${pop.x + pop.w / 2}" y="${pop.y + 66}" font-size="15" font-weight="800" text-anchor="middle" fill="${ink}">Nothing here yet</text>`}`);
+
+	const best = bestOf(badges, badges.length);
+	const apart = Math.min(32, 300 / Math.max(1, best.length));
+	const pill = (x: number, w: number, text: string) => html`<rect x="${x}" y="325" width="${w}" height="24" rx="12" fill="${ink}"/><text x="${x + w / 2}" y="341.5" font-size="12" font-weight="700" text-anchor="middle" fill="${white}">${text}</text>`;
+	const medals = html`${best.map((badge, i) => {
+		const x = 38 + i * apart;
+		const y = 336 + (i % 2 ? 2 : -2);
+		return html`<circle cx="${x.toFixed(1)}" cy="${y}" r="15" fill="${white}" stroke="${ink}" stroke-width="2"/><circle cx="${x.toFixed(1)}" cy="${y}" r="11.5" fill="${(METALS[badge.metal] ?? METALS.bronze!)[0]}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 6.6).toFixed(1)), y - 6.6, 0.55, ink)}`;
+	})}${best.length === 0 ? pill(24, 156, "No achievements yet") : best.length < 6 && pill(38 + best.length * apart - 8, 122, plural(best.length, "achievement"))}${pill(700, 136, plural(user.followers, "follower"))}`;
+
+	const smiley = tilt(14, 580, 186, html`<circle cx="580" cy="182" r="19" fill="${yellow}" stroke="${ink}" stroke-width="3"/><path d="M574 175v5M586 175v5M570 185q10 12 20 0" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>`);
+	const doodles = html`${sparkle(590, 70, 17, cyan)}${sparkle(838, 178, 12, white)}${sparkle(198, 196, 13, white)}${sparkle(836, 26, 12, yellow)}${smiley}<path d="M22 24q-9-12-14 0 0 9 14 18 14-9 14-18-5-12-14 0Z" fill="${pink}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/>`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .cut0 { font-family: Impact, "Arial Black", ${FONT}; } .cut1 { font-family: ${SERIF}; } .cut2 { font-family: "Comic Sans MS", "Marker Felt", ${FONT}; } .cut3 { font-family: ${MONO}; }`)}</style><defs>${c.blobs.map((color, i) => html`<radialGradient id="blob${i}"><stop stop-color="${color}" stop-opacity="${c.blob}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`)}<linearGradient id="holo"><stop stop-color="#ff9ad5"/><stop offset="0.35" stop-color="#c5b3ff"/><stop offset="0.7" stop-color="#9af0ff"/><stop offset="1" stop-color="#e2ff8a"/></linearGradient><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1.6" fill="${c.doodle}" fill-opacity="0.22"/></pattern><clipPath id="face"><rect x="${face.x - face.r}" y="${face.y - face.r}" width="${face.r * 2}" height="${face.r * 2}" rx="16"/></clipPath><clipPath id="bubble"><rect x="232" y="124" width="318" height="52"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="24"/></clipPath></defs><g clip-path="url(#card)">${back}${tape}${world}${portrait}${doodles}${person}${stickers}${popup}${medals}</g></svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -1033,6 +1124,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === BENTO.id) return bentoCard(user, theme);
 	if (user && id === MAGAZINE.id) return magazineCard(user, theme);
 	if (user && id === RETRO.id) return retroCard(user, theme);
+	if (user && id === CHAOS.id) return chaosCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
