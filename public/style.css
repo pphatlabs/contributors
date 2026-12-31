@@ -499,18 +499,18 @@ h1 + .claimed { width: 24px; height: 24px; }
 .beside { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 28px; align-items: start; }
 /* It scrolls by itself, so that any card can be dragged to any place in the README, and ends on the screen before the page has scrolled, too. */
 .beside aside:not(.library) { position: sticky; top: 24px; max-height: calc(100dvh - 124px); }
-:is(.beside aside:not(.library), .shelf) { --gutter: 14px; margin-right: calc(-1 * var(--gutter)); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 66px 40px; scrollbar-gutter: stable; }
+:is(.beside aside:not(.library), .shelf, .starters) { --gutter: 14px; margin-right: calc(-1 * var(--gutter)); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 66px 40px; scrollbar-gutter: stable; }
 /* A slim bar beside the cards, without the arrows and the track that Windows has. Browsers that can't do that have a thin one. */
-:is(.beside aside:not(.library), .shelf)::-webkit-scrollbar { width: var(--gutter); }
-:is(.beside aside:not(.library), .shelf)::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 7px; background: rgb(var(--ink) / 0.16) content-box; }
-:is(.beside aside:not(.library), .shelf):hover::-webkit-scrollbar-thumb { background-color: rgb(var(--ink) / 0.28); }
-:is(.beside aside:not(.library), .shelf)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: rgb(var(--ink) / 0.45); }
-@supports not selector(::-webkit-scrollbar) { :is(.beside aside:not(.library), .shelf) { scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.28) transparent; } }
+:is(.beside aside:not(.library), .shelf, .starters)::-webkit-scrollbar { width: var(--gutter); }
+:is(.beside aside:not(.library), .shelf, .starters)::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 7px; background: rgb(var(--ink) / 0.16) content-box; }
+:is(.beside aside:not(.library), .shelf, .starters):hover::-webkit-scrollbar-thumb { background-color: rgb(var(--ink) / 0.28); }
+:is(.beside aside:not(.library), .shelf, .starters)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: rgb(var(--ink) / 0.45); }
+@supports not selector(::-webkit-scrollbar) { :is(.beside aside:not(.library), .shelf, .starters) { scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.28) transparent; } }
 /* While there is more below, the cards fade out there, but the bar doesn't. */
 @property --fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @keyframes fade-out { from, 92% { --fade: 48px; } to { --fade: 0px; } }
 @supports (animation-timeline: scroll()) {
-  :is(.beside aside:not(.library), .shelf) { mask: linear-gradient(#000 calc(100% - var(--fade)), transparent) 0 0 / calc(100% - var(--gutter)) 100% no-repeat, linear-gradient(#000, #000) 100% 0 / var(--gutter) 100% no-repeat; animation: fade-out linear both; animation-timeline: scroll(self); }
+  :is(.beside aside:not(.library), .shelf, .starters) { mask: linear-gradient(#000 calc(100% - var(--fade)), transparent) 0 0 / calc(100% - var(--gutter)) 100% no-repeat, linear-gradient(#000, #000) 100% 0 / var(--gutter) 100% no-repeat; animation: fade-out linear both; animation-timeline: scroll(self); }
 }
 .beside details + details { margin-top: 10px; }
 /* It stays above its cards. Behind its round corners is the page. */
@@ -546,7 +546,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .stats li { padding: 12px 10px 12px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .stats b { display: block; color: var(--text); font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
 .stats small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
-.templates { display: grid; gap: 10px; }
+.templates { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .templates button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 14px 10px 10px; border: 0; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .templates button:focus-visible { outline-offset: -2px; }
 .templates [aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -561,6 +561,15 @@ h1 + .claimed { width: 24px; height: 24px; }
 .sketch .title { width: 60%; height: 4px; background: rgb(var(--ink) / 0.55); }
 .sketch .big { height: 13px; border-radius: 3px; background: var(--accent); opacity: 0.75; }
 .sketch .pair { height: 8px; background: linear-gradient(90deg, var(--accent) calc(50% - 1px), transparent 0 calc(50% + 1px), var(--accent) 0); opacity: 0.75; }
+/* With the card of its theme, as wide as there is room for. */
+.sketch.page { width: auto; height: auto; gap: 5px; padding: 8px; }
+.page .title { width: 40%; }
+.page .short { width: 70%; }
+.page img { display: block; width: 100%; height: auto; border-radius: 4px; }
+.page .light, [data-theme="light"] .page .dark { display: none; }
+[data-theme="light"] .page .light { display: block; }
+.themes button { position: relative; flex-direction: column; align-items: stretch; gap: 10px; height: 100%; padding: 10px; }
+.themes .icon { position: absolute; top: 11px; right: 14px; }
 .add { position: absolute; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgb(var(--ink) / 0.08); cursor: pointer; }
 .earned .add { bottom: 5px; }
 .whole .add { bottom: 14px; }
@@ -583,13 +592,15 @@ h1 + .claimed { width: 24px; height: 24px; }
 [data-theme="light"] .readme .mini .light { display: block; }
 @media (width < 960px) {
   .beside { grid-template-columns: minmax(0, 1fr); }
-  :is(.beside aside:not(.library), .shelf) { position: static; max-height: none; margin-right: 0; overflow: visible; mask: none; animation: none; }
+  :is(.beside aside:not(.library), .shelf, .starters) { position: static; max-height: none; margin-right: 0; overflow: visible; mask: none; animation: none; }
   .beside summary { position: static; }
   .beside summary::before { content: none; }
   .stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
   .whole { grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); }
   .templates { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
   .beside .earned { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
+  /* In one row that scrolls, so that the cards after it aren't far away. */
+  .templates.themes { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 172px; padding-bottom: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 }
 /* A page of its own, about as wide as a README on GitHub. */
 .readme, .back:has(+ .readme) { width: 100%; max-width: 900px; margin-inline: auto; }
@@ -686,7 +697,9 @@ h1 + .claimed { width: 24px; height: 24px; }
 .tabs [aria-selected="true"] .icon { color: var(--accent); }
 .tabs button:has(.zero) { color: var(--faint); }
 .tab .zero { background: none; color: var(--faint); }
-.starters h2 { margin: 0 0 12px; padding: 0 4px; color: var(--text); font-size: 14px; font-weight: 600; line-height: 20px; }
+.starters h2 { margin-bottom: 12px; }
+.starters h3 { margin: 22px 0 12px; }
+.starters :is(h2, h3) { padding: 0 4px; color: var(--text); font-size: 14px; font-weight: 600; line-height: 20px; }
 .library .find { flex: none; margin: 10px 0 0; }
 .shelf { margin-top: 12px; }
 .none { padding: 28px 12px; color: var(--muted); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
@@ -702,16 +715,16 @@ h1 + .claimed { width: 24px; height: 24px; }
   main:has(> .studio) { display: flex; flex-direction: column; min-height: 0; max-width: none; margin: 0; }
   .back:has(+ .studio) { flex: none; margin: 0 0 8px; padding: 0 4px; }
   /* The title across, then the cards, the README and the templates. The page puts the README first, as on phones. */
-  .studio { flex: 1; grid-template: auto minmax(0, 1fr) / 260px minmax(0, 1fr) 104px; gap: 14px 20px; align-items: stretch; min-height: 0; }
+  .studio { flex: 1; grid-template: auto minmax(0, 1fr) / 260px minmax(0, 1fr) 116px; gap: 14px 20px; align-items: stretch; min-height: 0; }
   .studio > * { grid-row: 2; }
   .studio > .intro { grid-area: 1 / 1 / auto / -1; display: flex; align-items: baseline; gap: 14px; padding: 0 4px; }
   .intro h1 { flex: none; font-size: 22px; line-height: 30px; }
   .intro p { max-width: none; margin: 0; font-size: 13px; line-height: 20px; }
   .studio > aside { grid-column: 1; }
   .studio > .readme { grid-column: 2; }
-  .studio > .starters { grid-column: 3; overflow-y: auto; scrollbar-width: thin; }
+  .studio > .starters { grid-column: 3; }
   .starters button { position: relative; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px; }
-  .starters button > .icon { position: absolute; top: 12px; right: 12px; }
+  .templates:not(.themes) button > .icon { position: absolute; top: 12px; right: 12px; }
   .starters small { display: none; }
   /* As high as the bar of the editor. */
   .starters h2 { margin: 0; line-height: 49px; }

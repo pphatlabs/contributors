@@ -364,9 +364,37 @@ export const README_TEMPLATES = [
 ];
 
 /**
+ * A template for each of the big cards with a style of its own, by the card's name. A README on GitHub has no colors or
+ * fonts to pick, so the rest follows with emoji and the shape of its headings. The marks are for the greeting, about,
+ * achievements, repositories and contact.
+ * @typedef {{ card: ProfileCard, marks: [string, string, string, string, string], write?: (heading: string) => string, quote?: boolean, lines?: boolean }} ReadmeTheme
+ */
+const loud = (/** @type {string} */ text) => text.toUpperCase();
+/** @type {ReadmeTheme[]} */
+export const README_THEMES = [
+  { card: NEON, marks: ["⚡", "💡", "🏆", "🔌", "💌"] },
+  { card: CYBERPUNK, marks: ["🤖", "🧬", "🏆", "💾", "📡"], write: (text) => `\`${text.toLowerCase().replaceAll(" ", "_")}\`` },
+  { card: TACTILE, marks: ["🎛️", "🎚️", "🏅", "🧰", "☎️"] },
+  { card: DESK, marks: ["☕", "📝", "🏆", "📁", "📮"], quote: true },
+  { card: GLASS, marks: ["🫧", "💧", "💎", "🧊", "🔗"] },
+  { card: NEUBRUTALISM, marks: ["👋", "🟨", "🟥", "🟦", "🟩"], write: loud, lines: true },
+  { card: BLOCKS, marks: ["🧱", "🟦", "🟨", "🟥", "🟩"] },
+  { card: BENTO, marks: ["🍱", "🍙", "🍤", "🍣", "🍵"] },
+  { card: MAGAZINE, marks: ["📰", "", "", "", ""], write: (text) => `_${text}_`, quote: true, lines: true },
+  { card: RETRO, marks: ["🚀", "🪐", "🌟", "🛰️", "☎️"], quote: true },
+  { card: CHAOS, marks: ["🤪", "💅", "🔥", "🧃", "📣"], write: (text) => `${loud(text)}!!!` },
+  { card: PRODUCT, marks: ["📦", "📋", "🏅", "🔧", "🚚"], lines: true },
+  { card: RADAR, marks: ["📡", "👩‍🚀", "🎖️", "🛸", "📻"], lines: true },
+  { card: PIXEL, marks: ["🕹️", "👾", "🏆", "💾", "💬"], write: loud },
+  { card: DIAGRAM, marks: ["🔷", "🔹", "🔹", "🔹", "🔹"], write: (text) => `${text} →` },
+  { card: FLOW, marks: ["🌊", "💧", "🐚", "🚣", "⚓"] },
+  { card: ISOMETRIC, marks: ["🏙️", "🏠", "🏆", "🏗️", "📫"] },
+];
+
+/**
  * What to paste into a GitHub profile README, in Markdown. GitHub picks the version of the cards for its own mode.
  * @param {UserDetail} user
- * @param {TemplateId} [template]
+ * @param {string} [template] One of README_TEMPLATES, or the card of one of README_THEMES.
  */
 export function readmeCode(user, template = "full") {
   const { greeting, about, facts, numbers, achievements, repos, contact } = readmeView(user);
@@ -376,10 +404,10 @@ export function readmeCode(user, template = "full") {
   const cards = (/** @type {{ id: string, label: string }[]} */ list) => list.map((card) => smallCardCode(login, card)).join("\n");
   const hello = `# ${greeting}`;
   const big = cardCode(login);
-  const repositories = repos.list.length
-    ? [`## ${repos.heading}`, bullets(repos.list.map((repo) => `${mdLink(`**${repo.name}**`, repo.url)}${repo.description ? `: ${repo.description}` : ""} · ${repo.about}`))]
-    : [];
-  const links = [`## ${contact.heading}`, contact.links.map((link) => mdLink(link.label, link.url)).join(" · ")];
+  const repoList = bullets(repos.list.map((repo) => `${mdLink(`**${repo.name}**`, repo.url)}${repo.description ? `: ${repo.description}` : ""} · ${repo.about}`));
+  const repositories = repos.list.length ? [`## ${repos.heading}`, repoList] : [];
+  const linkList = contact.links.map((link) => mdLink(link.label, link.url)).join(" · ");
+  const links = [`## ${contact.heading}`, linkList];
   const badges = badgesOf(user);
   const parts = {
     full: () => [
@@ -393,7 +421,16 @@ export function readmeCode(user, template = "full") {
     stats: () => [hello, about.text, `## ${numbers.heading}`, cards([...statsOf(user)].sort((a, b) => Number(a.wide ?? false) - Number(b.wide ?? false))), ...links],
     showcase: () => [hello, about.text, big, ...(badges.length ? [`## ${achievements.heading}`, cards(badges)] : []), ...repositories, ...links],
   };
-  return parts[template]().join("\n\n");
+  if (template in parts) return parts[/** @type {TemplateId} */ (template)]().join("\n\n");
+  const { card, marks, write = String, quote, lines } = README_THEMES.find((theme) => theme.card.id === template) ?? README_THEMES[0];
+  const sections = [
+    [about.heading, `${quote ? about.text.replace(/^/gm, "> ") : about.text}\n\n${bullets(facts)}`],
+    [achievements.heading, bullets(achievements.list)],
+    [repos.heading, repoList],
+    [contact.heading, linkList],
+  ].map(([heading, text], i) => text && `## ${`${marks[i + 1]} ${write(heading)}`.trim()}\n\n${text}`).filter(Boolean);
+  // The card has the numbers, and unlike text, it keeps them up to date.
+  return [`# ${marks[0]} ${greeting}`, cardCode(login, card), sections.join(lines ? "\n\n---\n\n" : "\n\n")].join("\n\n");
 }
 
 /**
