@@ -86,7 +86,7 @@ function nearbyOf(all: Entry[], githubId: number, country: string | null): UserD
 	};
 }
 
-type Row = Omit<Snapshot, "years" | "days"> & { country: string | null; years: string; days: string; refreshed_at: number };
+type Row = Omit<Snapshot, "years" | "days" | "top_repos" | "socials"> & { country: string | null; years: string; days: string; top_repos: string; socials: string; refreshed_at: number };
 
 // After a rename someone else can take the old name; the entry checked last is the right one.
 const byLogin = "WHERE login = ? COLLATE NOCASE ORDER BY refreshed_at DESC LIMIT 1";
@@ -161,6 +161,8 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		website: row.website,
 		followers: row.followers,
 		repos: row.repos,
+		top_repos: JSON.parse(row.top_repos),
+		socials: JSON.parse(row.socials),
 		joined_at: row.joined_at,
 		refreshed_at: row.refreshed_at,
 		tracked: all.length,
@@ -191,7 +193,7 @@ export class Removed extends Error {}
 /** Checks for that in the same step as it writes, so that a refresh under way can't bring back who has just left. */
 async function save(db: D1Database, user: Snapshot) {
 	const now = Date.now();
-	const columns = [...COLUMNS, "country", "years", "days", "added_at", "refreshed_at", "checked_at"];
+	const columns = [...COLUMNS, "country", "years", "days", "top_repos", "socials", "added_at", "refreshed_at", "checked_at"];
 	const { meta } = await db
 		.prepare(
 			`INSERT INTO users (${columns.join(", ")}) SELECT ${columns.map(() => "?").join(", ")}
@@ -201,7 +203,7 @@ async function save(db: D1Database, user: Snapshot) {
 				.map((column) => `${column} = excluded.${column}`)
 				.join(", ")}`,
 		)
-		.bind(...COLUMNS.map((column) => user[column]), countryOf(user.location), JSON.stringify(user.years), JSON.stringify(user.days), now, now, now, user.github_id)
+		.bind(...COLUMNS.map((column) => user[column]), countryOf(user.location), JSON.stringify(user.years), JSON.stringify(user.days), JSON.stringify(user.top_repos), JSON.stringify(user.socials), now, now, now, user.github_id)
 		.run();
 	if (!meta.changes) throw new Removed(user.login);
 }

@@ -54,6 +54,22 @@ export interface RankDay {
 /** How often someone was in the top 10 when a day, week, month or year ended, and their best rank then. */
 export type Finishes = Record<Exclude<Period, "total">, { count: number; best: number | null }>;
 
+/** One of someone's own public repositories, for their profile README. */
+export interface Repo {
+	name: string;
+	url: string;
+	description: string | null;
+	stars: number;
+	language: string | null;
+}
+
+/** A social account on someone's GitHub profile. `provider` is GitHub's, such as "TWITTER", "LINKEDIN" or "GENERIC". */
+export interface Social {
+	provider: string;
+	name: string;
+	url: string;
+}
+
 /** `GET /api/users/:login` */
 export interface UserDetail extends Person {
 	role: Role | null;
@@ -64,6 +80,9 @@ export interface UserDetail extends Person {
 	website: string | null;
 	followers: number;
 	repos: number;
+	/** The most stars first, at most 4. Empty until the profile refreshes after they were first stored. */
+	top_repos: Repo[];
+	socials: Social[];
 	joined_at: string;
 	refreshed_at: number;
 	tracked: number;

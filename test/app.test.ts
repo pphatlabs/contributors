@@ -16,6 +16,8 @@ interface Account {
 	days?: number[];
 	years?: Record<number, number>;
 	location?: string;
+	/** What GitHub answers for the top repositories and social accounts. */
+	extra?: Record<string, unknown>;
 }
 
 const YEAR = new Date().getUTCFullYear();
@@ -71,6 +73,7 @@ function github(url: RequestInfo | URL, init?: RequestInit) {
 			contributionYears: Object.keys(years).map(Number).reverse(),
 			contributionCalendar: { totalContributions: counts.reduce((a, b) => a + b, 0), weeks: [{ contributionDays }] },
 		},
+		...account.extra,
 	};
 	for (const [, year] of query.matchAll(/y(\d{4}):/g)) user[`y${year}`] = { contributionCalendar: { totalContributions: years[Number(year)] ?? 0 } };
 	return Promise.resolve(Response.json({ data: { user, node: user } }));
@@ -156,7 +159,7 @@ describe("saving database reads", () => {
 		accounts = [{ id: 1, login: "ann", days: [1] }];
 		await submit("ann");
 		await get("/api/users");
-		await env.DB.prepare("INSERT INTO users SELECT 2, 'n2', 'bob', name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0 FROM users").run();
+		await env.DB.prepare("INSERT INTO users SELECT 2, 'n2', 'bob', name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials FROM users").run();
 		const user: any = await (await ask("/api/users/bob")).json();
 		expect([user.tracked, user.periods[0].rank]).toEqual([2, 2]);
 	});
@@ -279,7 +282,7 @@ describe("leaderboard", () => {
 	});
 
 	it("pages through everyone", async () => {
-		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0 FROM users WHERE github_id = 1").bind(i).run();
+		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials FROM users WHERE github_id = 1").bind(i).run();
 		const [first, second, past] = [await get("/api/users?page=1"), await get("/api/users?page=2"), await get("/api/users?page=9")];
 		expect(first.matches).toBe(29);
 		expect(new Set([...logins(first), ...logins(second)]).size).toBe(29);
@@ -656,7 +659,7 @@ describe("pages", () => {
 
 	it("renders the podium on page 1 and paginates with crawlable links", async () => {
 		for (let i = 0; i < 26; i++)
-			await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 1, 0, 0, 0, years, 0, days, 0, refreshed_at, 0, country, 0 FROM users WHERE github_id = 1")
+			await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 1, 0, 0, 0, years, 0, days, 0, refreshed_at, 0, country, 0, top_repos, socials FROM users WHERE github_id = 1")
 				.bind(i)
 				.run();
 		const first = await read("/");
@@ -1364,8 +1367,19 @@ describe("badges for READMEs", () => {
 	});
 
 	it("draws a card for a profile README in GitHub's dark and light modes, and offers its code", async () => {
-		accounts = [{ id: 1, login: "ann", days: [5, 7], location: "Phnom Penh, Cambodia" }, { id: 2, login: "bob", days: [1200], years: { [YEAR]: 1200 } }];
+		const repo = (name: string, stars: number) => ({ name, url: `https://github.com/ann/${name}`, description: `About ${name}`, stargazerCount: stars, primaryLanguage: { name: "Go" } });
+		const extra = {
+			// The profile README itself, then more than fit.
+			top: { nodes: [repo("Ann", 90), repo("one", 50), repo("two", 40), repo("three", 30), repo("four", 20)] },
+			socialAccounts: { nodes: [{ provider: "LINKEDIN", displayName: "ann", url: "https://www.linkedin.com/in/ann" }] },
+		};
+		accounts = [{ id: 1, login: "ann", days: [5, 7], location: "Phnom Penh, Cambodia", extra }, { id: 2, login: "bob", days: [1200], years: { [YEAR]: 1200 } }];
 		for (const { login } of accounts) await submit(login);
+		expect(await get("/api/users/ann")).toMatchObject({
+			top_repos: ["one", "two", "three", "four"].map((name) => ({ name, url: `https://github.com/ann/${name}`, description: `About ${name}`, language: "Go" })),
+			socials: [{ provider: "LINKEDIN", name: "ann", url: "https://www.linkedin.com/in/ann" }],
+		});
+		expect((await get("/api/users/bob")).top_repos).toEqual([]);
 		const response = await send("/users/ann/card.svg?theme=light");
 		expect(response.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
 		expect(response.headers.get("Content-Security-Policy")).toBe("default-src 'none'; img-src data:; style-src 'unsafe-inline'");
@@ -1386,5 +1400,9 @@ describe("badges for READMEs", () => {
 		expect(page).toContain("<h2>README for your profile</h2>");
 		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
+		// The preview has the same sections as the code.
+		expect(page).toContain('<p class="h2">Top repositories</p><ul><li><a href="https://github.com/ann/one" rel="noopener"><b>one</b></a>: About one · ★ 50 · Go</li>');
+		expect(page).toContain('<a href="https://www.linkedin.com/in/ann" rel="noopener nofollow ugc">LinkedIn</a>');
+		expect(page).toContain("## Contact\n\n[GitHub](https://github.com/ann) · [LinkedIn](https://www.linkedin.com/in/ann)");
 	});
 });

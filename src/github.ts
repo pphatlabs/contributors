@@ -1,3 +1,5 @@
+import type { Repo, Social } from "./api";
+
 export interface Snapshot {
 	github_id: number;
 	node_id: string;
@@ -10,6 +12,8 @@ export interface Snapshot {
 	website: string | null;
 	followers: number;
 	repos: number;
+	top_repos: Repo[];
+	socials: Social[];
 	joined_at: string;
 	c_24h: number;
 	c_7d: number;
@@ -42,6 +46,8 @@ interface GitHubUser {
 	createdAt: string;
 	followers: { totalCount: number };
 	repositories: { totalCount: number };
+	top?: { nodes: { name: string; url: string; description: string | null; stargazerCount: number; primaryLanguage: { name: string } | null }[] };
+	socialAccounts?: { nodes: { provider: string; displayName: string; url: string }[] };
 	contributionsCollection: {
 		contributionYears: number[];
 		contributionCalendar: {
@@ -107,6 +113,10 @@ export async function fetchUser(
 		id databaseId login name avatarUrl bio company location websiteUrl createdAt
 		followers { totalCount }
 		repositories(ownerAffiliations: OWNER, privacy: PUBLIC) { totalCount }
+		top: repositories(first: 5, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, orderBy: { field: STARGAZERS, direction: DESC }) {
+			nodes { name url description stargazerCount primaryLanguage { name } }
+		}
+		socialAccounts(first: 10) { nodes { provider displayName url } }
 		contributionsCollection {
 			contributionYears
 			contributionCalendar { totalContributions weeks { contributionDays { date contributionCount } } }
@@ -152,6 +162,12 @@ export async function fetchUser(
 		website: user.websiteUrl || null,
 		followers: user.followers.totalCount,
 		repos: user.repositories.totalCount,
+		// The one named after them is the profile README itself.
+		top_repos: (user.top?.nodes ?? [])
+			.filter((repo) => repo.name.toLowerCase() !== user.login.toLowerCase())
+			.slice(0, 4)
+			.map((repo) => ({ name: repo.name, url: repo.url, description: repo.description || null, stars: repo.stargazerCount, language: repo.primaryLanguage?.name ?? null })),
+		socials: (user.socialAccounts?.nodes ?? []).map((account) => ({ provider: account.provider, name: account.displayName, url: account.url })),
 		joined_at: user.createdAt,
 		c_24h: last(1),
 		c_7d: last(7),

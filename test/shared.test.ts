@@ -70,17 +70,46 @@ describe("what the Worker and the browser share", () => {
 		expect(crown([0, 1])).toBeUndefined();
 	});
 
-	it("writes the README code, with a version of the card for each of GitHub's modes", () => {
-		expect(readmeCode({ login: "ann" })).toBe(
+	it("writes the README code: about me, the card in each of GitHub's modes, top repositories and contact links", () => {
+		const ann = {
+			login: "ann", name: "  Ann Lee ", bio: "Builds compilers.", company: null, location: "Phnom Penh", website: "ann.dev",
+			top_repos: [
+				{ name: "lexer", url: "https://github.com/ann/lexer", description: "A lexer,\n  fast", stars: 1234, language: "Rust" },
+				{ name: "notes", url: "https://github.com/ann/notes", description: null, stars: 0, language: null },
+			],
+			socials: [
+				{ provider: "TWITTER", name: "@ann", url: "https://twitter.com/ann" },
+				// Already there as the website, not a web address, and a kind with no name of its own.
+				{ provider: "GENERIC", name: "ann.dev", url: "http://www.ann.dev" },
+				{ provider: "GENERIC", name: "x", url: "javascript:alert(1)" },
+				{ provider: "GENERIC", name: "Blog", url: "https://www.blog.example/a_(b)" },
+			],
+		};
+		expect(readmeCode(ann)).toBe(
 			[
-				'<a href="https://topcontributor.dev/users/ann">',
-				"  <picture>",
-				'    <source media="(prefers-color-scheme: dark)" srcset="https://topcontributor.dev/users/ann/card.svg?theme=dark">',
-				'    <img alt="@ann on TopContributor: ranks, contributions, streak and achievements" src="https://topcontributor.dev/users/ann/card.svg?theme=light">',
-				"  </picture>",
-				"</a>",
-			].join("\n"),
+				"# Hi, I’m Ann Lee",
+				"## About me",
+				"Builds compilers.",
+				"- Based in Phnom Penh",
+				[
+					'<a href="https://topcontributor.dev/users/ann">',
+					"  <picture>",
+					'    <source media="(prefers-color-scheme: dark)" srcset="https://topcontributor.dev/users/ann/card.svg?theme=dark">',
+					'    <img alt="@ann on TopContributor: ranks, contributions, streak and achievements" src="https://topcontributor.dev/users/ann/card.svg?theme=light">',
+					"  </picture>",
+					"</a>",
+				].join("\n"),
+				"## Top repositories",
+				"- [**lexer**](https://github.com/ann/lexer): A lexer, fast · ★ 1,234 · Rust\n- [**notes**](https://github.com/ann/notes) · ★ 0",
+				"## Contact",
+				"[GitHub](https://github.com/ann) · [Website](https://ann.dev/) · [X](https://twitter.com/ann) · [blog.example/a_(b)](https://www.blog.example/a_%28b%29)",
+			].join("\n\n"),
 		);
+		// Without a bio, a line to replace, and without repositories, no such section.
+		const bare = readmeCode({ login: "bob", name: null, bio: " ", company: "@acme", location: null, website: null, top_repos: [], socials: [] });
+		expect(bare).toMatch(/^# Hi, I’m bob\n\n## About me\n\nWrite a few lines about yourself here\.\n\n- Works at @acme\n\n<a /);
+		expect(bare).not.toContain("## Top repositories");
+		expect(bare).toMatch(/## Contact\n\n\[GitHub\]\(https:\/\/github\.com\/bob\)$/);
 	});
 
 	it("adds up days by UTC month", () => {
