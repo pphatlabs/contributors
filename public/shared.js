@@ -186,11 +186,16 @@ export const medalCount = (badges) =>
 export const HOME = "https://topcontributor.dev";
 
 export const README_TITLE = "README for your profile";
-export const README_TEXT = "Copy this into your GitHub profile README and make it your own. The card updates by itself, follows GitHub’s light or dark mode, and links to this page.";
+export const README_TEXT = "Make it your own, then copy it into your GitHub profile README. The card updates by itself, follows GitHub’s light or dark mode, and links to this page.";
 /** The code to copy, and what it looks like. Tabs in the browser, one under the other without scripts. */
 export const README_TABS = { code: "README", preview: "Preview" };
+/** What the preview, drawn by markdownView, leaves out. */
+export const README_LIMITS = "Tables, HTML and images from other sites only show on GitHub.";
 /** In place of a bio, for them to replace. */
 export const README_ABOUT = "Write a few lines about yourself here.";
+
+/** For the metals of the badges, as Markdown has no icons of ours. @type {Record<string, string>} */
+const EMOJI = { gold: "🥇", silver: "🥈", bronze: "🥉", rose: "💖", violet: "⭐" };
 
 /** GitHub's names for the kinds of social account, as people know them. Others show their address. */
 const SOCIALS = /** @type {Record<string, string>} */ ({
@@ -199,10 +204,10 @@ const SOCIALS = /** @type {Record<string, string>} */ ({
 });
 
 /**
- * What a profile README says, for its code and for the preview of it.
- * @param {Pick<UserDetail, "login" | "name" | "bio" | "company" | "location" | "website" | "top_repos" | "socials">} user
+ * What a profile README says.
+ * @param {UserDetail} user
  */
-export function readmeView(user) {
+function readmeView(user) {
   /** @type {{ label: string, url: string }[]} */
   const links = [{ label: "GitHub", url: `https://github.com/${user.login}` }];
   // Such as "t.me/ann", for the same address over http and https, and with or without "www." or a last "/".
@@ -215,12 +220,35 @@ export function readmeView(user) {
     const link = safeLink(url);
     if (link) add(SOCIALS[provider] ?? short(link), link);
   }
+  const { badges, years, place } = userView(user);
+  const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+  const [year, total] = [of("1y"), of("total")];
+  const languages = [...new Set(user.top_repos.flatMap((repo) => repo.language ?? []))];
+  const best = years.reduce((a, b) => (b.count > a.count ? b : a), { name: "", count: 0 });
+  // Until every year is counted, neither the total nor the best year is known.
+  const known = !user.missing_years;
   return {
     greeting: `Hi, I’m ${user.name?.trim() || user.login}`,
-    about: { heading: "About me", text: user.bio?.trim() || README_ABOUT, missing: !user.bio?.trim() },
-    facts: [user.company?.trim() && `Works at ${user.company.trim()}`, user.location?.trim() && `Based in ${user.location.trim()}`].filter(
-      /** @returns {fact is string} */ (fact) => !!fact,
-    ),
+    about: { heading: "About me", text: user.bio?.trim() || README_ABOUT },
+    facts: [
+      user.company?.trim() && `Works at ${user.company.trim()}`,
+      user.location?.trim() && `Based in ${user.location.trim()}`,
+      `On GitHub since ${day(user.joined_at, { month: "long", year: "numeric" })}`,
+      languages.length > 0 && `Languages: ${languages.join(", ")}`,
+    ].flatMap((fact) => fact || []),
+    // They don't update by themselves as the card does, so they come with their date.
+    numbers: {
+      heading: "GitHub in numbers",
+      list: [
+        total.count > 0 && `${known ? "" : "At least "}**${number(total.count)}** ${total.count === 1 ? "contribution" : "contributions"} in total, **${number(year.count)}** in the past year`,
+        known && best.count > 0 && `Best year: **${best.name}**, with ${plural(best.count, "contribution")}`,
+        year.count > 0 && `Longest streak in the past year: **${plural(longestStreak(user.days.counts), "day")}**`,
+        year.count > 0 && `Rank **${number(year.rank)}** of ${number(user.tracked)} on TopContributor${place && user.country_rank ? `, and **${number(user.country_rank)}** of ${number(user.country_tracked)} in ${place}` : ""}`,
+        `**${number(user.repos)}** ${user.repos === 1 ? "public repository" : "public repositories"} and **${number(user.followers)}** ${user.followers === 1 ? "follower" : "followers"}`,
+      ].flatMap((line) => line || []),
+      date: `As of ${day(user.refreshed_at, { day: "numeric", month: "long", year: "numeric" })}`,
+    },
+    achievements: { heading: "Achievements", list: badges.map(({ metal, name, note }) => `${EMOJI[metal]} **${name}**: ${note}`) },
     repos: {
       heading: "Top repositories",
       list: user.top_repos.flatMap((repo) => {
@@ -241,16 +269,17 @@ export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=
 export const CARD_SIZE = { width: 860, height: 368 };
 /**
  * What to paste into a GitHub profile README, in Markdown. GitHub picks the version of the card for its own mode.
- * @param {Parameters<typeof readmeView>[0]} user
+ * @param {UserDetail} user
  */
 export function readmeCode(user) {
-  const { greeting, about, facts, repos, contact } = readmeView(user);
+  const { greeting, about, facts, numbers, achievements, repos, contact } = readmeView(user);
   const { login } = user;
+  const bullets = (/** @type {string[]} */ lines) => lines.map((line) => `- ${line}`).join("\n");
   return [
     `# ${greeting}`,
     `## ${about.heading}`,
     about.text,
-    ...(facts.length ? [facts.map((fact) => `- ${fact}`).join("\n")] : []),
+    bullets(facts),
     [
       `<a href="${HOME}${userPath(login)}">`,
       "  <picture>",
@@ -259,12 +288,197 @@ export function readmeCode(user) {
       "  </picture>",
       "</a>",
     ].join("\n"),
+    `## ${numbers.heading}`,
+    bullets(numbers.list),
+    `_${numbers.date}_`,
+    ...(achievements.list.length ? [`## ${achievements.heading}`, bullets(achievements.list)] : []),
     ...(repos.list.length
-      ? [`## ${repos.heading}`, repos.list.map((repo) => `- ${mdLink(`**${repo.name}**`, repo.url)}${repo.description ? `: ${repo.description}` : ""} · ${repo.about}`).join("\n")]
+      ? [`## ${repos.heading}`, bullets(repos.list.map((repo) => `${mdLink(`**${repo.name}**`, repo.url)}${repo.description ? `: ${repo.description}` : ""} · ${repo.about}`))]
       : []),
     `## ${contact.heading}`,
     contact.links.map((link) => mdLink(link.label, link.url)).join(" · "),
   ].join("\n\n");
+}
+
+/**
+ * An element of the preview, for the Worker and the browser to each draw in their own way. The tags and attributes
+ * only ever come from the functions below, never from what someone typed.
+ * @typedef {string | { tag: string, props: Record<string, string | number>, children: MarkdownNode[] }} MarkdownNode
+ */
+/** @param {string} tag @param {Record<string, string | number>} props @param {MarkdownNode[]} children @returns {MarkdownNode} */
+const node = (tag, props = {}, children = []) => ({ tag, props, children });
+
+/** Deeper than this, it stays text: nobody means to, and it could go on until the browser gives up. */
+const DEEPEST = 8;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const HEADING = /^ {0,3}(#{1,6})(?:\s+(.*))?$/;
+const RULE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
+const QUOTE = /^ {0,3}> ?/;
+const ITEM = /^( *)([-*+]|\d{1,9}[.)])( +|$)/;
+const HTML = /^ {0,3}<(?!https?:)[a-z/!]/i;
+/** What ends a paragraph without an empty line. @param {string} line */
+const startsBlock = (line) => [FENCE, HEADING, RULE, QUOTE, ITEM, HTML].some((start) => start.test(line));
+
+/** Drawn like GitHub's headings. Not real ones, so that the page keeps its own outline. @param {number} level @param {string} text @param {number} depth */
+const heading = (level, text, depth) => node("p", { class: `h${Math.min(level, 3)}` }, inline(text, depth));
+
+/**
+ * The Markdown that people write in a README, as elements. It covers the common part of what GitHub does.
+ * @param {string} text
+ * @returns {MarkdownNode[]}
+ */
+export function markdownView(text, depth = 0) {
+  const lines = text.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n");
+  if (depth > DEEPEST) return [text];
+  /** @type {MarkdownNode[]} */
+  const nodes = [];
+  let i = 0;
+  /** The lines from here on, until one that doesn't fit. @param {(line: string) => boolean} fits */
+  const take = (fits) => {
+    const from = i;
+    while (i < lines.length && fits(lines[i])) i++;
+    return lines.slice(from, i);
+  };
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+    const fence = FENCE.exec(line)?.[1];
+    if (fence) {
+      i++;
+      const code = take((one) => !(one.trim().startsWith(fence) && !one.trim().replaceAll(fence[0], "")));
+      i++;
+      nodes.push(node("pre", {}, [node("code", {}, [code.join("\n")])]));
+      continue;
+    }
+    const title = HEADING.exec(line);
+    if (title) {
+      i++;
+      nodes.push(heading(title[1].length, (title[2] ?? "").replace(/(^|\s)#+\s*$/, ""), depth));
+    } else if (RULE.test(line)) {
+      i++;
+      nodes.push(node("hr"));
+    } else if (QUOTE.test(line)) {
+      nodes.push(node("blockquote", {}, markdownView(take((one) => QUOTE.test(one)).map((one) => one.replace(QUOTE, "")).join("\n"), depth + 1)));
+    } else if (ITEM.test(line)) {
+      nodes.push(list());
+    } else if (HTML.test(line)) {
+      const html = take((one) => !!one.trim()).join("\n");
+      const card = CARD.exec(html)?.[1];
+      const children = card ? [] : inline(html, depth);
+      if (card) nodes.push(cardView(card));
+      else if (children.some((child) => typeof child !== "string" || child.trim())) nodes.push(node("p", {}, children));
+    } else {
+      i++;
+      const text = [line, ...take((one) => !!one.trim() && !startsBlock(one) && !UNDERLINE.test(one))].join("\n").trim();
+      const under = UNDERLINE.exec(lines[i] ?? "")?.[1];
+      if (under) i++;
+      nodes.push(under ? heading(under[0] === "=" ? 1 : 2, text, depth) : node("p", text === README_ABOUT ? { class: "missing" } : {}, inline(text, depth)));
+    }
+  }
+  return nodes;
+
+  function list() {
+    const first = /** @type {RegExpExecArray} */ (ITEM.exec(lines[i]));
+    const [margin, ordered] = [first[1].length, /\d/.test(first[2])];
+    /** @type {string[][]} */
+    const items = [];
+    let width = 0;
+    for (; i < lines.length; i++) {
+      const line = lines[i];
+      const item = ITEM.exec(line);
+      const indent = line.length - line.trimStart().length;
+      if (item && !RULE.test(line) && indent < (items.length ? width : Infinity)) {
+        if (indent < margin || /\d/.test(item[2]) !== ordered) break;
+        width = item[0].length;
+        items.push([line.slice(width)]);
+      } else if (!line.trim()) {
+        // An empty line only belongs to the list if more of it follows.
+        const next = lines.slice(i + 1).find((one) => one.trim());
+        if (next === undefined || !(ITEM.test(next) || next.startsWith(" ".repeat(width)))) break;
+        items[items.length - 1].push("");
+      } else if (indent >= width) items[items.length - 1].push(line.slice(width));
+      else if (lines[i - 1].trim() && !startsBlock(line)) items[items.length - 1].push(line.trimStart());
+      else break;
+    }
+    return node(ordered ? "ol" : "ul", ordered ? { start: parseInt(first[2], 10) } : {}, items.map((item) => {
+      const text = item.join("\n").replace(/^\[([ x])\] /i, (_, done) => (done === " " ? "☐ " : "☑ "));
+      const [start, ...rest] = markdownView(text, depth + 1);
+      // The first paragraph goes right after the bullet.
+      const words = typeof start === "object" && start.tag === "p" && !String(start.props.class ?? "").startsWith("h") ? start.children : start === undefined ? [] : [start];
+      return node("li", {}, [...words, ...rest]);
+    }));
+  }
+}
+
+/** Under a line of text, it makes that a heading. */
+const UNDERLINE = /^ {0,3}(=+|-+) *$/;
+/** The address of a card from this site. */
+const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/card\.svg/;
+
+/** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login */
+const cardView = (login) =>
+  node("a", { class: "preview", href: userPath(login), "aria-label": `Card of @${login}` }, /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) =>
+    node("img", { class: theme, src: cardSvgPath(login, theme), alt: `Card of @${login} in ${theme} mode`, ...CARD_SIZE, loading: "lazy" })));
+
+/** An image that isn't ours can't load here, as the page only allows its own. Its description stands in for it. @param {string} alt */
+const imageView = (alt) => node("span", { class: "image" }, [alt.trim() || "Image"]);
+
+/** Each kind of thing within a line, by name. */
+const INLINE = new RegExp(
+  [
+    String.raw`\\(?<escaped>[!-/:-@[-\x60{-~])`,
+    String.raw`(?<ticks>\x60+)(?<code>[^\x60]|[^\x60][\s\S]*?[^\x60])\k<ticks>(?!\x60)`,
+    String.raw`!\[(?<alt>[^\]]*)\]\([^)]*\)`,
+    String.raw`\[(?<label>(?:\\.|!\[[^\]]*\]\([^)]*\)|[^\\[\]])+)\]\(\s*<?(?<url>[^\s)>]+)[^)]*\)`,
+    String.raw`<(?<auto>https?:[^\s<>]+)>`,
+    String.raw`<img\b(?<img>[^<>]*)>`,
+    String.raw`(?<br><br\s*/?>|(?: {2,}|\\)\n)`,
+    String.raw`(?<html><!--[\s\S]*?-->|</?[a-z][^<>]*>)`,
+    String.raw`\*\*(?=\S)(?<bold>[\s\S]*?\S)\*\*(?!\*)`,
+    String.raw`(?<![\p{L}\d_])__(?=\S)(?<bold2>[\s\S]*?\S)__(?![\p{L}\d_])`,
+    String.raw`~~(?=\S)(?<struck>[\s\S]*?\S)~~`,
+    String.raw`\*(?=[^\s*])(?<em>(?:\*\*[^*]+\*\*|[^*])*?[^\s*])\*(?!\*)`,
+    String.raw`(?<![\p{L}\d_])_(?=[^\s_])(?<em2>[^_]*[^\s_])_(?![\p{L}\d_])`,
+    String.raw`(?<bare>https?://[^\s<]*[^\s<?!.,:;*_~)"'])`,
+  ].join("|"),
+  "giu",
+);
+
+/** @param {string} text @param {number} depth @param {boolean} [linked] Within a link, where there can't be another. @returns {MarkdownNode[]} */
+function inline(text, depth, linked = false) {
+  if (depth > DEEPEST) return [text];
+  const within = (/** @type {string} */ text) => inline(text, depth + 1, linked);
+  /** Only to web addresses, and to mail. @param {string} url @param {MarkdownNode[]} children @returns {MarkdownNode[]} */
+  const link = (url, children) => {
+    const href = /^mailto:/i.test(url) ? url : /^https?:/i.test(url) ? safeLink(url) : null;
+    return href && !linked ? [node("a", { href, rel: "noopener nofollow ugc" }, children)] : children;
+  };
+  /** @type {MarkdownNode[]} */
+  const nodes = [];
+  let end = 0;
+  const plain = (/** @type {string} */ part) => part && nodes.push(part.replace(/\n/g, " "));
+  for (const match of text.matchAll(INLINE)) {
+    const is = /** @type {Record<string, string | undefined>} */ (match.groups);
+    plain(text.slice(end, match.index));
+    end = match.index + match[0].length;
+    const bold = is.bold ?? is.bold2;
+    const em = is.em ?? is.em2;
+    if (is.escaped) nodes.push(is.escaped);
+    else if (is.code) nodes.push(node("code", {}, [is.code.replace(/\n/g, " ").replace(/^ (.*\S.*) $/, "$1")]));
+    else if (is.alt !== undefined) nodes.push(imageView(is.alt));
+    else if (is.label && is.url) nodes.push(...link(is.url, inline(is.label, depth + 1, true)));
+    else if (is.auto ?? is.bare) nodes.push(...link(/** @type {string} */ (is.auto ?? is.bare), [/** @type {string} */ (is.auto ?? is.bare)]));
+    else if (is.img !== undefined) nodes.push(imageView(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(is.img)?.slice(1).find(Boolean) ?? ""));
+    else if (is.br) nodes.push(node("br"));
+    else if (bold) nodes.push(node("b", {}, within(bold)));
+    else if (is.struck) nodes.push(node("s", {}, within(is.struck)));
+    else if (em) nodes.push(node("em", {}, within(em)));
+  }
+  plain(text.slice(end));
+  return nodes;
 }
 
 /** @param {Days} days */

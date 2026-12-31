@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgesOf, bestRank, currentStreak, listPath, longestStreak, medalOf, monthsOf, rankNote, readmeCode, safeLink, userView } from "../public/shared.js";
+import { badgesOf, bestRank, currentStreak, listPath, longestStreak, markdownView, medalOf, monthsOf, rankNote, readmeCode, safeLink, userView } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -71,7 +71,14 @@ describe("what the Worker and the browser share", () => {
 	});
 
 	it("writes the README code: about me, the card in each of GitHub's modes, top repositories and contact links", () => {
+		const base = {
+			country: null, awards: [], followers: 1, repos: 12, tracked: 9, country_tracked: 0, country_rank: null, missing_years: 0, joined_at: "2020-02-01T00:00:00Z", refreshed_at: Date.UTC(2026, 11, 28),
+			years: {}, finishes: NO_FINISHES, days: { start: "2026-01-01", counts: [] as number[] }, nearby: { country: null, users: [] }, periods: [] as object[], company: null, location: null,
+		};
+		const codeOf = (user: object) => readmeCode({ ...base, ...user } as unknown as Parameters<typeof readmeCode>[0]);
 		const ann = {
+			years: { 2025: 1200, 2026: 300 }, days: { start: "2026-01-01", counts: [1, 2, 0, 3] }, country: "KH", country_rank: 1, country_tracked: 3,
+			periods: [{ period: "1y", count: 300, rank: 2 }, { period: "total", count: 1500, rank: 2 }],
 			login: "ann", name: "  Ann Lee ", bio: "Builds compilers.", company: null, location: "Phnom Penh", website: "ann.dev",
 			top_repos: [
 				{ name: "lexer", url: "https://github.com/ann/lexer", description: "A lexer,\n  fast", stars: 1234, language: "Rust" },
@@ -85,12 +92,12 @@ describe("what the Worker and the browser share", () => {
 				{ provider: "GENERIC", name: "Blog", url: "https://www.blog.example/a_(b)" },
 			],
 		};
-		expect(readmeCode(ann)).toBe(
+		expect(codeOf(ann)).toBe(
 			[
 				"# Hi, I’m Ann Lee",
 				"## About me",
 				"Builds compilers.",
-				"- Based in Phnom Penh",
+				"- Based in Phnom Penh\n- On GitHub since February 2020\n- Languages: Rust",
 				[
 					'<a href="https://topcontributor.dev/users/ann">',
 					"  <picture>",
@@ -99,6 +106,17 @@ describe("what the Worker and the browser share", () => {
 					"  </picture>",
 					"</a>",
 				].join("\n"),
+				"## GitHub in numbers",
+				[
+					"- **1,500** contributions in total, **300** in the past year",
+					"- Best year: **2025**, with 1,200 contributions",
+					"- Longest streak in the past year: **2 days**",
+					"- Rank **2** of 9 on TopContributor, and **1** of 3 in Cambodia",
+					"- **12** public repositories and **1** follower",
+				].join("\n"),
+				"_As of 28 December 2026_",
+				"## Achievements",
+				"- 🥉 **1K contributions**: 1,500 in total",
 				"## Top repositories",
 				"- [**lexer**](https://github.com/ann/lexer): A lexer, fast · ★ 1,234 · Rust\n- [**notes**](https://github.com/ann/notes) · ★ 0",
 				"## Contact",
@@ -106,10 +124,43 @@ describe("what the Worker and the browser share", () => {
 			].join("\n\n"),
 		);
 		// Without a bio, a line to replace, and without repositories, no such section.
-		const bare = readmeCode({ login: "bob", name: null, bio: " ", company: "@acme", location: null, website: null, top_repos: [], socials: [] });
-		expect(bare).toMatch(/^# Hi, I’m bob\n\n## About me\n\nWrite a few lines about yourself here\.\n\n- Works at @acme\n\n<a /);
+		const bare = codeOf({ login: "bob", name: null, bio: " ", company: "@acme", location: null, website: null, top_repos: [], socials: [] });
+		expect(bare).toMatch(/^# Hi, I’m bob\n\n## About me\n\nWrite a few lines about yourself here\.\n\n- Works at @acme\n- On GitHub since February 2020\n\n<a /);
 		expect(bare).not.toContain("## Top repositories");
+		expect(bare).not.toContain("## Achievements");
+		expect(bare).toContain("## GitHub in numbers\n\n- **12** public repositories and **1** follower\n\n_As of");
+		// Not every year is counted yet.
+		const partial = codeOf({ ...ann, missing_years: 2 });
+		expect(partial).toContain("- At least **1,500** contributions");
+		expect(partial).not.toContain("Best year");
 		expect(bare).toMatch(/## Contact\n\n\[GitHub\]\(https:\/\/github\.com\/bob\)$/);
+	});
+
+	// As the Worker and the browser draw it, without the escaping.
+	type Nodes = ReturnType<typeof markdownView>;
+	const drawn = (nodes: Nodes): string =>
+		nodes.map((node) => (typeof node === "string" ? node : `<${node.tag}${Object.entries(node.props).map(([name, value]) => ` ${name}=${value}`).join("")}>${drawn(node.children)}</${node.tag}>`)).join("");
+	const md = (text: string) => drawn(markdownView(text));
+
+	it("draws the Markdown of a README", () => {
+		expect(md("# One #\n## Two\n#### Four\nTitle\n===")).toBe("<p class=h1>One</p><p class=h2>Two</p><p class=h3>Four</p><p class=h1>Title</p>");
+		expect(md("a **b _c_** *d* ~~e~~ `**f**` snake_case_name 2 * 3 * 4\nnext  \nline")).toBe("<p>a <b>b <em>c</em></b> <em>d</em> <s>e</s> <code>**f**</code> snake_case_name 2 * 3 * 4 next<br></br>line</p>");
+		expect(md("- a\n- b\n  - c\n\n1. d\n2. e")).toBe("<ul><li>a</li><li>b<ul><li>c</li></ul></li></ul><ol start=1><li>d</li><li>e</li></ol>");
+		expect(md("- [x] done\n- [ ] todo\n\nafter")).toBe("<ul><li>☑ done</li><li>☐ todo</li></ul><p>after</p>");
+		expect(md("> quote\n> more\n\n---\n```js\n# no\n\n<b>\n```\nend")).toBe("<blockquote><p>quote more</p></blockquote><hr></hr><pre><code># no\n\n<b></code></pre><p>end</p>");
+		expect(md("\\*a\\* https://a.dev/b.")).toBe("<p>*a* <a href=https://a.dev/b rel=noopener nofollow ugc>https://a.dev/b</a>.</p>");
+		expect(md("")).toBe("");
+		// Never ends, or never closes.
+		for (const odd of ["-", "```", "#", ">", "1.", "- \n\n", "[a](", "**", "<", "  - a\n- b\n - c", "-\n-\n---"]) expect(() => md(odd)).not.toThrow();
+		expect(() => md(">".repeat(50_000))).not.toThrow();
+		expect(() => md("- ".repeat(5_000))).not.toThrow();
+	});
+
+	it("draws nothing that someone could run", () => {
+		expect(md("[a](javascript:alert(1)) [b](data:text/html,x) [c](//evil.example)")).not.toContain("<a");
+		expect(md('<script>alert(1)</script>\n\nx <img src=x onerror=alert(1) alt="Cat"> <b onclick=y>z</b>')).toBe("<p>alert(1)</p><p>x <span class=image>Cat</span> z</p>");
+		expect(md("[![Build](https://ci.example/b.svg)](https://ci.example)")).toBe("<p><a href=https://ci.example/ rel=noopener nofollow ugc><span class=image>Build</span></a></p>");
+		expect(md('<a href="x"><img src="https://topcontributor.dev/users/ann/card.svg?theme=dark"></a>')).toMatch(/^<a class=preview href=\/users\/ann [^<]*<img class=dark src=\/users\/ann\/card\.svg\?theme=dark /);
 	});
 
 	it("adds up days by UTC month", () => {
