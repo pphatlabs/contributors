@@ -245,7 +245,7 @@ export function readme(user) {
       badges.length > 0 && h("h2", {}, "Achievements"),
       badges.length > 0 && h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))),
       h("h2", {}, "Stats"),
-      h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", drags(card), h("b", {}, stat.name), h("small", {}, stat.note), card.button)))));
+      h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button)))));
 }
 
 /**

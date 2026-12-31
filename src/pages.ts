@@ -402,7 +402,7 @@ export async function readmePage(db: D1Database, login: string, segment: string)
 		...readmePageView(user),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(user.login)}">${user.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${README_CRUMB}</span></nav>
-<div class="beside">${readme}<aside aria-label="Cards for your README">${badges.length > 0 && html`<h2>Achievements</h2>${achievements(badges)}`}<h2>Stats</h2><ul class="stats">${statsOf(user).map(({ name, note }) => html`<li><b>${name}</b><small>${note}</small></li>`)}</ul></aside></div>`,
+<div class="beside">${readme}<aside aria-label="Cards for your README">${badges.length > 0 && html`<h2>Achievements</h2>${achievements(badges)}`}<h2>Stats</h2><ul class="stats">${statsOf(user).map(({ name, note, wide }) => html`<li${wide ? raw(' class="wide"') : ""}><b>${name}</b><small>${note}</small></li>`)}</ul></aside></div>`,
 	};
 }
 

@@ -497,8 +497,8 @@ h1 + .claimed { width: 24px; height: 24px; }
 .card:has(.earned) { margin-bottom: 24px; }
 /* The README, with cards to drag into it in a column to its right, and below it where there is no room. */
 .beside { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 28px; align-items: start; }
-/* It scrolls by itself, so that any card can be dragged to any place in the README. */
-.beside aside { position: sticky; top: 24px; max-height: calc(100dvh - 48px); overflow-y: auto; scrollbar-width: thin; }
+/* It scrolls by itself, so that any card can be dragged to any place in the README, and ends on the screen before the page has scrolled, too. */
+.beside aside { position: sticky; top: 24px; max-height: calc(100dvh - 124px); overflow-y: auto; scrollbar-width: thin; }
 .beside h2 { margin: 18px 0 8px; }
 .beside aside > .note { font-size: 12.5px; line-height: 18px; }
 /* Lying down: the medal, and the words beside it. */
@@ -521,7 +521,8 @@ h1 + .claimed { width: 24px; height: 24px; }
 .add { position: absolute; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgb(var(--ink) / 0.08); cursor: pointer; }
 .earned .add { bottom: 5px; }
 .stats .add { top: 8px; }
-.stats li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.stats :is(.wide, li:last-child:nth-child(even)) { grid-column: 1 / -1; }
+.stats .wide { padding-right: 44px; }
 .add .icon { grid-area: 1 / 1; width: 14px; height: 14px; color: var(--body); }
 .add[aria-pressed="true"] { background: var(--accent); }
 .add[aria-pressed="true"] .icon { color: var(--bg); }

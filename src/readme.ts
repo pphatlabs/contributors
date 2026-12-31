@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, number, plural, SMALL_CARD, statsOf, userView } from "../public/shared.js";
+import { ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, number, PERIODS, plural, SMALL_CARD, statsOf, userView, WIDE_CARD } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -147,10 +147,33 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 	return String(await frame(html`${header}${tilesSvg}${calendar}${achievements}`, label));
 }
 
+/** What the cards for people to place themselves are drawn on, lit in their color from the left. */
+async function smallFrame({ width, height }: { width: number; height: number }, t: (typeof THEMES)[Theme], [metal, deep, pale]: [string, string, string], label: string, inside: unknown): Promise<string> {
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="glow" cx="0" cy="0.5" r="0.75"><stop stop-color="${metal}" stop-opacity="0.2"/><stop offset="1" stop-color="${metal}" stop-opacity="0"/></radialGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><rect width="${width}" height="${height}" rx="18" fill="${t.bg}"/><rect width="${width}" height="${height}" rx="18" fill="url(#glow)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="17.5" fill="none" stroke="${t.line}"/>${inside}</svg>`);
+}
+
+/** Contributions and rank in every period. */
+function periodsCard(user: UserDetail, theme: Theme): Promise<string> {
+	const t = THEMES[theme];
+	const { width } = WIDE_CARD;
+	const [left, count, rank, right] = [20, 262, 356, width - 20];
+	const head = (x: number, text: string, end = true) => html`<text x="${x}" y="64" font-size="11" ${raw(end ? 'text-anchor="end"' : "")} fill="${t.muted}">${text}</text>`;
+	const rows = user.periods.map((place, i) => {
+		const y = 86 + i * 24;
+		const medal = METALS[medalOf(place) ?? ""];
+		// Everyone without contributions shares the last rank, which says nothing.
+		const ranked = place.count > 0;
+		return html`<rect x="${left}" y="${y - 16}" width="${width - 2 * left}" height="1" fill="${t.line}"/><text x="${left}" y="${y + 2}" font-size="13" fill="${t.body}">${PERIODS[place.period]}</text><g text-anchor="end"><text x="${count}" y="${y + 2}" font-size="14" font-weight="600" fill="${t.text}">${number(place.count)}</text><text x="${rank}" y="${y + 2}" font-size="14" font-weight="600" fill="${medal ? medal[theme === "light" ? 1 : 0] : ranked ? t.text : t.muted}">${ranked ? `#${number(place.rank)}` : "–"}</text><text x="${right}" y="${y + 2}" font-size="13" fill="${t.muted}">${ranked ? `Top ${Math.ceil((place.rank / user.tracked) * 100)}%` : "–"}</text></g>`;
+	});
+	const label = `Contribution stats of @${user.login}: ${user.periods.map(({ period, count, rank }) => `${PERIODS[period]} ${number(count)}${count > 0 ? `, rank ${number(rank)}` : ""}`).join("; ")}`;
+	return smallFrame(WIDE_CARD, t, [t.accent, t.accent, t.accent], label, html`<path d="${ICONS.commit}" transform="translate(${left} 17) scale(0.75)" fill="none" stroke="${t.accent}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="${left + 27}" y="31" font-size="15" font-weight="600" fill="${t.text}">Contribution stats</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${user.login}</text>${head(left, "Period", false)}${head(count, "Contributions")}${head(rank, "Rank")}${head(right, `Of ${plural(user.tracked, "user")}`)}${rows}`);
+}
+
 /** One achievement or number, for people to put where they like. An achievement that they no longer have says so, as a README would show a broken image otherwise. */
 export async function smallCard(db: D1Database, login: string, id: string, theme: Theme): Promise<string> {
-	const { width, height } = SMALL_CARD;
+	const { width } = SMALL_CARD;
 	const user = await getUser(db, login);
+	if (user && id === ALL_PERIODS) return periodsCard(user, theme);
 	const t = THEMES[theme];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
 	const stat = user && statsOf(user).find((one) => one.id === id);
@@ -164,5 +187,5 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 		? html`<polygon points="${hexagon(16, 24, 43, 48)}" fill="url(#m)"/><polygon points="${hexagon(20, 28.5, 35, 39)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, 27.5, 38, 0.83, "#ffffff")}<text x="${x}" y="${badge.next ? 32 : 38}" font-size="14" font-weight="600" fill="${t.text}">${clip(name, 21)}</text><text x="${x}" y="${badge.next ? 49 : 55}" font-size="12" fill="${t.muted}">${clip(note, 25)}</text>${badge.next && html`<rect x="${x}" y="59" width="${wide}" height="4" rx="2" fill="${t.line}"/><rect x="${x}" y="59" width="${Math.max(4, Math.round(wide * badge.next.share))}" height="4" rx="2" fill="${theme === "light" ? deep : metal}"/>`}<text x="${x}" y="${badge.next ? 79 : 74}" font-size="11" fill="${badge.next ? t.muted : theme === "light" ? deep : metal}">${clip(levelText(badge), 27)}</text>`
 		: html`<circle cx="37.5" cy="48" r="21.5" fill="${t.accent}" fill-opacity="0.14"/>${sign((stat && ICONS[stat.icon]) || ICONS.code!, 27.5, 38, 0.83, t.accent)}<text x="${x}" y="${stat ? 48 : 44}" font-size="${stat ? 24 : 14}" font-weight="600" fill="${t.text}">${clip(name, stat ? 12 : 20)}</text><text x="${x}" y="${stat ? 68 : 62}" font-size="12" fill="${t.muted}">${clip(note, 27)}</text>`;
 	const label = `${name}: ${note}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="glow" cx="0" cy="0.5" r="0.75"><stop stop-color="${metal}" stop-opacity="0.2"/><stop offset="1" stop-color="${metal}" stop-opacity="0"/></radialGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><rect width="${width}" height="${height}" rx="18" fill="${t.bg}"/><rect width="${width}" height="${height}" rx="18" fill="url(#glow)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="17.5" fill="none" stroke="${t.line}"/>${inside}</svg>`);
+	return smallFrame(SMALL_CARD, t, [metal, deep, pale], label, inside);
 }
