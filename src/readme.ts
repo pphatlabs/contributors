@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PROJECTS, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PRODUCT, PROJECTS, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -1044,6 +1044,81 @@ async function chaosCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .cut0 { font-family: Impact, "Arial Black", ${FONT}; } .cut1 { font-family: ${SERIF}; } .cut2 { font-family: "Comic Sans MS", "Marker Felt", ${FONT}; } .cut3 { font-family: ${MONO}; }`)}</style><defs>${c.blobs.map((color, i) => html`<radialGradient id="blob${i}"><stop stop-color="${color}" stop-opacity="${c.blob}"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`)}<linearGradient id="holo"><stop stop-color="#ff9ad5"/><stop offset="0.35" stop-color="#c5b3ff"/><stop offset="0.7" stop-color="#9af0ff"/><stop offset="1" stop-color="#e2ff8a"/></linearGradient><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="1.6" fill="${c.doodle}" fill-opacity="0.22"/></pattern><clipPath id="face"><rect x="${face.x - face.r}" y="${face.y - face.r}" width="${face.r * 2}" height="${face.r * 2}" rx="16"/></clipPath><clipPath id="bubble"><rect x="232" y="124" width="318" height="52"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="24"/></clipPath></defs><g clip-path="url(#card)">${back}${tape}${world}${portrait}${doodles}${person}${stickers}${popup}${medals}</g></svg>`);
 }
 
+/** The big card as a product shot: a box with the photo on it, a 3D column for each month, and the numbers as a spec sheet. All of it is flat shapes, seen from above at 30 degrees. */
+async function productCard(user: UserDetail, theme: Theme): Promise<string> {
+	const dark = theme === "dark";
+	const c = dark
+		? { wall: ["#2a3042", "#10121a"], text: "#ffffff", muted: "#a9afbf", line: "#343a4b", slab: ["#2b3142", "#363d52", "#444c64"], shade: 0.55, accent: "#6cb2ff" }
+		: { wall: ["#ffffff", "#dbe2ee"], text: "#141821", muted: "#5a6272", line: "#ccd4e2", slab: ["#c3ccdc", "#d6ddea", "#f3f6fb"], shade: 0.22, accent: "#1f66d6" };
+	const [blue, amber] = [["#1c56c4", "#2f74ea", "#7db2ff"], ["#c96a08", "#f08a1b", "#ffc46b"]];
+	const { width, height } = PRODUCT.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const photo = await photoOf(user.avatar_url);
+	const [across, down] = [Math.cos(Math.PI / 6), 0.5];
+	const f = (value: number) => value.toFixed(1);
+
+	/** A block from its lowest corner, the one in front: `w` goes back to the left, `d` back to the right. */
+	const prism = (x: number, y: number, w: number, d: number, h: number, [left, right, top]: string[]) => {
+		const [wx, wy, dx, dy] = [w * across, w * down, d * across, d * down].map(f);
+		return html`<path d="M${f(x)} ${f(y)}l-${wx} -${wy}v-${f(h)}l${wx} ${wy}z" fill="${left}"/><path d="M${f(x)} ${f(y)}l${dx} -${dy}v-${f(h)}l-${dx} ${dy}z" fill="${right}"/><path d="M${f(x)} ${f(y - h)}l-${wx} -${wy}l${dx} -${dy}l${wx} ${wy}z" fill="${top}"/>`;
+	};
+	const shadow = (x: number, y: number, w: number, d: number) => html`<path d="M${f(x)} ${f(y)}l${f(-w * across)} ${f(-w * down)}l${f(d * across)} ${f(-d * down)}l${f(w * across)} ${f(w * down)}z" fill="#05070d" fill-opacity="${c.shade}" filter="url(#soft)"/>`;
+
+	const box = { x: 158, y: 318, w: 126, d: 62, h: 158 };
+	const rank = `#${number(year.rank)}`;
+	const front = html`<g transform="matrix(${f(across * 1000)}e-3 .5 0 1 ${f(box.x - box.w * across)} ${f(box.y - box.w * down - box.h)})">${
+		photo
+			? html`<image href="${photo}" x="7" y="7" width="112" height="112" preserveAspectRatio="xMidYMid slice"/>`
+			: html`<rect x="7" y="7" width="112" height="112" fill="${amber[1]}"/><text x="63" y="86" text-anchor="middle" font-size="66" font-weight="800" fill="#ffffff">${[...name][0]?.toUpperCase() ?? "?"}</text>`
+	}<text x="8" y="142" font-size="13" font-weight="700" fill="#ffffff">${clip(user.login, 14)}</text></g>`;
+	const spine = html`<g transform="matrix(${f(across * 1000)}e-3 -.5 0 1 ${box.x} ${box.y - box.h})"><g transform="translate(0 146) rotate(-90)" fill="#ffffff"><text y="37" font-size="${Math.min(38, Math.floor(134 / rank.length / 0.6))}" font-weight="800" letter-spacing="-0.5">${rank}</text><text y="53" font-size="11.5" font-weight="600">worldwide</text></g></g>`;
+	// A few layers make the crown thick.
+	const top = { x: box.x + ((box.d - box.w) / 2) * across, y: box.y - box.h - ((box.w + box.d) / 2) * down };
+	const hat = crown && html`<ellipse cx="${f(top.x)}" cy="${f(top.y + 3)}" rx="24" ry="9" fill="#05070d" fill-opacity="0.3" filter="url(#soft)"/>${[8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => html`<path d="${CROWN}" transform="translate(${f(top.x - 25 + i * 0.7)} ${f(top.y - 52 + i * 0.5)}) scale(2.05)" fill="${METALS[crown]![i ? 1 : 0]}"/>`)}`;
+	const product = html`${shadow(box.x + 8, box.y + 10, box.w + 8, box.d + 12)}${prism(box.x, box.y, box.w, box.d, box.h, ["#123f96", "#2f74ea", "#a9ccff"])}${front}${spine}${hat}`;
+
+	const months = monthsOf(user.days).slice(-12);
+	const most = Math.max(0, ...months.map(({ count }) => count));
+	const best = most > 0 ? months.findLastIndex(({ count }) => count === most) : -1;
+	const row = { x: 252, y: 334, step: 17, w: 27, h: 15 };
+	const long = months.length * row.step + 5;
+	const columns = months.map(({ label, count }, i) => {
+		const at = i * row.step + 5;
+		const [x, y] = [row.x + at * across - 7 * across, row.y - row.h - at * down - 7 * down];
+		const high = count > 0 ? Math.max(3, (count / most) * 104) : 0;
+		return { label, at, block: high > 0 && prism(x, y, 13, 12, high, i === best ? amber! : blue!) };
+	});
+	// The ones at the back first.
+	const chart = html`${shadow(row.x + 6, row.y + 8, row.w + 6, long + 8)}${prism(row.x, row.y, row.w, long, row.h, c.slab)}<g transform="matrix(${f(across * 1000)}e-3 -.5 0 1 ${row.x} ${row.y - row.h})">${columns.map(({ label, at }) => html`<text x="${at + 6}" y="11.3" font-size="10.5" font-weight="600" text-anchor="middle" fill="${c.text}">${label[0]}</text>`)}</g>${columns.map(({ block }) => block).reverse()}`;
+
+	const [left, right, second] = [478, width - 32, 662];
+	const loud = clip(name, 24);
+	const about = linesOf(user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`, 52, 2);
+	const person = html`<text x="${left}" y="62" font-size="${Math.min(31, Math.floor((right - left) / [...loud].length / 0.58))}" font-weight="700" letter-spacing="-0.5" fill="${c.text}">${loud}</text><text x="${left}" y="85" font-size="13.5" fill="${c.muted}">${clip(place ? `@${user.login} · ${place}` : `@${user.login}`, 46)}</text>${about.map((line, i) => html`<text x="${left}" y="${113 + i * 18}" font-size="13" fill="${c.text}">${line}</text>`)}`;
+	const specs: [string, string, string][] = [
+		["Past year", number(year.count), `${number(total.count)} in total`],
+		place && user.country_rank ? [clip(place, 17), `#${number(user.country_rank)}`, `of ${number(user.country_tracked)}`] : ["Followers", number(user.followers), "on GitHub"],
+		["Current streak", plural(streak, "day"), `${number(longestStreak(user.days.counts))} at best`],
+		["Worldwide", year.count > 0 ? shareOf(year.rank, user.tracked) : rank, `of ${number(user.tracked)}`],
+	];
+	const sheet = specs.map(([label, value, note], i) => {
+		const [x, y] = [i % 2 ? second : left, 152 + Math.floor(i / 2) * 64];
+		const end = i % 2 ? right : second - 16;
+		return html`<rect x="${x}" y="${y}" width="${end - x}" height="1" fill="${c.line}"/><text x="${x}" y="${y + 20}" font-size="12.5" fill="${c.muted}">${label}</text><text x="${end}" y="${y + 20}" font-size="12.5" text-anchor="end" fill="${c.muted}">${note}</text><text x="${x}" y="${y + 46}" font-size="23" font-weight="700" fill="${c.text}">${value}</text>`;
+	});
+	const medals = bestOf(badges, badges.length);
+	const coins = html`${medals.map((badge, i) => {
+		const x = left + 13 + i * 31;
+		const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
+		return html`<path d="M${x - 13} 296v5a13 13 0 0 0 26 0v-5z" fill="${deep}"/><circle cx="${x}" cy="296" r="13" fill="${metal}"/><circle cx="${x}" cy="296" r="10.3" fill="none" stroke="${pale}" stroke-opacity="0.8"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 6.6, 289.4, 0.55, deep)}`;
+	})}<text x="${left}" y="336" font-size="12.5" fill="${c.muted}">${medals.length ? plural(medals.length, "achievement") : "No achievements yet"}</text>${sign(ICONS.code!, right - 118, 322.5, 0.75, c.accent)}<text x="${right}" y="336" font-size="13" font-weight="600" text-anchor="end" fill="${c.text}">TopContributor</text>`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="wall" cx="0.27" cy="0.35" r="0.85"><stop stop-color="${c.wall[0]}"/><stop offset="1" stop-color="${c.wall[1]}"/></radialGradient><filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter><clipPath id="card"><rect width="${width}" height="${height}" rx="24"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#wall)"/>${chart}${product}${person}${sheet}${coins}</g><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="23.5" fill="none" stroke="${c.line}"/></svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -1125,6 +1200,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === MAGAZINE.id) return magazineCard(user, theme);
 	if (user && id === RETRO.id) return retroCard(user, theme);
 	if (user && id === CHAOS.id) return chaosCard(user, theme);
+	if (user && id === PRODUCT.id) return productCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
