@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY, badgesOf, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
+import { ACTIVITY, badgesOf, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -232,6 +232,10 @@ describe("what the Worker and the browser share", () => {
 		expect(timeLeft(Date.parse("2026-12-31T17:00:00Z") - Date.parse("2026-12-30T10:58:57.001Z"))).toEqual({ total: 108063, days: 1, hours: 6, minutes: 1, seconds: 3 });
 		expect(timeLeft(1)).toMatchObject({ total: 1, seconds: 1 });
 		expect(timeLeft(0)).toBeNull();
+		expect([null, "VN", "US", "NL", "PH", "DO", "HK", "GI", "IM"].map(midnightIn)).toEqual([
+			"Midnight where you are", "Midnight in Vietnam", "Midnight in the United States", "Midnight in the Netherlands", "Midnight in the Philippines",
+			"Midnight in the Dominican Republic", "Midnight in Hong Kong", "Midnight in Gibraltar", "Midnight in the Isle of Man",
+		]);
 		expect(timeLeft(-5)).toBeNull();
 	});
 

@@ -81,10 +81,10 @@ const signedIn = (c: Context<{ Bindings: Env }>) => sessionOf(c.env.DB, getCooki
 
 app.get("/api/claim", async (c) => c.json(await accountOf(c.env, await signedIn(c)), 200, { "Cache-Control": "private, no-store" }));
 
-// Where the visitor is, for the photo in public/newyear.js. Cloudflare knows it from the IP address, and it isn't kept. This can go together with the popup.
+// Where the visitor is, for public/newyear.js. Any country or territory, also those that nobody on the leaderboard can have. Cloudflare knows it from the IP address, and it isn't kept. This can go together with the popup.
 app.get("/api/country", (c) => {
 	const country = c.req.raw.cf?.country;
-	return c.json({ country: typeof country === "string" && isCountry(country) ? country : null }, 200, { "Cache-Control": "private, no-store" });
+	return c.json({ country: typeof country === "string" && /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : null }, 200, { "Cache-Control": "private, no-store" });
 });
 
 app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));

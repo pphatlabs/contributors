@@ -837,6 +837,13 @@ export function utcOffset(offset) {
   const minutes = Math.abs(offset);
   return `UTC${offset ? (offset < 0 ? "+" : "−") + Math.floor(minutes / 60) : ""}${minutes % 60 ? `:${String(minutes % 60).padStart(2, "0")}` : ""}`;
 }
+/** @param {string | null} country */
+export function midnightIn(country) {
+  if (!country) return "Midnight where you are";
+  const name = countryName(country);
+  const the = /^(United|Philippines|Bahamas|Maldives|Gambia|Seychelles|Comoros|Isle of)|(Netherlands|Islands|Territory|Territories|Republic)$/.test(name);
+  return `Midnight in ${the ? "the " : ""}${name}`;
+}
 /** For a clock. Null once there is none left. @param {number} ms */
 export function timeLeft(ms) {
   if (ms <= 0) return null;
@@ -1007,7 +1014,7 @@ export const PRIVACY = [
       "There are no ads and no analytics scripts, and we set no cookies unless you claim your profile.",
       "If you switch to the light or dark theme, your browser remembers the choice. It stays there and never reaches us.",
       "Your IP address is used for a moment to limit how often one visitor can send a form. Our host also keeps technical logs of requests for a short time, to find errors.",
-      "Around New Year, the country that your IP address belongs to picks the photo in our countdown. We don’t store it.",
+      "Around New Year, the country that your IP address belongs to picks the photo and the flag in our countdown. We don’t store it.",
     ],
   },
   {

@@ -29,7 +29,9 @@
 .new-year .said [lang] { display: block; margin-bottom: 6px; color: #ffffff; font: 600 24px/36px Kantumruy, system-ui, sans-serif; }
 .new-year .place { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; margin: 14px 0 0; color: #dfe5f2; font-size: 12.5px; line-height: 18px; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px rgb(0 0 0 / 0.7), 0 1px 10px rgb(0 0 0 / 0.8); }
 .new-year .place .icon { color: var(--gold); }
-.new-year .place span + span { padding: 0 8px; border-radius: 20px; background: rgb(20 24 44 / 0.55); color: #ffffff; }
+.new-year .place .flag { font-size: 17px; text-shadow: none; }
+.new-year .place .pin { display: grid; }
+.new-year .place .offset { padding: 0 8px; border-radius: 20px; background: rgb(20 24 44 / 0.55); color: #ffffff; }
 .new-year .btn.primary { display: flex; width: fit-content; margin: -162px auto 118px; min-height: 44px; padding: 0 22px; background: #ffffff; color: #0d0d0d; }
 
 /* Digits that roll, see rolling() in newyear.js. */
