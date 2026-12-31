@@ -66,7 +66,7 @@ export function readme(user) {
   // Around the card itself, as nothing else shows a style as well.
   const themes = README_THEMES.map(({ card }) => templateOf(card, h("i", { class: "sketch page", "aria-hidden": "true" },
     h("i", { class: "title" }),
-    /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => h("img", { class: theme, src: profileCardPath(user.login, card, theme), alt: "", ...card.size, loading: "lazy", draggable: "false" })),
+    /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => picture({ class: theme, src: profileCardPath(user.login, card, theme), alt: "", ...card.size, loading: "lazy", draggable: "false" })),
     h("i"), h("i", { class: "short" }))));
   const templates = [...layouts, ...themes];
   /** @param {Card} card */
@@ -74,7 +74,7 @@ export function readme(user) {
   // The words are what the search looks through, in the order of the list. Only the first shows at first. The counts say what is in the README without opening them.
   const groups = [
     { name: "Profile cards", sign: icon("idcard"), words: whole.map(({ one }) => `${one.name} ${one.note}`), cards: big, count: h("small"), list: h("ul", { class: "whole" }, whole.map(({ one, card }) => h("li", drags(card),
-      /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => h("img", { class: theme, src: profileCardPath(user.login, one, theme), alt: "", ...one.size, loading: "lazy", draggable: "false" })),
+      /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => picture({ class: theme, src: profileCardPath(user.login, one, theme), alt: "", ...one.size, loading: "lazy", draggable: "false" })),
       h("b", {}, one.name), h("small", {}, one.note), card.button))) },
     { name: "Achievements", sign: icon("award"), words: badges.map(({ badge }) => `${badge.name} ${badge.label} ${badge.note}`), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
     { name: "Stats", sign: icon("bars"), words: stats.map(({ stat }) => `${stat.name} ${stat.label} ${stat.note}`), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },
@@ -401,5 +401,13 @@ function tabs(label, items) {
 
 /** What markdownView gives, as elements. @param {MarkdownNode[]} nodes @returns {(Node | string)[]} */
 function draw(nodes) {
-  return nodes.map((node) => (typeof node === "string" ? node : h(/** @type {keyof HTMLElementTagNameMap} */ (node.tag), node.props, draw(node.children))));
+  return nodes.map((node) => (typeof node === "string" ? node : node.tag === "img" ? picture(node.props) : h(/** @type {keyof HTMLElementTagNameMap} */ (node.tag), node.props, draw(node.children))));
+}
+
+/** A card's picture, with a skeleton in its place until it has loaded or failed. @param {import("./dom.js").Props} props */
+function picture(props) {
+  const done = () => img.classList.remove("skeleton");
+  const img = h("img", { ...props, onload: done, onerror: done });
+  img.classList.add("skeleton");
+  return img;
 }

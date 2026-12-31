@@ -1613,12 +1613,14 @@ describe("badges for READMEs", () => {
 		expect(page).toContain('<div class="studio-title"><h1>');
 		expect(page).not.toMatch(/class="[^"]*\bintro\b/);
 		expect(page).toContain("<title>README for ");
-		expect(page).toContain('<a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
+		expect(page).toContain('Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
+		// The parts that need the script are there, but can't be used yet.
+		for (const part of ['<div class="head wait" inert>', '<section class="starters wait" inert>', '<div class="tabs wait" inert>', '<div class="find wait" inert>']) expect(page).toContain(part);
 		// Cards for it are beside it: what they earned, if anything, and their numbers.
 		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
 		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
-		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>20</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain('<div class="shelf"><details open><summary><h2>Profile cards</h2><small>20</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
 		// The other layout of the big card. Its photo is inside it, too.
 		const activity = await send("/users/ann/cards/activity.svg?theme=light");
@@ -1661,8 +1663,8 @@ describe("badges for READMEs", () => {
 		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
 		// Without scripts there are no tabs: both show, in the order of the tabs.
-		expect(page.indexOf('<p class="label">Preview</p><div class="doc"><p class="h1">')).toBeGreaterThan(0);
-		expect(page.indexOf('<p class="label">Markdown</p><div class="code">')).toBeGreaterThan(page.indexOf('<p class="label">Preview</p>'));
+		expect(page.indexOf('<div class="panes"><div class="sheet"><div class="doc"><p class="h1">')).toBeGreaterThan(0);
+		expect(page.indexOf('<p class="label plain">Markdown</p><div class="code plain">')).toBeGreaterThan(page.indexOf('<p class="label plain">Preview</p>'));
 		// The preview has the same sections as the code.
 		expect(page).toContain('<p class="h2">Top repositories</p><ul><li><a href="https://github.com/ann/one" rel="noopener nofollow ugc"><b>one</b></a>: About one · ★ 50 · Go</li>');
 		expect(page).toContain('<a href="https://www.linkedin.com/in/ann" rel="noopener nofollow ugc">LinkedIn</a>');
