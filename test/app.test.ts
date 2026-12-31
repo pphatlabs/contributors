@@ -1671,6 +1671,9 @@ describe("badges for READMEs", () => {
 		expect(radar).toContain('width="860" height="430"');
 		expect(radar.match(/stroke-width="3\.4"/g)).toHaveLength(52);
 		expect(radar).toContain(">#1 in Cambodia</text>");
+		// It moves, unless the reader asked for less of that.
+		expect(radar).toContain('<g class="hand">');
+		expect(radar).toMatch(/prefers-reduced-motion: reduce\) \{ \.star, \.turn, \.hand, \.wave, \.pulse \{ animation: none; \} \}/);
 		expect(radar).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(radar).not.toBe(await (await send("/users/ann/cards/radar.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/radar.svg")).text()).toContain(" in a year</text>");
