@@ -1,4 +1,4 @@
-import { h, icon, s } from "./dom.js";
+import { h, icon } from "./dom.js";
 import { NEW_YEAR, timeLeft } from "./shared.js";
 
 /** The popup for the new year. app.js only loads this in the days around it. After that, this file and newyear.css can go. */
@@ -120,7 +120,8 @@ function show() {
   const button = h("button", { type: "button", class: "btn primary", onclick: () => (dialog.classList.contains("party") && !still() ? fire() : dialog.close()) }, "See you at midnight");
   const dialog = h("dialog", { class: "new-year", "aria-labelledby": "new-year-title", onclick: outside, onclose: closed },
     canvas,
-    skyline(),
+    // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
+    h("img", { class: "temple", src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise", width: "1000", height: "790" }),
     h("button", { type: "button", class: "close", "aria-label": "Close", onclick: () => dialog.close() }, icon("close")),
     heading,
     year,
@@ -174,19 +175,6 @@ function show() {
   dialog.showModal();
   button.focus({ preventScroll: true });
   tick();
-}
-
-/** Angkor Wat at night: its five towers, over the galleries. */
-function skyline() {
-  /** @param {number} x @param {number} w @param {number} tall */
-  const tower = (x, w, tall) => {
-    const top = 90 - tall;
-    const neck = 90 - tall * 0.5;
-    return `M${x - w} 90V${neck}C${x - w} ${neck - tall * 0.25} ${x - w * 0.3} ${top + tall * 0.14} ${x} ${top}C${x + w * 0.3} ${top + tall * 0.14} ${x + w} ${neck - tall * 0.25} ${x + w} ${neck}V90Z`;
-  };
-  const wall = "M-60 90V80H70V74H110V68H290V74H330V80H460V90Z";
-  return s("svg", { class: "skyline", viewBox: "0 0 400 90", preserveAspectRatio: "xMidYMax slice", "aria-hidden": "true" },
-    s("path", { d: [wall, tower(200, 17, 82), tower(152, 13, 62), tower(248, 13, 62), tower(100, 11, 46), tower(300, 11, 46)].join("") }));
 }
 
 /** Rockets for a few seconds, over the whole window but behind the words. @param {HTMLCanvasElement} canvas @returns {() => void} Stops them. */
