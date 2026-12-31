@@ -678,7 +678,9 @@ h1 + .claimed { width: 24px; height: 24px; }
 .tab small { color: var(--faint); font-size: 11px; line-height: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tab .icon { width: 17px; height: 17px; color: inherit; }
 .tabs [aria-selected="true"] .icon { color: var(--accent); }
+.library .find { flex: none; margin: 10px 0 0; }
 .shelf { margin-top: 12px; }
+.none { padding: 28px 12px; color: var(--muted); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .format { order: 1; flex-basis: 100%; justify-content: space-between; } .format span + span { margin-left: 0; } .editor .text { --gutter: 40px; } .editor .text > * { padding-right: 10px; } .lines div::before { width: calc(var(--gutter) - 12px); } .editor .doc { padding: 16px; } }
 /* Safari on phones zooms in on smaller text. */
 @media (pointer: coarse) { .editor .text { font-size: 16px; line-height: 24px; } .lines div { min-height: 24px; } .lines div::before { font-size: 12px; } }

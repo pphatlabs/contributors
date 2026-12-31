@@ -68,16 +68,24 @@ export function readme(user) {
   });
   /** @param {Card} card */
   const drags = (card) => ({ draggable: "true", ondragstart: (/** @type {DragEvent} */ event) => drag(event, card), ondragend: stop });
-  // Only the first shows at first. The counts say what is in the README without opening them.
+  // The words are what the search looks through, in the order of the list. Only the first shows at first. The counts say what is in the README without opening them.
   const groups = [
-    { name: "Profile cards", sign: icon("idcard"), cards: big, count: h("small"), list: h("ul", { class: "whole" }, whole.map(({ one, card }) => h("li", drags(card),
+    { name: "Profile cards", sign: icon("idcard"), words: whole.map(({ one }) => `${one.name} ${one.note}`), cards: big, count: h("small"), list: h("ul", { class: "whole" }, whole.map(({ one, card }) => h("li", drags(card),
       /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => h("img", { class: theme, src: profileCardPath(user.login, one, theme), alt: "", ...one.size, loading: "lazy", draggable: "false" })),
       h("b", {}, one.name), h("small", {}, one.note), card.button))) },
-    { name: "Achievements", sign: icon("award"), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
-    { name: "Stats", sign: icon("bars"), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },
+    { name: "Achievements", sign: icon("award"), words: badges.map(({ badge }) => `${badge.name} ${badge.label} ${badge.note}`), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
+    { name: "Stats", sign: icon("bars"), words: stats.map(({ stat }) => `${stat.name} ${stat.label} ${stat.note}`), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },
     // They replace the README instead of going into it.
-    { name: "Templates", sign: icon("layout"), cards: [], count: h("small", {}, String(templates.length)), list: h("ul", { class: "templates" }, templates.map(({ button }) => h("li", {}, button))) },
+    { name: "Templates", sign: icon("layout"), words: README_TEMPLATES.map(({ name, note }) => `${name} ${note}`), cards: [], count: h("small"), list: h("ul", { class: "templates" }, templates.map(({ button }) => h("li", {}, button))) },
   ];
+
+  const shown = groups.filter(({ list }) => list.childElementCount > 0).map((group) => ({ ...group, none: h("p", { class: "none", hidden: true }) }));
+  const library = tabs("Cards for your README", shown.map(({ name, sign, count, list, none }) => [name.toLowerCase().replace(" ", "-"), h("span", { class: "tab" }, sign, h("b", {}, name.replace("Profile cards", "Cards")), count), h("div", { class: "shelf" }, list, none)]));
+  // With this id, "/" and Escape work as in the search of the leaderboard, see public/app.js.
+  const search = h("input", { id: "search", type: "search", maxlength: 100, placeholder: "Search cards", "aria-label": "Search cards, achievements, stats and templates", "aria-keyshortcuts": "/", autocomplete: "off", spellcheck: "false", oninput: find });
+  const results = h("p", { class: "sr", role: "status" });
+  /** The tab that was open when the search began. @type {number | null} */
+  let home = null;
 
   /** @param {DragEvent} event @param {Card} card */
   function drag(event, card) {
@@ -181,11 +189,7 @@ export function readme(user) {
   function show() {
     for (const { code, button } of cards) button.setAttribute("aria-pressed", String(box.value.includes(code)));
     for (const { code, button } of templates) button.setAttribute("aria-pressed", String(box.value === code));
-    for (const { cards, count } of groups) {
-      if (!cards.length) continue;
-      const added = cards.filter(({ code }) => box.value.includes(code)).length;
-      count.textContent = added ? `${added} of ${cards.length}` : String(cards.length);
-    }
+    tally();
     reset.hidden = box.value === written;
     label.textContent = "Copy";
     lines.replaceChildren(...colorText(box.value).map((line) => h("div", {}, line.map(([kind, part]) => (kind ? h("span", { class: `md-${kind}` }, part) : part)))));
@@ -200,6 +204,38 @@ export function readme(user) {
     doc.replaceChildren(...(drawn.length ? drawn.map(([, node]) => node) : [h("p", { class: "missing" }, "Nothing to preview yet.")]));
     const words = box.value.match(/\S+/g)?.length ?? 0;
     size.textContent = `${plural(box.value.split("\n").length, "line")} · ${plural(words, "word")}`;
+  }
+  /** How many each tab has: those that were found, or else those in the README. */
+  function tally() {
+    for (const { cards, count, list } of groups) {
+      const all = [...list.children];
+      const added = cards.filter(({ code }) => box.value.includes(code)).length;
+      count.textContent = search.value.trim() ? `${all.filter((one) => !(/** @type {HTMLElement} */ (one).hidden)).length} found` : added ? `${added} of ${all.length}` : String(all.length);
+    }
+  }
+  /** Shows what has all the words, in every tab, and goes to one that has any. */
+  function find() {
+    const wanted = plain(search.value).split(/\s+/).filter(Boolean);
+    const found = shown.map(({ list, words }) => {
+      const hits = words.map((text) => wanted.every((word) => plain(text).includes(word)));
+      hits.forEach((hit, i) => (/** @type {HTMLElement} */ (list.children[i]).hidden = !hit));
+      return hits.filter(Boolean).length;
+    });
+    shown.forEach(({ none }, i) => {
+      none.hidden = found[i] > 0;
+      none.textContent = `Nothing here matches “${search.value.trim()}”.`;
+    });
+    tally();
+    const sum = found.reduce((a, b) => a + b, 0);
+    results.textContent = wanted.length ? `${sum || "None"} found` : "";
+    if (wanted.length) home ??= library.at();
+    if (sum && !found[library.at()]) library.open(found.findIndex(Boolean));
+    // Without a search, it is back where it started.
+    if (!wanted.length && home !== null) {
+      library.open(home);
+      home = null;
+    }
+    for (const panel of library.panels) /** @type {HTMLElement} */ (panel.firstElementChild).scrollTop = 0;
   }
   /** Shows the part of the preview that the cursor is in, beside the code. */
   function reveal() {
@@ -334,15 +370,16 @@ export function readme(user) {
   ROOMY.addEventListener("change", () => {
     if (!ROOMY.matches && view === "split") look("preview");
   });
-  const shown = groups.filter(({ list }) => list.childElementCount > 0);
-  const library = tabs("Cards for your README", shown.map(({ name, sign, count, list }) => [name.toLowerCase().replace(" ", "-"), h("span", { class: "tab" }, sign, h("b", {}, name.replace("Profile cards", "Cards")), count), h("div", { class: "shelf" }, list)]));
   return h("div", { class: "beside studio" },
     h("section", { class: "readme" },
       h("h1", {}, README_TITLE),
       h("p", { class: "note" }, README_TEXT),
       editor),
-    h("aside", { class: "library", "aria-label": "Cards for your README" }, library.list, library.panels));
+    h("aside", { class: "library", "aria-label": "Cards for your README" }, library.list, h("div", { class: "find" }, icon("search"), search, h("kbd", { class: "hint", "aria-hidden": "true" }, "/")), results, library.panels));
 }
+
+/** Without capitals and accents, for the search. @param {string} text */
+const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /**
  * Tabs, with the first one open. The arrow keys, Home and End move between them, and Tab goes on to what is open.
@@ -372,7 +409,7 @@ function tabs(label, items) {
     buttons[to].focus();
   }
   open(0);
-  return { list: h("div", { class: "tabs", role: "tablist", "aria-label": label, onkeydown }, buttons), panels };
+  return { list: h("div", { class: "tabs", role: "tablist", "aria-label": label, onkeydown }, buttons), panels, open, at: () => buttons.findIndex((button) => button.tabIndex === 0) };
 }
 
 /** What markdownView gives, as elements. @param {MarkdownNode[]} nodes @returns {(Node | string)[]} */
