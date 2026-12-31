@@ -126,6 +126,8 @@ beforeEach(async () => {
 	for (const { name } of (await env.CARDS.list()).keys) await env.CARDS.delete(name);
 	env.RESEND_API_KEY = "test-key";
 	env.GITHUB_CLIENT_ID = "client";
+	// Not the one in .dev.vars.
+	env.BANNED_COUNTRIES = undefined;
 	env.GITHUB_CLIENT_SECRET = "secret";
 	signsIn = undefined;
 	intercept = () => undefined;
@@ -1127,6 +1129,23 @@ describe("banned countries", () => {
 		expect(logins(await get("/api/users"))).toEqual(["ann"]);
 	});
 
+	it("refuses accounts located there, whoever adds them", async () => {
+		accounts.push({ id: 3, login: "cy", location: "Cape Town, South Africa" }, { id: 4, login: "di", location: "Phnom Penh" }, { id: 5, login: "ed", location: "somewhere" });
+		await visiting("KH", async (from) => {
+			const refused = await from("/api/users", add("cy"));
+			expect(refused.status).toBe(403);
+			expect(await refused.json()).toEqual({ error: "cy can't be added. Accounts from their country aren't accepted." });
+			for (const login of ["di", "ed"]) expect((await from("/api/users", add(login))).status).toBe(201);
+		});
+		expect((await send("/api/users/cy")).status).toBe(404);
+	});
+
+	it("keeps who is listed already", async () => {
+		accounts[0]!.location = "Cape Town";
+		await visiting("KH", async () => refresh());
+		expect((await get("/api/users/ann")).country).toBe("ZA");
+	});
+
 	it("lets everyone else add accounts, also when the country isn't known", async () => {
 		for (const country of ["KH", "", undefined]) {
 			await env.DB.prepare("DELETE FROM users WHERE github_id = 2").run();
@@ -1314,6 +1333,16 @@ describe("claiming a profile", () => {
 			expect(await actFrom("remove", mine.cookie)).toBe("/claim?removed");
 			expect(await actFrom("add", mine.cookie)).toBe("/claim?problem=country");
 			expect((await send("/api/users/ann")).status).toBe(404);
+		});
+	});
+
+	it("doesn't add people whose own account is from a banned country, wherever they sign in", async () => {
+		accounts.push({ id: 3, login: "cy", location: "Johannesburg" });
+		await visiting("KH", async () => {
+			const { response, cookie } = await signIn({ id: 3, login: "cy" });
+			expect(response.headers.get("Location")).toBe("/claim?problem=country");
+			expect((await act("add", cookie)).headers.get("Location")).toBe("/claim?problem=country");
+			expect((await send("/api/users/cy")).status).toBe(404);
 		});
 	});
 

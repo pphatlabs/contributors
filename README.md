@@ -103,12 +103,12 @@ People sign in with GitHub at `/claim` to show that a profile is theirs. They ca
 
 ## Banned countries
 
-Visitors from the countries in the secret `BANNED_COUNTRIES` can view everything but can't add an account, neither with the form nor by signing in at `/claim`. Run `pnpm wrangler secret put BANNED_COUNTRIES` and enter two-letter codes with commas between them, like `AA,BB`. It is live at once, without a deploy. Without the secret, nobody is banned: `pnpm wrangler secret delete BANNED_COUNTRIES` lifts every ban.
+The secret `BANNED_COUNTRIES` lists countries that can view everything, but can't add accounts or have theirs added. This holds for the form and for signing in at `/claim`. Run `pnpm wrangler secret put BANNED_COUNTRIES` and enter two-letter codes with commas between them, like `AA,BB`. It is live at once, without a deploy. Without the secret, nobody is banned: `pnpm wrangler secret delete BANNED_COUNTRIES` lifts every ban.
 
 - It is a secret so that the list isn't in this public repository. Cloudflare doesn't show it again, so to change it, enter the whole list anew.
-- The country is the one Cloudflare gives for the visitor's IP address, so a VPN gets around it. A visitor whose country isn't known can add accounts.
-- It is about where the visitor is, not the location on the GitHub profile: someone elsewhere can still add a person from a banned country.
-- Profiles that are already listed stay. Their owners can still sign in, claim them and leave, but not come back from there.
+- Nobody can add an account whose GitHub location is in a banned country, wherever the visitor is. `src/country.ts` works the country out, so an empty or unclear location gets through.
+- A visitor in a banned country can't add anyone. That is the country Cloudflare gives for their IP address, so a VPN gets around this part. A visitor whose country isn't known can add accounts.
+- Profiles that are already listed stay. Their owners can still sign in, claim them and leave, but not come back.
 - Previews have a list of their own: `pnpm wrangler preview base-config secret put BANNED_COUNTRIES`. For local work, put it in `.dev.vars`.
 
 ## Staying within D1's free plan
@@ -126,7 +126,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 | `GET /api/users?period=7d&country=KH&q=&page=1` | 25 users per page, and the list of countries. `period` is `24h`, `7d`, `1m`, `1y` or `total`. With `country`, ranks are within it |
 | `GET /api/claim` | Who is signed in, for the page at `/claim` |
 | `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year, ranks on the last 90 saved days, who stands nearby |
-| `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed, `403` if they left the leaderboard or the visitor is in a banned country. 10 lookups a minute per IP address |
+| `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed, `403` if they left the leaderboard or if they or the visitor are in a banned country. 10 lookups a minute per IP address |
 
 ## Where things are
 

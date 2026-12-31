@@ -1,7 +1,7 @@
 import type { Account, Award, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
-import { addUser, CREATOR, findUser, Removed, standingOf } from "./users";
+import { addUser, Banned, CREATOR, findUser, Removed, standingOf } from "./users";
 
 /** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
 
@@ -48,9 +48,6 @@ async function whoIs(env: Env, origin: string, code: string, verifier: string) {
 	return { id: id as number, login };
 }
 
-/** Someone who isn't listed signed in from a banned country. */
-export class Banned extends Error {}
-
 /** Signs someone in and claims their profile, adding it if it isn't there yet and `mayAdd` is set. Gives back the cookie, and whether they weren't added for that reason. */
 export async function finishSignIn(env: Env, origin: string, code: string, verifier: string, mayAdd: boolean) {
 	const { id, login } = await whoIs(env, origin, code, verifier);
@@ -71,7 +68,7 @@ export async function finishSignIn(env: Env, origin: string, code: string, verif
 async function claim(env: Env, { github_id, login }: Pick<Session, "github_id" | "login">, mayAdd = true) {
 	const mark = () => env.DB.prepare("INSERT OR IGNORE INTO claims (github_id, claimed_at) SELECT github_id, ? FROM users WHERE github_id = ?").bind(Date.now(), github_id).run();
 	const listed = await env.DB.prepare("SELECT 1 FROM users WHERE github_id = ?").bind(github_id).first();
-	if (!listed && !mayAdd) throw new Banned();
+	if (!listed && !mayAdd) throw new Banned(login);
 	if (!listed) await addUser(env, login, github_id);
 	await mark();
 	forget();

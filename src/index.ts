@@ -17,7 +17,7 @@ import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, priva
 import { isTheme, readmeCard, smallCard } from "./readme";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
-import { addUser, CREATOR, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
+import { addUser, Banned, CREATOR, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -71,6 +71,7 @@ app.post("/api/users", bodyLimit({ maxSize: 1024 }), async (c) => {
 	try {
 		return c.json({ login: await addUser(c.env, login), added: true }, 201);
 	} catch (error) {
+		if (error instanceof Banned) return c.json({ error: `${login} can't be added. Accounts from their country aren't accepted.` }, 403);
 		if (error instanceof Removed) return c.json({ error: `${login} asked not to be on the leaderboard.` }, 403);
 		if (error instanceof NotFound) return c.json({ error: `GitHub has no user called ${login}. Organizations can't be added.` }, 404);
 		console.error(JSON.stringify({ message: "submit failed", login, error: String(error) }));
@@ -198,6 +199,7 @@ app.post("/claim/:action", async (c) => {
 			try {
 				await comeBack(c.env, session);
 			} catch (error) {
+				if (error instanceof Banned) return c.redirect("/claim?problem=country", 303);
 				console.error(JSON.stringify({ message: "claim failed", login: session.login, error: String(error) }));
 				return c.redirect("/claim?problem=github", 303);
 			}
