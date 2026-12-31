@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -1332,6 +1332,97 @@ async function pixelCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${MONO}; } rect, path { shape-rendering: crispEdges; }`)}</style><defs>${[1, 2, 3].map((i) => html`<pattern id="dither${i}" y="${bands[i]! - 8}" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="${c.sky[i]}"/></pattern>`)}<clipPath id="dialog"><rect x="${main.x + 8}" y="96" width="${main.w - 16}" height="60"/></clipPath><clipPath id="card"><path d="M8 0H${width - 8}V4H${width - 4}V8H${width}V${height - 8}H${width - 4}V${height - 4}H${width - 8}V${height}H8V${height - 4}H4V${height - 8}H0V8H4V4H8Z"/></clipPath></defs><g clip-path="url(#card)">${sky}${stars}${scene}${portrait}${person}${world}${hud}${bag}</g></svg>`);
 }
 
+/** The big card as a diagram on a dotted canvas: the person makes contributions, the past year sets the ranks, and the total and the streak earn achievements. */
+async function diagramCard(user: UserDetail, theme: Theme): Promise<string> {
+	const dark = theme === "dark";
+	const c = dark
+		? { bg: "#14161c", dot: "#343947", node: "#1f232d", line: "#3a4050", text: "#ffffff", muted: "#a7aebd", edge: "#7a8398", soft: "#2b303d", blue: "#5b9dff", green: "#4cc987", amber: "#f5a63d", violet: "#a98bff", pink: "#ff7eb0" }
+		: { bg: "#f6f7fa", dot: "#ccd2dd", node: "#ffffff", line: "#d5dae4", text: "#171a21", muted: "#5d6575", edge: "#8790a3", soft: "#edf0f5", blue: "#2468e5", green: "#17834b", amber: "#b86200", violet: "#6b45d8", pink: "#c92f6e" };
+	const { width, height } = DIAGRAM.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const { counts } = user.days;
+	const photo = await photoOf(user.avatar_url);
+
+	type Box = { x: number; y: number; w: number; h: number };
+	const small = (x: number, y: number, text: unknown, color = c.muted, anchor = "start") => html`<text x="${x}" y="${y}" font-size="12.5" font-weight="500" text-anchor="${anchor}" fill="${color}">${text}</text>`;
+	/** A number that gets smaller if it is too long for `room`. */
+	const large = (x: number, y: number, text: string, room: number, size: number, anchor = "start") => html`<text x="${x}" y="${y}" font-size="${Math.min(size, Math.floor(room / text.length / 0.6))}" font-weight="700" letter-spacing="-0.3" text-anchor="${anchor}" fill="${c.text}">${text}</text>`;
+	const node = ({ x, y, w, h }: Box, color: string, icon: string, label: string) => html`<rect x="${x}" y="${y + 3}" width="${w}" height="${h}" rx="12" fill="#000000" fill-opacity="${dark ? 0.35 : 0.06}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="${c.node}" stroke="${c.line}" stroke-width="1.5"/><rect x="${x + 12}" y="${y + 12}" width="24" height="24" rx="7" fill="${color}" fill-opacity="0.16"/>${sign(ICONS[icon]!, x + 16.2, y + 16.2, 0.65, color)}${small(x + 46, y + 28.5, label)}`;
+
+	const person: Box = { x: 28, y: 60, w: 244, h: 232 };
+	const past: Box = { x: 328, y: 24, w: 224, h: 144 };
+	const all: Box = { x: 328, y: 184, w: 224, h: 68 };
+	const row: Box = { x: 328, y: 268, w: 224, h: 68 };
+	const world: Box = { x: 608, y: 24, w: 224, h: 92 };
+	const near: Box = { x: 608, y: 132, w: 224, h: 68 };
+	const prizes: Box = { x: 608, y: 216, w: 224, h: 120 };
+	const middle = ({ y, h }: Box) => y + h / 2;
+
+	/** An arrow from the right of a box to the left of another, with round corners. It is dashed while there is nothing to lead to. */
+	const arrow = (from: Box, to: Box, color: string, solid: boolean) => {
+		const [x, y, end, at] = [from.x + from.w, middle(from), to.x, middle(to)];
+		const bend = (x + end) / 2;
+		const r = Math.min(10, Math.abs(at - y) / 2);
+		const turn = at < y ? -r : r;
+		const line = r < 1 ? `M${x} ${y}L${end - 3} ${at}` : `M${x} ${y}H${bend - r}Q${bend} ${y} ${bend} ${y + turn}V${at - turn}Q${bend} ${at} ${bend + r} ${at}H${end - 3}`;
+		return html`<path d="${line}" fill="none" stroke="${color}" stroke-width="2" ${raw(solid ? "" : `stroke-dasharray="4 5"`)}/><path d="M${end - 9} ${at - 5}L${end - 2} ${at}L${end - 9} ${at + 5}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+	};
+	const port = (x: number, y: number, color: string) => html`<circle cx="${x}" cy="${y}" r="4.5" fill="${c.node}" stroke="${color}" stroke-width="2"/>`;
+	const word = (x: number, y: number, text: string, color: string) => html`<rect x="${x - 23}" y="${y - 10}" width="46" height="20" rx="10" fill="${c.bg}" stroke="${color}" stroke-width="1.5"/><text x="${x}" y="${y + 4}" font-size="11.5" font-weight="600" text-anchor="middle" fill="${color}">${text}</text>`;
+	const [active, earned] = [year.count > 0, badges.length > 0];
+	const edges = html`${arrow(person, past, c.green, active)}${arrow(person, all, c.green, total.count > 0)}${arrow(person, row, c.green, streak > 0)}${arrow(past, world, c.violet, active)}${arrow(past, near, c.violet, active)}${arrow(all, prizes, c.pink, earned)}${arrow(row, prizes, c.pink, earned)}`;
+	const ends = html`${port(person.x + person.w, middle(person), c.green)}${port(past.x + past.w, middle(past), c.violet)}${port(all.x + all.w, middle(all), c.pink)}${port(row.x + row.w, middle(row), c.pink)}${word(300, 136, "makes", c.green)}${word(580, 131, "ranks", c.violet)}${word(580, 247, "earns", c.pink)}`;
+
+	// The person is the selected box.
+	const face = { x: person.x + 44, y: person.y + 44, r: 27 };
+	const loud = clip(name, 24);
+	const about = linesOf(user.bio?.trim() || "No bio yet", 34, 2);
+	const fields: [string, string][] = [["Followers", number(user.followers)], ["Repositories", number(user.repos)], ["On GitHub since", String(new Date(user.joined_at).getUTCFullYear())]];
+	const handles = [[person.x, person.y], [person.x + person.w, person.y], [person.x, person.y + person.h], [person.x + person.w, person.y + person.h]];
+	const tag = `@${clip(user.login, 24)}`;
+	const long = [...tag].length * 7.6 + 22;
+	const who = html`<rect x="${person.x}" y="${person.y}" width="${person.w}" height="${person.h}" fill="${c.node}" stroke="${c.blue}" stroke-width="2"/>${faceOf(name, photo, crown, face.x, face.y, face.r, THEMES[theme])}<text x="${person.x + 86}" y="${person.y + 40}" font-size="${Math.min(19, Math.floor((146 / [...loud].length / 0.55) * 2) / 2)}" font-weight="700" fill="${c.text}">${loud}</text>${small(person.x + 86, person.y + 60, clip(place || `@${user.login}`, 21))}<g clip-path="url(#about)">${about.map((line, i) => small(person.x + 16, person.y + 100 + i * 18, line, c.text))}</g>${fields.map(([label, value], i) => {
+		const y = person.y + 134 + i * 32;
+		return html`<rect x="${person.x + 1}" y="${y}" width="${person.w - 2}" height="1" fill="${c.line}"/>${small(person.x + 16, y + 21, label)}<text x="${person.x + person.w - 16}" y="${y + 21}" font-size="13.5" font-weight="700" text-anchor="end" fill="${c.text}">${value}</text>`;
+	})}${handles.map(([x, y]) => html`<rect x="${x! - 4}" y="${y! - 4}" width="8" height="8" fill="${c.node}" stroke="${c.blue}" stroke-width="2"/>`)}`;
+	const cursor = html`<path d="M58 300l5 18 4.5-7 8-2z" fill="${c.blue}" stroke="${c.bg}" stroke-width="1.5" stroke-linejoin="round"/><rect x="76" y="313" width="${long.toFixed(1)}" height="24" rx="12" fill="${c.blue}"/><text x="${(76 + long / 2).toFixed(1)}" y="329.5" font-size="12.5" font-weight="600" text-anchor="middle" fill="${dark ? "#0c1220" : "#ffffff"}">${tag}</text>`;
+	const brand = html`${sign(ICONS.code!, 27, 24, 0.75, c.blue)}<text x="52" y="38" font-size="13.5" font-weight="700" fill="${c.text}">TopContributor</text>`;
+
+	const months = monthsOf(user.days).slice(-12);
+	const most = Math.max(0, ...months.map(({ count }) => count));
+	const top = most > 0 ? months.findLastIndex(({ count }) => count === most) : -1;
+	const step = (past.w - 28) / Math.max(1, months.length);
+	const base = past.y + past.h - 26;
+	const chart = months.map(({ label, count }, i) => {
+		const x = past.x + 14 + i * step;
+		const high = count > 0 ? Math.max(4, (count / most) * 62) : 3;
+		return html`<rect x="${(x + 2.5).toFixed(1)}" y="${(base - high).toFixed(1)}" width="${(step - 5).toFixed(1)}" height="${high.toFixed(1)}" rx="${Math.min(3, high / 2)}" fill="${count > 0 ? c.green : c.soft}" fill-opacity="${count > 0 && i !== top ? 0.45 : 1}"/><text x="${(x + step / 2).toFixed(1)}" y="${base + 15}" font-size="11" font-weight="500" text-anchor="middle" fill="${c.muted}">${label[0]}</text>`;
+	});
+	const made = html`${node(past, c.green, "commit", "Past year")}${large(past.x + past.w - 14, past.y + 31, number(year.count), 100, 21, "end")}${chart}`;
+	const sum = html`${node(all, c.green, "globe", "In total")}${large(all.x + 46, all.y + 54, number(total.count), 160, 21)}`;
+	const flame = html`${node(row, c.amber, "flame", "Current streak")}${large(row.x + 46, row.y + 54, plural(streak, "day"), 90, 21)}${small(row.x + row.w - 14, row.y + 53, `Best: ${number(longestStreak(counts))}`, c.muted, "end")}`;
+
+	// A rank without contributions is the last one, which says nothing.
+	const first = html`${node(world, c.violet, "crown", "Worldwide")}${active && html`<text x="${world.x + world.w - 14}" y="${world.y + 28.5}" font-size="12.5" font-weight="700" text-anchor="end" fill="${c.violet}">${shareOf(year.rank, user.tracked)}</text>`}${large(world.x + 14, world.y + 74, `#${number(year.rank)}`, 122, 32)}${small(world.x + world.w - 14, world.y + 73, `of ${number(user.tracked)}`, c.muted, "end")}`;
+	const home = place && user.country_rank
+		? html`${node(near, c.violet, "pin", clip(place, 23))}${large(near.x + 46, near.y + 54, `#${number(user.country_rank)}`, 90, 21)}${small(near.x + near.w - 14, near.y + 53, `of ${number(user.country_tracked)}`, c.muted, "end")}`
+		: html`${node(near, c.violet, "joined", "Active days")}${large(near.x + 46, near.y + 54, number(counts.filter(Boolean).length), 60, 21)}${small(near.x + near.w - 14, near.y + 53, "in the past year", c.muted, "end")}`;
+
+	const best = bestOf(badges, badges.length);
+	const perRow = Math.max(5, Math.ceil(best.length / 2));
+	const apart = (prizes.w - 28) / perRow;
+	const medals = html`${node(prizes, c.pink, "star", "Achievements")}<text x="${prizes.x + prizes.w - 14}" y="${prizes.y + 29}" font-size="15" font-weight="700" text-anchor="end" fill="${c.text}">${number(best.length)}</text>${best.map((badge, i) => {
+		const [x, y] = [prizes.x + 14 + (i % perRow) * apart + apart / 2, prizes.y + (best.length > perRow ? 59 : 75) + Math.floor(i / perRow) * 35];
+		const [metal, deep] = METALS[badge.metal] ?? METALS.bronze!;
+		return html`<circle cx="${x.toFixed(1)}" cy="${y}" r="14" fill="${metal}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 7.2).toFixed(1)), y - 7.2, 0.6, deep)}`;
+	})}${!best.length && small(prizes.x + prizes.w / 2, prizes.y + 79, "The first one is still to come", c.muted, "middle")}`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.1" fill="${c.dot}"/></pattern><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="about"><rect x="${person.x + 8}" y="${person.y + 84}" width="${person.w - 16}" height="44"/></clipPath></defs><rect width="${width}" height="${height}" rx="20" fill="${c.bg}"/><rect width="${width}" height="${height}" rx="20" fill="url(#dots)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="19.5" fill="none" stroke="${c.line}"/>${edges}${brand}${who}${made}${sum}${flame}${first}${home}${medals}${ends}${cursor}</svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -1416,6 +1507,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === PRODUCT.id) return productCard(user, theme);
 	if (user && id === RADAR.id) return radarCard(user, theme);
 	if (user && id === PIXEL.id) return pixelCard(user, theme);
+	if (user && id === DIAGRAM.id) return diagramCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
