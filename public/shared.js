@@ -302,6 +302,15 @@ const mdLink = (label, url) => `[${label.replace(/[[\]]/g, "\\$&")}](${url.repla
 export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=${theme}`;
 /** The card's size, so that the page keeps its place while it loads. */
 export const CARD_SIZE = { width: 860, height: 368 };
+/** The card's code. @param {string} login */
+export const cardCode = (login) => [
+  `<a href="${HOME}${userPath(login)}">`,
+  "  <picture>",
+  `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
+  `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
+  "  </picture>",
+  "</a>",
+].join("\n");
 /** One badge or stat as a picture, drawn by src/readme.ts. @param {string} login @param {string} id @param {"dark" | "light"} theme */
 export const smallCardPath = (login, id, theme) => `${userPath(login)}/cards/${id}.svg?theme=${theme}`;
 /**
@@ -340,14 +349,7 @@ export function readmeCode(user, template = "full") {
   // On lines after each other, so that they stand in rows.
   const cards = (/** @type {{ id: string, label: string }[]} */ list) => list.map((card) => smallCardCode(login, card)).join("\n");
   const hello = `# ${greeting}`;
-  const big = [
-    `<a href="${HOME}${userPath(login)}">`,
-    "  <picture>",
-    `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
-    `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
-    "  </picture>",
-    "</a>",
-  ].join("\n");
+  const big = cardCode(login);
   const repositories = repos.list.length
     ? [`## ${repos.heading}`, bullets(repos.list.map((repo) => `${mdLink(`**${repo.name}**`, repo.url)}${repo.description ? `: ${repo.description}` : ""} · ${repo.about}`))]
     : [];
@@ -492,9 +494,11 @@ const UNDERLINE = /^ {0,3}(=+|-+) *$/;
 /** The address of a card from this site. */
 const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/card\.svg/;
 
+/** What the preview calls the big card, next to the ids of the small ones. */
+export const BIG_CARD = "card";
 /** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login */
 const cardView = (login) =>
-  node("a", { class: "preview", href: userPath(login), "aria-label": `Card of @${login}` }, /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) =>
+  node("a", { class: "preview", href: userPath(login), "data-card": BIG_CARD, "aria-label": `Card of @${login}` }, /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) =>
     node("img", { class: theme, src: cardSvgPath(login, theme), alt: `Card of @${login} in ${theme} mode`, ...CARD_SIZE, loading: "lazy" })));
 
 /** @param {string} login @param {string} id @returns {MarkdownNode} */

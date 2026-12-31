@@ -96,6 +96,10 @@ describe("cards in the README", () => {
 
 	it("takes a card out again, and leaves the rest as it was", () => {
 		for (const line of [0, 2, 4, 6]) expect(withoutCard(withCard(text, "<A>", line), "<A>").trim()).toBe(text);
+		// The big card is on several lines.
+		const big = "<a>\n  <img>\n</a>";
+		for (const line of [0, 2, 4, 6]) expect(withoutCard(withCard(text, big, line), big).trim()).toBe(text);
+		expect(withCard(withCard(text, big, 2), big, 10)).toBe(`${text}\n\n${big}`);
 		expect(withoutCard("a <A> b\n\n\nc", "<A>")).toBe("a  b\n\n\nc");
 	});
 
