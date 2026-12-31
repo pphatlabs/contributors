@@ -68,7 +68,7 @@ export async function finishSignIn(env: Env, origin: string, code: string, verif
 async function claim(env: Env, { github_id, login }: Pick<Session, "github_id" | "login">, mayAdd = true) {
 	const mark = () => env.DB.prepare("INSERT OR IGNORE INTO claims (github_id, claimed_at) SELECT github_id, ? FROM users WHERE github_id = ?").bind(Date.now(), github_id).run();
 	const listed = await env.DB.prepare("SELECT 1 FROM users WHERE github_id = ?").bind(github_id).first();
-	if (!listed && !mayAdd) throw new Banned(null);
+	if (!listed && !mayAdd) throw new Banned(login);
 	if (!listed) await addUser(env, login, github_id);
 	await mark();
 	forget();

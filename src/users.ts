@@ -189,12 +189,8 @@ const COLUMNS = [
 
 /** They took themselves off the leaderboard, see src/claims.ts. */
 export class Removed extends Error {}
-/** The account, or whoever signed in with it, is in a banned country. `country` is the account's, if that is why. */
-export class Banned extends Error {
-	constructor(readonly country: string | null) {
-		super("Banned country");
-	}
-}
+/** The account, or whoever signed in with it, is in a banned country. */
+export class Banned extends Error {}
 
 /** Checks for that in the same step as it writes, so that a refresh under way can't bring back who has just left. */
 async function save(db: D1Database, user: Snapshot) {
@@ -222,8 +218,7 @@ async function save(db: D1Database, user: Snapshot) {
 export async function addUser(env: Env, login: string, id?: number) {
 	const user = await fetchUser(env.GITHUB_TOKEN, { login });
 	if (id !== undefined && user.github_id !== id) throw new NotFound("The name belongs to another account");
-	const country = countryOf(user.location);
-	if (isBanned(env.BANNED_COUNTRIES, country)) throw new Banned(country);
+	if (isBanned(env.BANNED_COUNTRIES, countryOf(user.location))) throw new Banned(user.login);
 	await save(env.DB, user);
 	forget();
 	return user.login;
