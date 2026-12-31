@@ -1,6 +1,6 @@
 import { badgeCard, h, icon } from "./dom.js";
 import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
-import { badgesOf, isCardRow, markdownView, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
+import { badgesOf, BIG_CARD, CARD_SIZE, cardCode, cardSvgPath, isCardRow, markdownView, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -39,15 +39,16 @@ export function readme(user) {
   let parts = /** @type {MarkdownNode[]} */ ([]);
   let starts = /** @type {number[]} */ ([]);
 
-  /** @param {{ id: string, label: string }} about @returns {Card} */
-  const cardOf = ({ id, label: name }) => {
+  /** @param {{ id: string, label: string }} about @param {string} [code] @returns {Card} */
+  const cardOf = ({ id, label: name }, code = smallCardCode(user.login, { id, label: name })) => {
     /** @type {Card} */
-    const card = { id, code: smallCardCode(user.login, { id, label: name }), button: h("button", { type: "button", class: "add", "aria-label": `${name} in the README`, onclick: () => toggle(card) }, icon("plus"), icon("check")) };
+    const card = { id, code, button: h("button", { type: "button", class: "add", "aria-label": `${name} in the README`, onclick: () => toggle(card) }, icon("plus"), icon("check")) };
     return card;
   };
   const badges = badgesOf(user).map((badge) => ({ badge, card: cardOf(badge) }));
   const stats = statsOf(user).map((stat) => ({ stat, card: cardOf(stat) }));
-  const cards = [...badges, ...stats].map(({ card }) => card);
+  const big = cardOf({ id: BIG_CARD, label: "Profile card" }, cardCode(user.login));
+  const cards = [big, ...[...badges, ...stats].map(({ card }) => card)];
   const templates = README_TEMPLATES.map(({ id, name, note, sketch }) => {
     const code = readmeCode(user, id);
     const button = h("button", { type: "button", onclick: () => use(code, button) },
@@ -60,6 +61,9 @@ export function readme(user) {
   const drags = (card) => ({ draggable: "true", ondragstart: (/** @type {DragEvent} */ event) => drag(event, card), ondragend: stop });
   // Only the first is open at first. The counts say what is in the README without opening them.
   const groups = [
+    { name: "Profile card", sign: icon("idcard"), cards: [big], count: h("small"), list: h("ul", { class: "whole" }, h("li", drags(big),
+      /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => h("img", { class: theme, src: cardSvgPath(user.login, theme), alt: "", ...CARD_SIZE, loading: "lazy", draggable: "false" })),
+      h("small", {}, "Ranks, streak and achievements in one"), big.button)) },
     { name: "Achievements", sign: icon("award"), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
     { name: "Stats", sign: icon("bars"), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },
     // They replace the README instead of going into it.
@@ -89,7 +93,7 @@ export function readme(user) {
       if (front !== EDIT) return doc.children[i].getBoundingClientRect();
       return { top: lines.children[starts[i]].getBoundingClientRect().top, bottom: lines.children[endOf(i) - 1].getBoundingClientRect().bottom };
     });
-    const over = spots.findIndex(({ top, bottom }, i) => y >= top && y <= bottom && isCardRow(parts[i]));
+    const over = spots.findIndex(({ top, bottom }, i) => y >= top && y <= bottom && dragged !== big && isCardRow(parts[i]));
     if (over >= 0) return { line: endOf(over), join: true, top: spots[over].top, bottom: spots[over].bottom };
     const last = spots.at(-1);
     if (!last) return { line: 0, join: false, top: y, bottom: y };
@@ -121,13 +125,20 @@ export function readme(user) {
     change(withCard(box.value, dragged.code, line, join));
     stop();
   }
-  /** In or out, without dragging: by the keyboard, and on phones. It joins the last row of cards, or starts one under the big card. @param {Card} card */
+  /** Where the big card goes in the templates: after what someone says about themselves, before the next heading. */
+  function underAbout() {
+    const isHeading = (/** @type {MarkdownNode} */ part) => typeof part === "object" && /^h\d$/.test(String(part.props.class));
+    const next = parts.findIndex((part, i) => i > 0 && isHeading(part) && !isHeading(parts[i - 1]));
+    return next >= 0 ? starts[next] : parts.length ? endOf(parts.length - 1) : 0;
+  }
+  /** In or out, without dragging: by the keyboard, and on phones. A small one joins the last row of cards, or starts one under the big card. @param {Card} card */
   function toggle(card) {
     if (box.value.includes(card.code)) change(withoutCard(box.value, card.code));
+    else if (card === big) change(withCard(box.value, card.code, underAbout()));
     else {
       const row = parts.findLastIndex(isCardRow);
-      const big = parts.findIndex((part) => typeof part === "object" && part.props.class === "preview");
-      const after = row >= 0 ? row : big >= 0 ? big : parts.length - 1;
+      const whole = parts.findIndex((part) => typeof part === "object" && part.props.class === "preview");
+      const after = row >= 0 ? row : whole >= 0 ? whole : parts.length - 1;
       change(withCard(box.value, card.code, after < 0 ? 0 : endOf(after), row >= 0));
     }
     card.button.focus({ preventScroll: true });

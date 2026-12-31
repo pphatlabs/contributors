@@ -152,8 +152,9 @@ export function withoutCard(text, card) {
   /** @type {string[]} */
   const kept = [];
   let gone = false;
-  for (const line of text.split("\n")) {
-    const rest = line.replaceAll(card, "");
+  // The big card is on several lines. As one character, it is on one, like the others.
+  for (const line of text.replaceAll(card, "\0").split("\n")) {
+    const rest = line.replaceAll("\0", "");
     if (rest !== line && !rest.trim()) {
       gone = true;
       continue;
