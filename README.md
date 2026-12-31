@@ -140,6 +140,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `public/shared.js`: what the Worker and the browser both need: titles, descriptions and other text, periods, addresses, dates and the streak.
 - `public/countries.js`: the strip of countries that glides under the headline and filters the list.
 - `public/ranks.js`: the rank history on a user's page.
+- `public/readme.js`: the editor and preview of the profile README on a user's page. `public/editor.js` has what its buttons, Enter and colors do to the text.
 - `public/globe.js`: the globe behind the headline. Its dots are in `public/land.js`, made by `scripts/make-land.mjs`.
 
 ## Credits
