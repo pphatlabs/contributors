@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, AWARDS, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { MarkdownNode } from "../public/shared.js";
@@ -40,7 +40,8 @@ interface Page {
 	data?: { path: string; json: unknown };
 }
 
-const SITE_NAME = "TopContributor — GitHub Top Contributors";
+/** The same everywhere, as Google shows the domain instead when it isn't sure of the name. */
+const SITE_NAME = "TopContributor";
 const SITE_DESCRIPTION = "Track GitHub top contributors and top commits, ranked by contributions over 24 hours, 7 days, 1 month, 1 year and all time.";
 const KEYWORDS = [
 	"top contributors",
@@ -128,8 +129,9 @@ export async function listPage(db: D1Database, query: URLSearchParams): Promise<
 					{
 						"@type": "WebSite",
 						"@id": `${origin}/#website`,
-						name: "GitHub Top Contributors Leaderboard",
-						alternateName: ["TopContributor", "Top Contributors", "GitHub Top Contributors", "GitHub Top Commits", "Contributors"],
+						name: SITE_NAME,
+						// In order of preference. Google suggests the domain as the last one.
+						alternateName: ["Top Contributors", "GitHub Top Contributors", "GitHub Top Commits", new URL(HOME).hostname],
 						url: `${origin}/`,
 						description: SITE_DESCRIPTION,
 						keywords: KEYWORDS,
@@ -205,7 +207,7 @@ export function faqPage(): Page {
 			name: title,
 			description,
 			inLanguage: "en",
-			isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "GitHub Top Contributors Leaderboard", url: `${origin}/` },
+			isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: SITE_NAME, url: `${origin}/` },
 			mainEntity: FAQ.map(({ question, answer }) => ({ "@type": "Question", name: question, acceptedAnswer: { "@type": "Answer", text: answer } })),
 		}),
 		main: html`<div class="faq"><h1>Frequently asked <em>questions</em></h1><p class="subtitle">${subtitle}</p>${FAQ.map(({ question, answer, link }) => html`<details class="card"><summary><h2>${question}</h2></summary><p>${answer}</p>${link && html`<p><a href="${link.href}">${link.text}</a></p>`}</details>`)}<p class="ask">Something else? <a href="${REPO_URL}/issues" rel="noopener">Ask on GitHub</a></p></div>`,
@@ -331,7 +333,7 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 					description,
 					inLanguage: "en",
 					dateModified: new Date(user.refreshed_at).toISOString(),
-					isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: "GitHub Top Contributors Leaderboard", url: `${origin}/` },
+					isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: SITE_NAME, url: `${origin}/` },
 					breadcrumb: { "@id": `${origin + path}#breadcrumb` },
 					mainEntity: {
 						"@type": "Person",

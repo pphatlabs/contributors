@@ -619,7 +619,7 @@ describe("pages", () => {
 		});
 		expect(home.headers.get("Last-Modified")).toBeTruthy();
 		expect(home.html).toContain('href="/fonts/instrument-serif-latin-italic.woff2"');
-		expect(home.html).toContain('<meta property="og:site_name" content="TopContributor — GitHub Top Contributors">');
+		expect(home.html).toContain('<meta property="og:site_name" content="TopContributor">');
 		expect(home.description).toContain("GitHub top contributors and top commits");
 		expect(home.main).toContain("<h1>Top GitHub contributors, <em>ranked by their work.</em></h1>");
 		expect(home.main).toContain("TopContributor");
@@ -631,7 +631,8 @@ describe("pages", () => {
 		expect(home.html).toContain('<meta name="twitter:card" content="summary_large_image">');
 		expect(home.about["@graph"][0]).toMatchObject({
 			"@type": "WebSite",
-			alternateName: expect.arrayContaining(["TopContributor", "Top Contributors", "GitHub Top Contributors", "GitHub Top Commits", "Contributors"]),
+			name: "TopContributor",
+			alternateName: ["Top Contributors", "GitHub Top Contributors", "GitHub Top Commits", "topcontributor.dev"],
 			keywords: expect.arrayContaining(["top contributors", "topcontributor", "github top contributor", "contributors", "top commit", "github top commit"]),
 			potentialAction: { "@type": "SearchAction" },
 		});
@@ -742,9 +743,10 @@ describe("pages", () => {
 		expect(await robots.text()).toBe("User-agent: *\nAllow: /\n\nSitemap: https://example.com/sitemap.xml\n");
 		expect(robots.headers.get("Cache-Control")).toContain("max-age=3600");
 
-		const favicon = await send("/favicon.ico", { redirect: "manual" });
-		expect(favicon.status).toBe(301);
-		expect(favicon.headers.get("Location")).toBe("/icons/favicon.svg");
+		// Google doesn't take an SVG.
+		expect((await read("/")).html).toContain('<link rel="icon" href="/icons/favicon.png" type="image/png" sizes="96x96">');
+		for (const [path, start] of [["/icons/favicon.png", [0x89, 0x50, 0x4e, 0x47]], ["/favicon.ico", [0, 0, 1, 0]]] as const)
+			expect([...new Uint8Array(await (await env.ASSETS.fetch(`https://example.com${path}`)).arrayBuffer()).slice(0, 4)]).toEqual(start);
 
 		for (const path of ["/", "/users/Ann", "/robots.txt", "/sitemap.xml"])
 			expect((await send(path, { method: "HEAD" })).status).toBe(200);
