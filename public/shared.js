@@ -184,14 +184,17 @@ export function badgesOf(user) {
 
 /**
  * A number of someone's, as a card for their README.
- * @typedef {{ id: string, label: string, icon: "globe" | "pin" | "commit" | "joined" | "flame", name: string, note: string }} Stat
+ * @typedef {{ id: string, label: string, icon: "globe" | "pin" | "commit" | "joined" | "flame", name: string, note: string, wide?: boolean }} Stat
  */
+/** The one with every period. */
+export const ALL_PERIODS = "contribution-stats";
 /** Their ids are in addresses too, next to those of the badges. @param {UserDetail} user @returns {Stat[]} */
 export function statsOf(user) {
   const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
   const [year, total] = [of("1y"), of("total")];
   const place = user.country && user.country_rank ? countryName(user.country) : "";
   return [
+    { id: ALL_PERIODS, label: "Contribution stats", icon: "commit", name: "Contribution stats", note: "Contributions and rank, from 24h to total", wide: true },
     { id: "rank", label: "Rank worldwide", icon: "globe", name: `#${number(year.rank)}`, note: `Of ${number(user.tracked)} worldwide` },
     ...(place ? [/** @type {Stat} */ ({ id: "place", label: `Rank in ${place}`, icon: "pin", name: `#${number(user.country_rank ?? 0)}`, note: `In ${place}` })] : []),
     { id: "year", label: "Contributions in the past year", icon: "joined", name: number(year.count), note: "Past year" },
@@ -301,10 +304,17 @@ export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=
 export const CARD_SIZE = { width: 860, height: 368 };
 /** One badge or stat as a picture, drawn by src/readme.ts. @param {string} login @param {string} id @param {"dark" | "light"} theme */
 export const smallCardPath = (login, id, theme) => `${userPath(login)}/cards/${id}.svg?theme=${theme}`;
-export const SMALL_CARD = { width: 240, height: 96 };
+/**
+ * All as wide, so that they line up: two in a row on a computer, and one that fills the line on a phone. The last 8 pixels
+ * are empty, as a README has no other way to keep them apart.
+ */
+export const SMALL_CARD = { width: 390, height: 96 };
+export const TALL_CARD = { width: 390, height: 212 };
+/** @param {string} id */
+const sizeOf = (id) => (id === ALL_PERIODS ? TALL_CARD : SMALL_CARD);
 /** Its code, on one line, so that lines in a row are cards in a row. Without its numbers, as the picture changes and this doesn't. @param {string} login @param {{ id: string, label: string }} card */
 export const smallCardCode = (login, { id, label }) =>
-  `<a href="${HOME}${userPath(login)}"><picture><source media="(prefers-color-scheme: dark)" srcset="${HOME}${smallCardPath(login, id, "dark")}"><img alt="${label} of @${login}" src="${HOME}${smallCardPath(login, id, "light")}" width="${SMALL_CARD.width}"></picture></a>`;
+  `<a href="${HOME}${userPath(login)}"><picture><source media="(prefers-color-scheme: dark)" srcset="${HOME}${smallCardPath(login, id, "dark")}"><img alt="${label} of @${login}" src="${HOME}${smallCardPath(login, id, "light")}" width="${sizeOf(id).width}"></picture></a>`;
 
 /**
  * What to paste into a GitHub profile README, in Markdown. GitHub picks the version of the card for its own mode.
@@ -471,7 +481,7 @@ const cardView = (login) =>
 /** @param {string} login @param {string} id @returns {MarkdownNode} */
 const smallCardView = (login, id) =>
   node("a", { class: "mini", href: userPath(login), "data-card": id }, /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) =>
-    node("img", { class: theme, src: smallCardPath(login, id, theme), alt: `Card of @${login}: ${id}`, ...SMALL_CARD, loading: "lazy" })));
+    node("img", { class: theme, src: smallCardPath(login, id, theme), alt: `Card of @${login}: ${id}`, ...sizeOf(id), loading: "lazy" })));
 
 /** Whether there is nothing but small cards in it, so that another one can join them. @param {MarkdownNode} view */
 export const isCardRow = (view) =>

@@ -1,6 +1,6 @@
 import { badgeCard, h, icon } from "./dom.js";
 import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
-import { badgesOf, isCardRow, markdownView, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, smallCardCode, statsOf } from "./shared.js";
+import { badgesOf, isCardRow, markdownView, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -212,7 +212,8 @@ export function readme(user) {
 
   box.value = written;
   try {
-    box.value = localStorage.getItem(key) ?? written;
+    // Cards from before they were all as wide.
+    box.value = localStorage.getItem(key)?.replaceAll(' width="240"></picture></a>', ` width="${SMALL_CARD.width}"></picture></a>`) ?? written;
   } catch {
     // Storage is off.
   }
@@ -245,7 +246,7 @@ export function readme(user) {
       badges.length > 0 && h("h2", {}, "Achievements"),
       badges.length > 0 && h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))),
       h("h2", {}, "Stats"),
-      h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", drags(card), h("b", {}, stat.name), h("small", {}, stat.note), card.button)))));
+      h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button)))));
 }
 
 /**

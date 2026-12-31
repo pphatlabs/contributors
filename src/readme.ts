@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, number, plural, SMALL_CARD, statsOf, userView } from "../public/shared.js";
+import { ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, monthsOf, number, PERIODS, plural, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -147,22 +147,79 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 	return String(await frame(html`${header}${tilesSvg}${calendar}${achievements}`, label));
 }
 
+/** What the cards for people to place themselves are drawn on, lit in their color from the left. The gap below is part of the picture. */
+const GAP = 8;
+async function smallFrame(size: { width: number; height: number }, t: (typeof THEMES)[Theme], [metal, deep, pale]: [string, string, string], label: string, inside: unknown): Promise<string> {
+	const { width } = size;
+	const height = size.height - GAP;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${size.height}" viewBox="0 0 ${width} ${size.height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="30" cy="${Math.min(44, height / 2)}" r="210"><stop stop-color="${metal}" stop-opacity="0.18"/><stop offset="1" stop-color="${metal}" stop-opacity="0"/></radialGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><rect width="${width}" height="${height}" rx="18" fill="${t.bg}"/><rect width="${width}" height="${height}" rx="18" fill="url(#glow)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="17.5" fill="none" stroke="${t.line}"/>${inside}</svg>`);
+}
+const sign = (path: string, x: number, y: number, scale: number, color: string) =>
+	html`<path d="${path}" transform="translate(${x} ${y}) scale(${scale})" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+/** Small columns that end at `right`, the highest one in full color. */
+function columns(counts: number[], right: number, color: string) {
+	const [wide, most] = [6, Math.max(1, ...counts)];
+	const best = counts.indexOf(most);
+	return counts.map((count, i) => {
+		const high = Math.max(2, Math.round((count / most) * 42));
+		return html`<rect x="${right - (counts.length - i) * (wide + 3) + 3}" y="${65 - high}" width="${wide}" height="${high}" rx="2" fill="${color}" fill-opacity="${i === best ? 1 : 0.4}"/>`;
+	});
+}
+const shareOf = (rank: number, all: number) => `Top ${Math.ceil((rank / Math.max(1, all)) * 100)}%`;
+
+/** Contributions and rank in every period. */
+function periodsCard(user: UserDetail, theme: Theme): Promise<string> {
+	const t = THEMES[theme];
+	const { width } = TALL_CARD;
+	const [left, count, rank, right] = [20, 206, 268, width - 20];
+	const head = (x: number, text: string, anchor: "start" | "middle" | "end") => html`<text x="${x}" y="59" font-size="11.5" text-anchor="${anchor}" fill="${t.muted}">${text}</text>`;
+	const rows = user.periods.map((place, i) => {
+		const y = 84 + i * 25;
+		const metal = METALS[medalOf(place) ?? ""];
+		const color = metal?.[theme === "light" ? 1 : 0];
+		// Everyone without contributions shares the last rank, which says nothing.
+		const ranked = place.count > 0;
+		const text = ranked ? `#${number(place.rank)}` : "–";
+		const pill = text.length * 8 + 14;
+		return html`<rect x="${left}" y="${y - 17}" width="${width - 2 * left}" height="1" fill="${t.line}"/><text x="${left}" y="${y}" font-size="13.5" fill="${t.body}">${PERIODS[place.period]}</text><text x="${count}" y="${y}" font-size="14" font-weight="600" text-anchor="end" fill="${t.text}">${number(place.count)}</text>${color && html`<rect x="${rank - pill / 2}" y="${y - 14}" width="${pill}" height="19" rx="9.5" fill="${color}" fill-opacity="0.16"/>`}<text x="${rank}" y="${y}" font-size="13.5" font-weight="600" text-anchor="middle" fill="${color ?? (ranked ? t.text : t.muted)}">${text}</text><text x="${right}" y="${y}" font-size="13" text-anchor="end" fill="${t.muted}">${ranked ? shareOf(place.rank, user.tracked) : "–"}</text>`;
+	});
+	const label = `Contribution stats of @${user.login}: ${user.periods.map(({ period, count, rank }) => `${PERIODS[period]} ${number(count)}${count > 0 ? `, rank ${number(rank)}` : ""}`).join("; ")}`;
+	return smallFrame(TALL_CARD, t, [t.accent, t.accent, t.accent], label, html`${sign(ICONS.commit!, left, 17, 0.75, t.accent)}<text x="${left + 27}" y="31" font-size="16" font-weight="600" fill="${t.text}">Contribution stats</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${clip(user.login, 24)}</text>${head(left, "Period", "start")}${head(count, "Contributions", "end")}${head(rank, "Rank", "middle")}${head(right, `Of ${plural(user.tracked, "user")}`, "end")}${rows}`);
+}
+
 /** One achievement or number, for people to put where they like. An achievement that they no longer have says so, as a README would show a broken image otherwise. */
 export async function smallCard(db: D1Database, login: string, id: string, theme: Theme): Promise<string> {
-	const { width, height } = SMALL_CARD;
 	const user = await getUser(db, login);
+	if (user && id === ALL_PERIODS) return periodsCard(user, theme);
 	const t = THEMES[theme];
+	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
+	if (badge) {
+		const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
+		const color = theme === "light" ? deep : metal;
+		const wide = 104;
+		const level = badge.next
+			? html`<text x="${right}" y="39" font-size="12" text-anchor="end" fill="${t.muted}">${levelText(badge)}</text><rect x="${right - wide}" y="50" width="${wide}" height="5" rx="2.5" fill="${t.line}"/><rect x="${right - wide}" y="50" width="${Math.max(5, Math.round(wide * badge.next.share))}" height="5" rx="2.5" fill="${color}"/>`
+			: html`<rect x="${right - wide}" y="32" width="${wide}" height="24" rx="12" fill="${color}" fill-opacity="0.16"/><text x="${right - wide / 2}" y="48" font-size="12" font-weight="600" text-anchor="middle" fill="${color}">${levelText(badge)}</text>`;
+		return smallFrame(SMALL_CARD, t, [metal, deep, pale], `${badge.name}: ${badge.note}`, html`<polygon points="${hexagon(16, 18, 47, 52)}" fill="url(#m)"/><polygon points="${hexagon(20.5, 23, 38, 42)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, 28.7, 33.2, 0.9, "#ffffff")}<text x="${x}" y="40" font-size="16" font-weight="600" fill="${t.text}">${clip(badge.name, 20)}</text><text x="${x}" y="60" font-size="13" fill="${t.muted}">${clip(badge.note, 26)}</text>${level}`);
+	}
+	const plain: [string, string, string] = [t.accent, t.accent, t.accent];
+	const disc = (icon: string) => html`<circle cx="39.5" cy="44" r="23" fill="${t.accent}" fill-opacity="0.14"/>${sign(icon, 28.7, 33.2, 0.9, t.accent)}`;
 	const stat = user && statsOf(user).find((one) => one.id === id);
-	const [name, note] = badge || stat ? [(badge || stat)!.name, (badge || stat)!.note] : [`@${login}`, user ? "Not earned at the moment" : "Not on the leaderboard yet"];
-	const [metal, deep, pale] = badge ? (METALS[badge.metal] ?? METALS.bronze!) : [t.accent, t.accent, t.accent];
-	const sign = (path: string, x: number, y: number, scale: number, color: string) =>
-		html`<path d="${path}" transform="translate(${x} ${y}) scale(${scale})" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
-	const x = 74;
-	const wide = width - x - 16;
-	const inside = badge
-		? html`<polygon points="${hexagon(16, 24, 43, 48)}" fill="url(#m)"/><polygon points="${hexagon(20, 28.5, 35, 39)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, 27.5, 38, 0.83, "#ffffff")}<text x="${x}" y="${badge.next ? 32 : 38}" font-size="14" font-weight="600" fill="${t.text}">${clip(name, 21)}</text><text x="${x}" y="${badge.next ? 49 : 55}" font-size="12" fill="${t.muted}">${clip(note, 25)}</text>${badge.next && html`<rect x="${x}" y="59" width="${wide}" height="4" rx="2" fill="${t.line}"/><rect x="${x}" y="59" width="${Math.max(4, Math.round(wide * badge.next.share))}" height="4" rx="2" fill="${theme === "light" ? deep : metal}"/>`}<text x="${x}" y="${badge.next ? 79 : 74}" font-size="11" fill="${badge.next ? t.muted : theme === "light" ? deep : metal}">${clip(levelText(badge), 27)}</text>`
-		: html`<circle cx="37.5" cy="48" r="21.5" fill="${t.accent}" fill-opacity="0.14"/>${sign((stat && ICONS[stat.icon]) || ICONS.code!, 27.5, 38, 0.83, t.accent)}<text x="${x}" y="${stat ? 48 : 44}" font-size="${stat ? 24 : 14}" font-weight="600" fill="${t.text}">${clip(name, stat ? 12 : 20)}</text><text x="${x}" y="${stat ? 68 : 62}" font-size="12" fill="${t.muted}">${clip(note, 27)}</text>`;
-	const label = `${name}: ${note}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="glow" cx="0" cy="0.5" r="0.75"><stop stop-color="${metal}" stop-opacity="0.2"/><stop offset="1" stop-color="${metal}" stop-opacity="0"/></radialGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><rect width="${width}" height="${height}" rx="18" fill="${t.bg}"/><rect width="${width}" height="${height}" rx="18" fill="url(#glow)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="17.5" fill="none" stroke="${t.line}"/>${inside}</svg>`);
+	if (!stat) {
+		const note = user ? "Not earned at the moment" : "Not on the leaderboard yet";
+		return smallFrame(SMALL_CARD, t, plain, `@${login}: ${note}`, html`${disc(ICONS.code!)}<text x="${x}" y="40" font-size="16" font-weight="600" fill="${t.text}">@${clip(login, 30)}</text><text x="${x}" y="60" font-size="13" fill="${t.muted}">${note}</text>`);
+	}
+	const beside = (value: string, about: string) => html`<g text-anchor="end"><text x="${right}" y="41" font-size="15" font-weight="600" fill="${t.accent}">${value}</text><text x="${right}" y="60" font-size="12" fill="${t.muted}">${about}</text></g>`;
+	const active = user.periods.some(({ period, count }) => period === "1y" && count > 0);
+	/** What it is called here, and what stands to its right. */
+	const more: Record<string, [string, unknown]> = {
+		rank: ["Rank worldwide", active && beside(shareOf(user.periods.find(({ period }) => period === "1y")!.rank, user.tracked), `of ${plural(user.tracked, "user")}`)],
+		place: [clip(stat.label, 26), active && beside(shareOf(user.country_rank ?? 1, user.country_tracked), `of ${plural(user.country_tracked, "user")}`)],
+		year: ["Past year contributions", columns(monthsOf(user.days).slice(-12).map(({ count }) => count), right, t.accent)],
+		total: ["Total contributions", columns(Object.entries(user.years).sort(([a], [b]) => Number(a) - Number(b)).slice(-12).map(([, count]) => count), right, t.accent)],
+		"current-streak": ["Current streak", beside(plural(longestStreak(user.days.counts), "day"), "Longest")],
+	};
+	const [about, extra] = more[id] ?? [stat.note, ""];
+	return smallFrame(SMALL_CARD, t, plain, `${stat.name}: ${stat.note}`, html`${disc(ICONS[stat.icon]!)}<text x="${x}" y="34" font-size="13" fill="${t.muted}">${about}</text><text x="${x}" y="62" font-size="25" font-weight="700" fill="${t.text}">${stat.name}</text>${extra}`);
 }

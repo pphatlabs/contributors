@@ -1482,13 +1482,19 @@ describe("badges for READMEs", () => {
 		expect(page).toContain('<a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
 		// Cards for it are beside it: what they earned, if anything, and their numbers.
 		expect(await (await send("/users/bob/readme")).text()).toContain('<aside aria-label="Cards for your README"><h2>Achievements</h2><ul class="earned"><li class="');
-		expect(page).toContain('<aside aria-label="Cards for your README"><h2>Stats</h2><ul class="stats"><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
+		expect(page).toContain('<aside aria-label="Cards for your README"><h2>Stats</h2><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
 		// Each has a picture of its own.
 		const small = await send("/users/bob/cards/contributions.svg?theme=light");
 		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
 		expect(small.headers.get("Content-Security-Policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
 		expect(await small.text()).toContain("<title>1K contributions: 1,200 in total</title>");
 		expect(await text("/users/ann/cards/place.svg")).toBe("#1: In Cambodia");
+		// One has every period. It is as wide as the others.
+		const wide = await (await send("/users/ann/cards/contribution-stats.svg?theme=light")).text();
+		expect(wide).toContain('width="390" height="212"');
+		expect(wide).toContain("<title>Contribution stats of @ann: 24h 12, rank 2; ");
+		expect(wide).toContain(">Top 100%</text>");
+		expect(await text("/users/nobody/cards/contribution-stats.svg")).toBe("@nobody: Not on the leaderboard yet");
 		// READMEs keep the address, so there is always a picture.
 		expect(await text("/users/ann/cards/contributions.svg")).toBe("@ann: Not earned at the moment");
 		expect(await text("/users/nobody/cards/rank.svg")).toBe("@nobody: Not on the leaderboard yet");
