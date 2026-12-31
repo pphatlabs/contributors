@@ -1063,16 +1063,23 @@ describe("the weekly email", () => {
 	});
 
 	it("tells the New Year popup which country the visitor is in, and lets nothing keep it", async () => {
-		const from = async (country?: string) => {
-			const response = await exports.default.fetch(new Request("https://example.com/api/country", { cf: { country } } as RequestInit));
+		const from = async (country?: string, timezone?: string): Promise<any> => {
+			const response = await exports.default.fetch(new Request("https://example.com/api/country", { cf: { country, timezone } } as RequestInit));
 			expect(response.headers.get("Cache-Control")).toBe("private, no-store");
 			return response.json();
 		};
-		expect(await from("JP")).toEqual({ country: "JP" });
-		expect(await from("GI")).toEqual({ country: "GI" });
+		expect(await from("JP")).toEqual({ country: "JP", offsets: [-540] });
+		expect(await from("GI")).toEqual({ country: "GI", offsets: [-60] });
 		// Tor, not known, and no answer.
-		for (const code of ["T1", "XX"]) expect(await from(code)).toEqual({ country: null });
-		expect(await from()).toEqual({ country: null });
+		for (const code of ["T1", "XX"]) expect(await from(code)).toEqual({ country: null, offsets: [] });
+		expect(await from()).toEqual({ country: null, offsets: [] });
+	// Every time zone of the country, with half hours, and the one that Cloudflare gives.
+		expect((await from("US")).offsets).toEqual(expect.arrayContaining([300, 360, 420, 480, 540, 600]));
+		expect((await from("KH")).offsets).toEqual([-420]);
+		expect((await from("IN")).offsets).toEqual([-330]);
+		expect((await from("GB")).offsets).toEqual([0]);
+		expect((await from("JP", "Asia/Seoul")).offsets).toEqual([-540]);
+		expect((await from("JP", "Not/AZone")).offsets).toEqual([-540]);
 	});
 
 	it("has a form on every page, and a privacy policy", async () => {
