@@ -175,3 +175,28 @@ export function bar(share) {
   fill.style.width = `${share * 100}%`;
   return h("span", { class: "bar", "aria-hidden": "true" }, fill);
 }
+
+/**
+ * Asks before something that can't be undone. It starts on Cancel, and Escape cancels too.
+ * It is within the page, so that it goes when the page does.
+ * @param {string} question
+ * @param {string} text What would happen.
+ * @param {string} action What the button that goes ahead says.
+ * @returns {Promise<boolean>}
+ */
+export function ask(question, text, action) {
+  return new Promise((resolve) => {
+    const dialog = h("dialog", { class: "ask", role: "alertdialog", "aria-labelledby": "ask-title", "aria-describedby": "ask-text", onclose: () => {
+      dialog.remove();
+      resolve(dialog.returnValue === "yes");
+    } },
+      h("form", { method: "dialog" },
+        h("h2", { id: "ask-title" }, question),
+        h("p", { id: "ask-text" }, text),
+        h("div", { class: "actions" },
+          h("button", { class: "btn", value: "no", autofocus: true }, "Cancel"),
+          h("button", { class: "btn danger", value: "yes" }, action))));
+    document.getElementById("main")?.append(dialog);
+    dialog.showModal();
+  });
+}
