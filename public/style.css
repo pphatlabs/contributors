@@ -604,7 +604,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 }
 /* A page of its own, about as wide as a README on GitHub. */
 .readme, .back:has(+ .readme) { width: 100%; max-width: 900px; margin-inline: auto; }
-.intro p { max-width: 640px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 22px; text-wrap: pretty; }
+.studio-title p { max-width: 640px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 22px; text-wrap: pretty; }
 .readme .label { margin: 18px 0 8px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
 /* The card, in the version for the page's theme. */
 .readme .preview { display: block; border-radius: 22px; }
@@ -717,9 +717,9 @@ h1 + .claimed { width: 24px; height: 24px; }
   /* The title across, then the cards, the README and the templates. The page puts the README first, as on phones. */
   .studio { flex: 1; grid-template: auto minmax(0, 1fr) / 260px minmax(0, 1fr) 116px; gap: 14px 20px; align-items: stretch; min-height: 0; }
   .studio > * { grid-row: 2; }
-  .studio > .intro { grid-area: 1 / 1 / auto / -1; display: flex; align-items: baseline; gap: 14px; padding: 0 4px; }
-  .intro h1 { flex: none; font-size: 22px; line-height: 30px; }
-  .intro p { max-width: none; margin: 0; font-size: 13px; line-height: 20px; }
+  .studio > .studio-title { grid-area: 1 / 1 / auto / -1; display: flex; align-items: baseline; gap: 14px; padding: 0 4px; }
+  .studio-title h1 { flex: none; font-size: 22px; line-height: 30px; }
+  .studio-title p { max-width: none; margin: 0; font-size: 13px; line-height: 20px; }
   .studio > aside { grid-column: 1; }
   .studio > .readme { grid-column: 2; }
   .studio > .starters { grid-column: 3; }

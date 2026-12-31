@@ -1490,6 +1490,9 @@ describe("badges for READMEs", () => {
 		expect((await send("/users/ann/readme/")).status).toBe(200);
 		const page = await (await send("/users/ann/readme")).text();
 		expect(page).toContain("<h1>README studio</h1>");
+		// Not "intro": that is the home page's, and the two would style each other.
+		expect(page).toContain('<div class="studio-title"><h1>');
+		expect(page).not.toMatch(/class="[^"]*\bintro\b/);
 		expect(page).toContain("<title>README for ");
 		expect(page).toContain('<a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
 		// Cards for it are beside it: what they earned, if anything, and their numbers.

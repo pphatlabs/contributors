@@ -357,7 +357,7 @@ export function readme(user) {
     mark);
   look(view);
   return h("div", { class: "beside studio" },
-    h("div", { class: "intro" }, h("h1", {}, README_TITLE), h("p", {}, README_TEXT)),
+    h("div", { class: "studio-title" }, h("h1", {}, README_TITLE), h("p", {}, README_TEXT)),
     h("section", { class: "readme" }, editor),
     // They replace the README instead of going into it, so they aren't with the cards.
     h("section", { class: "starters", "aria-labelledby": "starters" }, h("h2", { id: "starters" }, "Templates"), h("ul", { class: "templates" }, layouts.map(({ button }) => h("li", {}, button))),
