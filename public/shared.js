@@ -190,13 +190,13 @@ export const HOME = "https://topcontributor.dev";
 export const README_TITLE = "README for your profile";
 /** The button on a profile that leads to it. */
 export const README_BUTTON = "Generate README";
-export const README_TEXT = "Make it your own, then copy it into your GitHub profile README. The card updates by itself, follows GitHub’s light or dark mode, and links to your profile here.";
+export const README_TEXT = "This is how it will look on GitHub. Edit it to make it your own, then copy it into your profile README. The card updates by itself, follows GitHub’s light or dark mode, and links to your profile here.";
 /** @param {string} login */
 export const readmePath = (login) => `${userPath(login)}/readme`;
 /** What its page is called. It has no path of its own, as search engines should list the profile instead. @param {UserDetail} user */
 export const readmePageView = ({ name, login }) => ({ title: `README for ${name ?? login} (@${login})`, description: `A GitHub profile README for @${login}, to edit, preview and copy.` });
-/** The code to copy, and what it looks like. Tabs in the browser, one under the other without scripts. */
-export const README_TABS = { code: "README", preview: "Preview" };
+/** What it looks like, and its code. Tabs in the browser, one under the other without scripts, where the code can only be read. */
+export const README_TABS = { preview: "Preview", edit: "Edit", code: "Markdown" };
 /** What the preview, drawn by markdownView, leaves out. */
 export const README_LIMITS = "Tables, HTML and images from other sites only show on GitHub.";
 /** In place of a bio, for them to replace. */

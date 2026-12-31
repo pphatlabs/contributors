@@ -1485,8 +1485,8 @@ describe("badges for READMEs", () => {
 		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
 		// Without scripts there are no tabs: both show, in the order of the tabs.
-		expect(page.indexOf('<p class="label">README</p><div class="code">')).toBeGreaterThan(0);
-		expect(page.indexOf('<p class="label">Preview</p><div class="doc"><p class="h1">')).toBeGreaterThan(page.indexOf('<p class="label">README</p>'));
+		expect(page.indexOf('<p class="label">Preview</p><div class="doc"><p class="h1">')).toBeGreaterThan(0);
+		expect(page.indexOf('<p class="label">Markdown</p><div class="code">')).toBeGreaterThan(page.indexOf('<p class="label">Preview</p>'));
 		// The preview has the same sections as the code.
 		expect(page).toContain('<p class="h2">Top repositories</p><ul><li><a href="https://github.com/ann/one" rel="noopener nofollow ugc"><b>one</b></a>: About one · ★ 50 · Go</li>');
 		expect(page).toContain('<a href="https://www.linkedin.com/in/ann" rel="noopener nofollow ugc">LinkedIn</a>');

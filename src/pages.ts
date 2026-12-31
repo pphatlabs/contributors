@@ -397,7 +397,7 @@ export async function readmePage(db: D1Database, login: string, segment: string)
 		...readmePageView(user),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="${userPath(user.login)}">${user.name ?? user.login}</a></nav>
-<section class="card readme"><h1>${README_TITLE}</h1><p class="note">${README_TEXT}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div><p class="label">${README_TABS.preview}</p><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div><p class="note limits">${README_LIMITS}</p></section>`,
+<section class="readme"><h1>${README_TITLE}</h1><p class="note">${README_TEXT}</p><p class="label">${README_TABS.preview}</p><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div><p class="note limits">${README_LIMITS}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div></section>`,
 	};
 }
 

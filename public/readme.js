@@ -8,7 +8,10 @@ import { markdownView, README_LIMITS, README_TABS, README_TEXT, README_TITLE, re
  * @import { MarkdownNode } from "./shared.js"
  */
 
-/** The README for someone's GitHub profile, in an editor like GitHub's: its code, to edit and copy, and what it will look like. @param {UserDetail} user */
+/** Which tab has the code. */
+const EDIT = 1;
+
+/** The README for someone's GitHub profile, in an editor like GitHub's: what it will look like, and its code, to edit and copy. @param {UserDetail} user */
 export function readme(user) {
   const written = readmeCode(user);
   // Edits stay in this browser, so that a reload or a link in the preview doesn't lose them.
@@ -98,7 +101,8 @@ export function readme(user) {
       await navigator.clipboard.writeText(box.value);
       label.textContent = "Copied";
     } catch {
-      // Not allowed: select it, so that the keys work.
+      // Not allowed: select it, so that the keys work. It can't be while the preview is in front.
+      open(EDIT);
       box.focus({ preventScroll: true });
       box.select();
       label.textContent = "Press Ctrl+C";
@@ -112,15 +116,15 @@ export function readme(user) {
     // Storage is off.
   }
   show();
-  const { list, panels } = tabs(README_TITLE, [
-    ["code", README_TABS.code, text],
+  const { list, panels, open } = tabs(README_TITLE, [
     ["preview", README_TABS.preview, h("div", {}, doc, h("p", { class: "note limits" }, README_LIMITS))],
-  ], (at) => (format.hidden = at !== 0));
-  return h("section", { class: "card readme" },
+    ["edit", README_TABS.edit, text],
+  ], (at) => (format.hidden = at !== EDIT));
+  return h("section", { class: "readme" },
     h("h1", {}, README_TITLE),
     h("p", { class: "note" }, README_TEXT),
     h("div", { class: "editor" },
-      h("div", { class: "head" }, list, format, h("div", { class: "tools" }, reset, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label))),
+      h("div", { class: "head" }, list, format, h("div", { class: "tools" }, reset, h("button", { type: "button", class: "btn primary", onclick: copy }, icon("copy"), label))),
       panels));
 }
 
@@ -154,7 +158,7 @@ function tabs(label, items, opened) {
     buttons[to].focus();
   }
   open(0);
-  return { list: h("div", { class: "switch", role: "tablist", "aria-label": label, onkeydown }, buttons), panels };
+  return { list: h("div", { class: "switch", role: "tablist", "aria-label": label, onkeydown }, buttons), panels, open };
 }
 
 /** What markdownView gives, as elements. @param {MarkdownNode[]} nodes @returns {(Node | string)[]} */

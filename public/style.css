@@ -494,8 +494,9 @@ h1 + .claimed { width: 24px; height: 24px; }
 .earned .next { margin-top: 7px; color: var(--faint); font-size: 11px; text-wrap: balance; }
 .earned small + .next { margin-top: auto; color: var(--metal); }
 .card:has(.earned) { margin-bottom: 24px; }
-.readme { margin-top: 24px; }
-.readme > .note { margin-top: 4px; }
+/* A page of its own, about as wide as a README on GitHub. */
+.readme, .back:has(+ .readme) { width: 100%; max-width: 900px; margin-inline: auto; }
+.readme > .note:not(.limits) { max-width: 640px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 22px; text-wrap: pretty; }
 .readme .label { margin: 18px 0 8px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
 /* The card, in the version for the page's theme. */
 .readme .preview { display: block; border-radius: 22px; }
@@ -503,7 +504,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .readme .preview .light, [data-theme="light"] .readme .preview .dark { display: none; }
 [data-theme="light"] .readme .preview .light { display: block; }
 /* The whole README, drawn the way GitHub draws Markdown. */
-.readme .doc { padding: 22px 24px 24px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); color: var(--body); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.readme .doc { padding: 28px 32px 32px; background: var(--card); border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); color: var(--body); font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
 .readme .doc > * + * { margin-top: 14px; }
 .readme .doc .h1, .readme .doc .h2 { padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--text); font-weight: 600; line-height: 1.25; }
 .readme .doc .h1 { font-size: 26px; }
@@ -530,9 +531,10 @@ h1 + .claimed { width: 24px; height: 24px; }
 .readme pre { flex: 1 1 320px; min-width: 0; padding: 8px 0; border-radius: 8px; }
 .readme code { color: var(--body); font: 12.5px/20px ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* The editor, after GitHub's: one box, with the tabs and tools in its head. */
-.editor { --title: #79c0ff; --sign: #ffa657; --tag: #7ee787; --value: #a5d6ff; margin-top: 18px; overflow: hidden; border: 1px solid rgb(var(--ink) / 0.14); border-radius: 12px; background: rgb(0 0 0 / 0.28); transition: border-color 150ms ease; }
+.editor { --title: #79c0ff; --sign: #ffa657; --tag: #7ee787; --value: #a5d6ff; margin-top: 22px; overflow: clip; border: 1px solid rgb(var(--ink) / 0.14); border-radius: 16px; background: rgb(0 0 0 / 0.28); transition: border-color 150ms ease; }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.editor .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid rgb(var(--ink) / 0.1); background: var(--card); }
+/* Copy stays within reach on the way down a long README. */
+.editor .head { position: sticky; z-index: 2; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid rgb(var(--ink) / 0.1); background: var(--card); }
 .editor .head button { font-family: inherit; cursor: pointer; }
 .editor .head button:focus-visible { outline-offset: -2px; }
 .switch { display: flex; border-radius: 8px; background: rgb(var(--ink) / 0.06); }
@@ -545,10 +547,12 @@ h1 + .claimed { width: 24px; height: 24px; }
 .format .icon { width: 16px; height: 16px; }
 .editor .tools { display: flex; gap: 6px; margin-left: auto; }
 .editor .btn { min-height: calc(var(--target) - 4px); padding: 0 12px; border-radius: 8px; }
+.editor .tools .primary .icon { color: inherit; }
 /* The box lies over the colored lines, so both need the same font, width and way to wrap. They grow with the text, and what holds them scrolls. */
 .editor .text { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 200px; max-height: 640px; overflow: hidden auto; font: 12.5px/20px ui-monospace, Consolas, monospace; font-variant-ligatures: none; --gutter: 52px; }
 .editor .text > * { grid-area: 1 / 1; padding: 10px 14px 10px var(--gutter); white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; tab-size: 4; }
-.editor textarea { width: 100%; height: 100%; overflow: hidden; border: 0; border-radius: 0; outline: 0; resize: none; background: none; color: transparent; caret-color: var(--text); font: inherit; font-variant-ligatures: inherit; letter-spacing: inherit; }
+/* Positioned, as the lines are: they would lie over it otherwise, and take the clicks. */
+.editor textarea { position: relative; width: 100%; height: 100%; overflow: hidden; border: 0; border-radius: 0; outline: 0; resize: none; background: none; color: transparent; caret-color: var(--text); font: inherit; font-variant-ligatures: inherit; letter-spacing: inherit; }
 .editor textarea::selection { background: rgb(85 160 255 / 0.35); color: transparent; }
 .lines { counter-reset: line; color: var(--body); }
 .lines div { position: relative; min-height: 20px; }
@@ -560,7 +564,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .lines .md-value { color: var(--value); }
 .lines .md-strong { color: var(--text); }
 .lines .md-quiet { color: var(--faint); }
-.editor .doc { padding: 24px 28px; border-radius: 0; box-shadow: none; background: var(--card); }
+.editor .doc { border-radius: 0; box-shadow: none; }
 .editor .limits { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--card); }
 @media (max-width: 760px) { .format { order: 1; flex-basis: 100%; justify-content: space-between; } .format span + span { margin-left: 0; } .editor .text { --gutter: 40px; } .editor .text > * { padding-right: 10px; } .lines div::before { width: calc(var(--gutter) - 12px); } .editor .doc { padding: 16px; } }
 /* Safari on phones zooms in on smaller text. */
