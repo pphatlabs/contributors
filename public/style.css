@@ -669,15 +669,21 @@ h1 + .claimed { width: 24px; height: 24px; }
 .saved.bad { color: var(--bad); }
 .saved.bad::before { background: var(--bad); }
 .sheet:focus-visible { outline-offset: -2px; }
-/* What the library has: a tab for each kind, with how many there are. */
-.tabs { display: flex; gap: 2px; padding: 4px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-.tabs button { flex: 1 1 auto; min-width: 0; padding: 8px 4px 7px; border: 0; border-radius: 12px; background: none; color: var(--muted); font: inherit; cursor: pointer; transition: background-color 150ms ease; }
+/* What the library has: a tab for each kind, with how many there are beside its icon. */
+.tabs { display: flex; gap: 2px; padding: 4px; border-radius: 18px; background: rgb(var(--ink) / 0.05); box-shadow: inset 0 0 0 1px var(--rule); }
+.tabs button { flex: 1 1 auto; min-width: 0; padding: 9px 5px 8px; border: 0; border-radius: 14px; background: none; color: var(--muted); font: inherit; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
 .tabs button:focus-visible { outline-offset: -2px; }
-.tabs [aria-selected="true"] { background: rgb(var(--ink) / 0.1); color: var(--text); }
-.tab { display: grid; justify-items: center; gap: 3px; font-size: 11.5px; line-height: 15px; }
-.tab small { color: var(--faint); font-size: 11px; line-height: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tab .icon { width: 17px; height: 17px; color: inherit; }
+.tabs [aria-selected="true"] { background: rgb(var(--ink) / 0.1); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.08), 0 2px 8px rgb(0 0 0 / 0.25); color: var(--text); }
+[data-theme="light"] .tabs [aria-selected="true"] { background: var(--card); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 6px rgb(0 0 0 / 0.1); }
+.tab { position: relative; display: grid; justify-items: center; gap: 6px; font-size: 11.5px; line-height: 15px; }
+.tab > span { display: flex; align-items: center; gap: 5px; }
+.tab small { min-width: 18px; padding: 0 5px; border-radius: 9px; background: rgb(var(--ink) / 0.08); color: var(--muted); font-size: 10.5px; font-weight: 500; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tab .some { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.tab .icon { width: 18px; height: 18px; color: inherit; }
 .tabs [aria-selected="true"] .icon { color: var(--accent); }
+.tabs button:has(.zero) { color: var(--faint); }
+.tab .zero { background: none; color: var(--faint); }
+.starters h2 { margin: 0 0 12px; padding: 0 4px; color: var(--text); font-size: 14px; font-weight: 600; line-height: 20px; }
 .library .find { flex: none; margin: 10px 0 0; }
 .shelf { margin-top: 12px; }
 .none { padding: 28px 12px; color: var(--muted); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
@@ -691,8 +697,16 @@ h1 + .claimed { width: 24px; height: 24px; }
   body:has(.studio) { height: 100dvh; padding: 12px 16px 16px; }
   body:has(.studio) > footer { display: none; }
   main:has(> .studio) { display: flex; flex-direction: column; min-height: 0; max-width: none; margin: 0; }
-  .back:has(+ .studio) { flex: none; margin: 0; padding: 0 4px; }
-  .studio { flex: 1; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); gap: 20px; align-items: stretch; min-height: 0; padding-right: 6px; }
+  .back:has(+ .studio) { flex: none; margin: 0 0 8px; padding: 0 4px; }
+  /* The cards, the README and the templates. The page puts the README first, as on phones. */
+  .studio { flex: 1; grid-template: minmax(0, 1fr) / 260px minmax(0, 1fr) 104px; gap: 20px; align-items: stretch; min-height: 0; }
+  .studio > * { grid-row: 1; }
+  .studio > aside { grid-column: 1; }
+  .studio > .readme { grid-column: 2; }
+  .studio > .starters { grid-column: 3; overflow-y: auto; scrollbar-width: thin; }
+  .starters button { position: relative; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px; }
+  .starters button > .icon { position: absolute; top: 12px; right: 12px; }
+  .starters small { display: none; }
   .studio .readme { display: flex; flex-direction: column; min-height: 0; max-width: none; overflow: auto; }
   .studio .readme:has(.editor) { overflow: visible; }
   .studio h1 { flex: none; padding: 0 4px; font-size: 22px; line-height: 30px; }
@@ -710,7 +724,10 @@ h1 + .claimed { width: 24px; height: 24px; }
   .library > [role="tabpanel"] { flex: 1; min-height: 0; }
   .shelf { height: calc(100% - 12px); }
 }
-@media (960px <= width < 1360px) { .format { order: 1; flex-basis: 100%; justify-content: flex-start; } }
+@media (width >= 1280px) { .studio { grid-template-columns: 300px minmax(0, 1fr) 200px; } .starters small { display: block; } }
+/* The templates need the script. */
+@media (width >= 960px) and (scripting: none) { .studio { grid-template-columns: 300px minmax(0, 1fr); } }
+@media (960px <= width < 1440px) { .format { order: 1; flex-basis: 100%; justify-content: flex-start; } }
 .updated { margin-top: 20px; color: var(--faint); font-size: 12.5px; text-align: center; }
 
 dialog { width: min(420px, calc(100vw - 32px)); margin: auto; padding: 24px; border: 0; border-radius: 24px; background: var(--card); box-shadow: 0 24px 60px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--line); color: var(--text); }
@@ -729,8 +746,9 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .btn.primary:hover { background: var(--strong-hover); }
   .btn.danger:hover { background: rgb(255 154 144 / 0.22); }
   .settings summary:hover { color: var(--text); }
-  .beside summary:hover, .templates button:hover, .tabs button:hover { background: var(--raised); }
+  .beside summary:hover, .templates button:hover { background: var(--raised); }
   .badge:hover { background: var(--raised); }
+  .tabs button:not([aria-selected="true"]):hover { background: rgb(var(--ink) / 0.06); color: var(--text); }
   .format button:hover { background: rgb(var(--ink) / 0.1); }
   .format button:hover .icon, .editor .btn:hover .icon { color: var(--text); transform: none; }
   .btn.outline:hover { background: rgb(var(--ink) / 0.08); }
