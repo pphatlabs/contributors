@@ -210,6 +210,8 @@ export const medalCount = (badges) =>
 export const HOME = "https://topcontributor.dev";
 
 export const README_TITLE = "README for your profile";
+/** Where it is in the breadcrumb, after the leaderboard and the profile. */
+export const README_CRUMB = "README";
 /** The button on a profile that leads to it. */
 export const README_BUTTON = "Generate README";
 export const README_TEXT = "This is how it will look on GitHub. Edit it to make it your own, then copy it into your profile README. The card updates by itself, follows GitHub’s light or dark mode, and links to your profile here.";
