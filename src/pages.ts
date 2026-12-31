@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_BUTTON, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_BUTTON, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { MarkdownNode } from "../public/shared.js";
@@ -388,21 +388,21 @@ ${user.nearby.users.length > 0 && html`<section class="card near"><div class="ca
 const achievements = (badges: ReturnType<typeof userView>["badges"]) =>
 	html`<ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}"><span class="trophy" aria-hidden="true"><i></i></span><b>${badge.name}</b><small>${badge.note}</small>${badge.next && html`<progress value="${badge.next.share}" max="1" aria-label="Progress to the next level"></progress>`}<small class="next">${levelText(badge)}</small></li>`)}</ul>`;
 
-/** The README for someone's GitHub profile, to copy, with what they earned beside it. */
+/** The README for someone's GitHub profile, to copy, with what they earned and their numbers beside it. */
 export async function readmePage(db: D1Database, login: string, segment: string): Promise<Page> {
 	const user = await getUser(db, login);
 	if (!user) {
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
-	const { badges } = userView(user);
+	const badges = badgesOf(user);
 	const readme = html`<section class="readme"><h1>${README_TITLE}</h1><p class="note">${README_TEXT}</p><p class="label">${README_TABS.preview}</p><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div><p class="note limits">${README_LIMITS}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div></section>`;
 	return {
 		status: 200,
 		...readmePageView(user),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="${userPath(user.login)}">${user.name ?? user.login}</a></nav>
-${badges.length > 0 ? html`<div class="beside">${readme}<aside aria-label="Achievements">${achievements(badges)}</aside></div>` : readme}`,
+<div class="beside">${readme}<aside aria-label="Cards for your README">${badges.length > 0 && html`<h2>Achievements</h2>${achievements(badges)}`}<h2>Stats</h2><ul class="stats">${statsOf(user).map(({ name, note }) => html`<li><b>${name}</b><small>${note}</small></li>`)}</ul></aside></div>`,
 	};
 }
 

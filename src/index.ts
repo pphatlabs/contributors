@@ -14,7 +14,7 @@ import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
 import { siteIcon } from "./icon";
 import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, readmePage, send, sitemap, userPage } from "./pages";
-import { isTheme, readmeCard } from "./readme";
+import { isTheme, readmeCard, smallCard } from "./readme";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
 import { addUser, CREATOR, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
@@ -106,6 +106,16 @@ app.get("/users/:login/card.svg", async (c) => {
 		"Content-Type": "image/svg+xml; charset=utf-8",
 		"Cache-Control": "public, max-age=3600",
 		"Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+		"X-Content-Type-Options": "nosniff",
+	});
+});
+// One of someone's achievements or numbers, for the same place. The ids are in badgesOf and statsOf.
+app.get("/users/:login/cards/:file{[a-z0-9-]+\\.svg}", async (c) => {
+	const theme = c.req.query("theme") ?? "dark";
+	return c.body(await smallCard(c.env.DB, c.req.param("login"), c.req.param("file").replace(".svg", ""), isTheme(theme) ? theme : "dark"), 200, {
+		"Content-Type": "image/svg+xml; charset=utf-8",
+		"Cache-Control": "public, max-age=3600",
+		"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
 		"X-Content-Type-Options": "nosniff",
 	});
 });

@@ -1,17 +1,19 @@
-import { h, icon } from "./dom.js";
-import { colorText, enterText, FORMATS, formatText } from "./editor.js";
-import { markdownView, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode } from "./shared.js";
+import { badgeCard, h, icon } from "./dom.js";
+import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
+import { badgesOf, isCardRow, markdownView, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, smallCardCode, statsOf } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
  * @import { Edit } from "./editor.js"
  * @import { MarkdownNode } from "./shared.js"
+ * @typedef {{ id: string, code: string, button: HTMLButtonElement }} Card One that can go into the README.
+ * @typedef {{ line: number, join: boolean, top: number, bottom: number }} Place Where a card would go, and where that is on the screen.
  */
 
 /** Which tab has the code. */
 const EDIT = 1;
 
-/** The README for someone's GitHub profile, in an editor like GitHub's: what it will look like, and its code, to edit and copy. @param {UserDetail} user */
+/** The README for someone's GitHub profile, in an editor like GitHub's: what it will look like, and its code, to edit and copy. Beside it are cards to drag into it. @param {UserDetail} user */
 export function readme(user) {
   const written = readmeCode(user);
   // Edits stay in this browser, so that a reload or a link in the preview doesn't lose them.
@@ -28,15 +30,114 @@ export function readme(user) {
     h("span", {}, group.map(({ id, name, icon: picture, key }) =>
       h("button", { type: "button", "aria-label": name, title: key ? `${name} (${command}${key.toUpperCase()})` : name, onclick: () => apply(formatText(id, box.value, box.selectionStart, box.selectionEnd)) }, icon(picture))))));
 
+  // Cards from beside it. The line shows where the one that is dragged would go.
+  const mark = h("i", { class: "drop", hidden: true });
+  /** @type {Card | null} */
+  let dragged = null;
+  let front = 0;
+  /** What the preview is made of, and the line that each part starts on. */
+  let parts = /** @type {MarkdownNode[]} */ ([]);
+  let starts = /** @type {number[]} */ ([]);
+
+  /** @param {{ id: string, label: string }} about @returns {Card} */
+  const cardOf = ({ id, label: name }) => {
+    /** @type {Card} */
+    const card = { id, code: smallCardCode(user.login, { id, label: name }), button: h("button", { type: "button", class: "add", "aria-label": `${name} in the README`, onclick: () => toggle(card) }, icon("plus"), icon("check")) };
+    return card;
+  };
+  const badges = badgesOf(user).map((badge) => ({ badge, card: cardOf(badge) }));
+  const stats = statsOf(user).map((stat) => ({ stat, card: cardOf(stat) }));
+  const cards = [...badges, ...stats].map(({ card }) => card);
+  /** @param {Card} card */
+  const drags = (card) => ({ draggable: "true", ondragstart: (/** @type {DragEvent} */ event) => drag(event, card), ondragend: stop });
+
+  /** @param {DragEvent} event @param {Card} card */
+  function drag(event, card) {
+    dragged = card;
+    // For other apps, too: it is Markdown anywhere.
+    event.dataTransfer?.setData("text/plain", card.code);
+  }
+  function stop() {
+    dragged = null;
+    mark.hidden = true;
+  }
+  /** The line after the last one of a part. @param {number} i */
+  function endOf(i) {
+    const written = box.value.split("\n");
+    let end = starts[i + 1] ?? written.length;
+    while (end > starts[i] + 1 && !written[end - 1].trim()) end--;
+    return end;
+  }
+  /** Between two parts, as a card within one would break it, or in a row of cards. @param {number} y @returns {Place} */
+  function placeAt(y) {
+    const spots = parts.map((_, i) => {
+      if (front !== EDIT) return doc.children[i].getBoundingClientRect();
+      return { top: lines.children[starts[i]].getBoundingClientRect().top, bottom: lines.children[endOf(i) - 1].getBoundingClientRect().bottom };
+    });
+    const over = spots.findIndex(({ top, bottom }, i) => y >= top && y <= bottom && isCardRow(parts[i]));
+    if (over >= 0) return { line: endOf(over), join: true, top: spots[over].top, bottom: spots[over].bottom };
+    const last = spots.at(-1);
+    if (!last) return { line: 0, join: false, top: y, bottom: y };
+    const gaps = spots.map(({ top }, i) => ({ line: starts[i], y: i ? (spots[i - 1].bottom + top) / 2 : top - 6 }));
+    gaps.push({ line: endOf(spots.length - 1), y: last.bottom + 6 });
+    const near = gaps.reduce((a, b) => (Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a));
+    return { line: near.line, join: false, top: near.y, bottom: near.y };
+  }
+  /** @param {DragEvent} event */
+  function ondragover(event) {
+    if (!dragged) return;
+    event.preventDefault();
+    const { join, top, bottom } = placeAt(event.clientY);
+    const frame = editor.getBoundingClientRect();
+    mark.className = join ? "drop row" : "drop";
+    mark.style.top = `${top - frame.top}px`;
+    mark.style.height = join ? `${bottom - top}px` : "";
+    mark.hidden = false;
+  }
+  /** @param {DragEvent} event */
+  function ondragleave(event) {
+    if (!editor.contains(/** @type {Node | null} */ (event.relatedTarget))) mark.hidden = true;
+  }
+  /** @param {DragEvent} event */
+  function ondrop(event) {
+    if (!dragged) return;
+    event.preventDefault();
+    const { line, join } = placeAt(event.clientY);
+    change(withCard(box.value, dragged.code, line, join));
+    stop();
+  }
+  /** In or out, without dragging: by the keyboard, and on phones. It joins the last row of cards, or starts one under the big card. @param {Card} card */
+  function toggle(card) {
+    if (box.value.includes(card.code)) change(withoutCard(box.value, card.code));
+    else {
+      const row = parts.findLastIndex(isCardRow);
+      const big = parts.findIndex((part) => typeof part === "object" && part.props.class === "preview");
+      const after = row >= 0 ? row : big >= 0 ? big : parts.length - 1;
+      change(withCard(box.value, card.code, after < 0 ? 0 : endOf(after), row >= 0));
+    }
+    card.button.focus({ preventScroll: true });
+  }
+  /** @param {string} next */
+  function change(next) {
+    if (next === box.value) return;
+    if (front === EDIT) return apply(changeTo(box.value, next));
+    box.value = next;
+    edited();
+  }
+
   function show() {
+    for (const { code, button } of cards) button.setAttribute("aria-pressed", String(box.value.includes(code)));
     reset.hidden = box.value === written;
     label.textContent = "Copy";
     lines.replaceChildren(...colorText(box.value).map((line) => h("div", {}, line.map(([kind, part]) => (kind ? h("span", { class: `md-${kind}` }, part) : part)))));
-    const drawn = draw(markdownView(box.value));
+    starts = [];
+    parts = markdownView(box.value, 0, starts);
+    const drawn = draw(parts);
     doc.replaceChildren(...(drawn.length ? drawn : [h("p", { class: "missing" }, "Nothing to preview yet.")]));
   }
   /** Scrolls to the cursor. The browser does that before the lines have grown, so at the end it stops short. */
   function follow() {
+    if (front !== EDIT) return;
     const before = box.value.slice(0, box.selectionEnd).split("\n");
     const line = lines.children[before.length - 1];
     let left = before[before.length - 1].length;
@@ -119,13 +220,32 @@ export function readme(user) {
   const { list, panels, open } = tabs(README_TITLE, [
     ["preview", README_TABS.preview, h("div", {}, doc, h("p", { class: "note limits" }, README_LIMITS))],
     ["edit", README_TABS.edit, text],
-  ], (at) => (format.hidden = at !== EDIT));
-  return h("section", { class: "readme" },
-    h("h1", {}, README_TITLE),
-    h("p", { class: "note" }, README_TEXT),
-    h("div", { class: "editor" },
-      h("div", { class: "head" }, list, format, h("div", { class: "tools" }, reset, h("button", { type: "button", class: "btn primary", onclick: copy }, icon("copy"), label))),
-      panels));
+  ], (at) => {
+    front = at;
+    format.hidden = at !== EDIT;
+  });
+  // A card that is in the preview can be moved.
+  doc.addEventListener("dragstart", (event) => {
+    const id = /** @type {Element} */ (event.target).closest?.("[data-card]")?.getAttribute("data-card");
+    const card = cards.find((one) => one.id === id && box.value.includes(one.code));
+    if (card) drag(event, card);
+  });
+  doc.addEventListener("dragend", stop);
+  const editor = h("div", { class: "editor", ondragover, ondragleave, ondrop },
+    h("div", { class: "head" }, list, format, h("div", { class: "tools" }, reset, h("button", { type: "button", class: "btn primary", onclick: copy }, icon("copy"), label))),
+    panels,
+    mark);
+  return h("div", { class: "beside" },
+    h("section", { class: "readme" },
+      h("h1", {}, README_TITLE),
+      h("p", { class: "note" }, README_TEXT),
+      editor),
+    h("aside", { "aria-label": "Cards for your README" },
+      h("p", { class: "note" }, "Drag a card into the README, or add it with +."),
+      badges.length > 0 && h("h2", {}, "Achievements"),
+      badges.length > 0 && h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))),
+      h("h2", {}, "Stats"),
+      h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", drags(card), h("b", {}, stat.name), h("small", {}, stat.note), card.button)))));
 }
 
 /**
