@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PRODUCT, PROJECTS, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -62,9 +62,9 @@ function crownOn(x: number, y: number, radius: number, metal: string) {
 }
 
 /** The photo, inside the picture. Without it, the first letter. */
-async function photoOf(url: string): Promise<string | null> {
+async function photoOf(url: string, size = 128): Promise<string | null> {
 	try {
-		const response = await fetch(avatarUrl(url, 128), { signal: AbortSignal.timeout(2500) });
+		const response = await fetch(avatarUrl(url, size), { signal: AbortSignal.timeout(2500) });
 		const type = response.headers.get("Content-Type") ?? "";
 		if (!response.ok || !type.startsWith("image/")) return null;
 		const bytes = new Uint8Array(await response.arrayBuffer());
@@ -1119,6 +1119,140 @@ async function productCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="wall" cx="0.27" cy="0.35" r="0.85"><stop stop-color="${c.wall[0]}"/><stop offset="1" stop-color="${c.wall[1]}"/></radialGradient><filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter><clipPath id="card"><rect width="${width}" height="${height}" rx="24"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#wall)"/>${chart}${product}${person}${sheet}${coins}</g><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="23.5" fill="none" stroke="${c.line}"/></svg>`);
 }
 
+/** Letters of 5 × 7 pixels: a digit in base 32 for each row, as a card can't bring a font. */
+const PIXEL_FONT: Record<string, string> = { "0": "ehjlphe", "1": "4c4444e", "2": "eh1248v", "3": "v2421he", "4": "26aiv22", "5": "vgu11he", "6": "68guhhe", "7": "v124888", "8": "ehhehhe", "9": "ehhf12c", "A": "ehhvhhh", "B": "uhhuhhu", "C": "ehggghe", "D": "uhhhhhu", "E": "vgguggv", "F": "vgguggg", "G": "ehgnhhf", "H": "hhhvhhh", "I": "e44444e", "J": "72222ic", "K": "hikokih", "L": "ggggggv", "M": "hrllhhh", "N": "hhpljhh", "O": "ehhhhhe", "P": "uhhuggg", "Q": "ehhhlid", "R": "uhhukih", "S": "fgge11u", "T": "v444444", "U": "hhhhhhe", "V": "hhhhha4", "W": "hhhllla", "X": "hha4ahh", "Y": "hhha444", "Z": "v1248gv", "#": "aavavaa", ",": "0000c48", ".": "00000cc", "-": "000v000", "_": "000000v", "'": "c480000", "…": "000000l", "&": "cik8lid", "(": "2488842", ")": "8422248", "!": "4444404", "/": "01248g0", "|": "4444444" };
+/** Small pictures, a character for each pixel: # is their color, o its shade, w a highlight. */
+const SPRITES: Record<string, string[]> = {
+	heart: [".##...##.", "#w##.####", "#w#######", "########o", ".######o.", "..####o..", "...##o...", "....o...."],
+	star: ["....#....", "....#....", "...#w#...", "####w####", ".##w###o.", "..#####..", "..##o##..", ".##...##.", ".#.....o."],
+	crown: ["#...#...#", "#...#...#", "##.###.##", "#w#####w#", "#w#######", "#########", "ooooooooo"],
+	pin: ["..#####..", ".##ooo##.", ".#o...o#.", ".#o...o#.", ".##ooo##.", "..#####..", "...###...", "....#....", "....o...."],
+	flame: ["....#....", "...##....", "...###.#.", ".#.#####.", ".########", "####ww###", "###wwww##", ".##wwww#.", "..oowoo.."],
+	commit: ["....#....", "....#....", "..#####..", ".##...##.", ".#.....#.", ".##...##.", "..ooooo..", "....#....", "....#...."],
+	joined: [".#.....#.", "#########", "#########", "#w.w.w.w#", "#.......#", "#w.w.w.w#", "#.......#", "ooooooooo"],
+	globe: ["..#####..", ".##w#w##.", "##w#w#w##", "#www#www#", "#########", "#www#www#", "##w#w#w##", ".##w#w##.", "..ooooo.."],
+};
+/** The one who stands on the best month: h hair, s skin, e eyes, b shirt, t trousers. */
+const HERO = [".hhhh.", "hhhhhh", "hseses", ".ssss.", "bbbbbb", "sbbbbs", ".tttt.", ".t..t."];
+
+/** Rows of pixels as one path, with those beside each other in one piece. */
+function pixelPath(rows: string[], on: string, x: number, y: number, size: number): string {
+	return rows.flatMap((row, line) => {
+		const parts: string[] = [];
+		for (let from = 0; from < row.length; from++) {
+			if (row[from] !== on) continue;
+			let to = from;
+			while (row[to] === on) to++;
+			parts.push(`M${x + from * size} ${y + line * size}h${(to - from) * size}v${size}h-${(to - from) * size}z`);
+			from = to;
+		}
+		return parts;
+	}).join("");
+}
+const pixelSprite = (rows: string[], colors: Record<string, string>, x: number, y: number, size: number) =>
+	html`${Object.entries(colors).map(([on, color]) => html`<path d="${pixelPath(rows, on, x, y, size)}" fill="${color}"/>`)}`;
+/** Text in the pixel font. All its letters have to be in it. */
+const pixelText = (text: string, x: number, y: number, size: number, color: string) => {
+	const rows = Array.from({ length: 7 }, (_, line) => [...text].map((letter) => `${parseInt(PIXEL_FONT[letter]?.[line] ?? "0", 32).toString(2).padStart(5, "0")}0`).join(""));
+	return html`<path d="${pixelPath(rows, "1", x, y, size)}" fill="${color}"/>`;
+};
+/** The largest whole pixels with which `text` fits in `room`. */
+const pixelFit = (text: string, room: number, most: number) => Math.max(1, Math.min(most, Math.floor(room / ([...text].length * 6 - 1))));
+
+/** The big card as the screen of an old game: a portrait, a dialog, the numbers above, and a world with a hill for each month. */
+async function pixelCard(user: UserDetail, theme: Theme): Promise<string> {
+	const dark = theme === "dark";
+	const c = dark
+		? { sky: ["#0f1030", "#1b1c4b", "#2d2a6b", "#4a3a8c"], ink: "#05061a", panel: "#23244f", shine: "#4d50a0", shade: "#15163a", text: "#ffffff", muted: "#b9bbe8", accent: "#ffd84a", off: "#3a3c78", grass: ["#3fae6a", "#267a4c"], dirt: ["#6b4635", "#543428"], cloud: "#5d4fa3" }
+		: { sky: ["#4fb4f5", "#74c8fa", "#9bdbfc", "#c6edfd"], ink: "#2b1f3a", panel: "#fff4d9", shine: "#ffffff", shade: "#e6cf9f", text: "#2b1f3a", muted: "#6d5a55", accent: "#c8321f", off: "#dcc698", grass: ["#6fd14b", "#3f9a34"], dirt: ["#b8763f", "#955a2d"], cloud: "#ffffff" };
+	const { width, height } = PIXEL.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const { counts } = user.days;
+	// It comes twice as large as asked: 32 pixels, as a sprite, each drawn as 4.
+	const photo = await photoOf(user.avatar_url, 16);
+
+	const rect = (x: number, y: number, w: number, h: number, fill: string) => html`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+	/** A box without its corner pixels. */
+	const notched = (x: number, y: number, w: number, h: number, fill: string) => html`<path d="M${x + 4} ${y}h${w - 8}v4h4v${h - 8}h-4v4h-${w - 8}v-4h-4v-${h - 8}h4z" fill="${fill}"/>`;
+	const panel = (x: number, y: number, w: number, h: number) => html`${notched(x, y, w, h, c.ink)}${rect(x + 4, y + 4, w - 8, h - 8, c.panel)}${rect(x + 4, y + 4, w - 8, 4, c.shine)}${rect(x + 4, y + h - 8, w - 8, 4, c.shade)}`;
+	const small = (x: number, y: number, text: string, color = c.muted, extra = "") => html`<text x="${x}" y="${y}" font-size="12.5" font-weight="600" fill="${color}" ${raw(extra)}>${text}</text>`;
+
+	const bands = [0, 92, 176, 252];
+	const sky = bands.map((y, i) => html`${rect(0, y, width, height - y, c.sky[i]!)}${i > 0 && html`<rect y="${y - 8}" width="${width}" height="8" fill="url(#dither${i})"/>`}`);
+	const stars = dark && [[16, 12], [172, 16], [540, 20], [844, 60], [12, 200], [544, 120], [264, 240], [420, 244], [612, 236], [748, 248], [836, 236], [172, 168]].map(([x, y]) => rect(x!, y!, 4, 4, "#ffffff"));
+	const cloud = (x: number, y: number) => html`${rect(x + 12, y, 28, 4, c.cloud)}${rect(x + 4, y + 4, 48, 4, c.cloud)}${rect(x, y + 8, 60, 4, c.cloud)}`;
+
+	const letter = [...name][0]?.toUpperCase() ?? "?";
+	const portrait = html`${notched(24, 24, 136, 136, c.ink)}${
+		photo
+			? html`<image href="${photo}" x="28" y="28" width="128" height="128" preserveAspectRatio="xMidYMid slice" style="image-rendering:pixelated"/>`
+			: html`${rect(28, 28, 128, 128, "#e0503c")}${rect(28, 140, 128, 16, "#a83226")}${PIXEL_FONT[letter] ? pixelText(letter, 62, 44, 12, "#ffffff") : html`<text x="92" y="112" font-size="64" font-weight="800" text-anchor="middle" fill="#ffffff">${letter}</text>`}`
+	}${crown && html`${pixelSprite(SPRITES.crown!.map((row) => row.replace(/[^.]/g, "#")), { "#": c.ink }, 64, 4, 6)}${pixelSprite(SPRITES.crown!, { "#": METALS[crown]![0], w: METALS[crown]![2], o: METALS[crown]![1] }, 68, 8, 5)}`}`;
+
+	const main = { x: 176, w: 356 };
+	const loud = clip(name, 28).toUpperCase().replaceAll("’", "'");
+	// A name in other letters than those of the font is text.
+	const drawn = [...loud].every((one) => one === " " || PIXEL_FONT[one]);
+	const size = pixelFit(loud, main.w - 4, 4);
+	const title = drawn
+		? pixelText(loud, main.x, 28 + (4 - size) * 4, size, dark ? c.accent : c.ink)
+		: html`<text x="${main.x}" y="52" font-size="${Math.min(28, Math.floor(main.w / [...loud].length / 0.62))}" font-weight="800" fill="${c.text}">${clip(name, 28)}</text>`;
+	const about = linesOf(user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`, 42, 2);
+	const person = html`${title}${small(main.x, 80, clip(place ? `@${user.login} · ${place}` : `@${user.login}`, 46), c.text)}${panel(main.x, 92, main.w, 68)}<g clip-path="url(#dialog)">${about.map((line, i) => small(main.x + 16, (about.length > 1 ? 121 : 130) + i * 19, line, c.text))}</g>${pixelSprite(["#####", ".###.", "..#.."], { "#": c.accent }, main.x + main.w - 24, 144, 2)}`;
+
+	const side = { x: 548, w: 288 };
+	const rank = `#${number(year.rank)}`;
+	const big = pixelFit(rank, side.w - 32, 6);
+	// A life bar: full for the first place. A rank without contributions is the last one, which says nothing.
+	const standing = year.count > 0 ? (user.tracked > 1 ? 1 - (year.rank - 1) / (user.tracked - 1) : 1) : 0;
+	const life = year.count > 0 ? Math.max(1, Math.floor(standing * 16)) : 0;
+	const world = html`${panel(side.x, 24, side.w, 136)}${small(side.x + 16, 49, "Worldwide")}${small(side.x + side.w - 16, 49, "TopContributor", c.text, `text-anchor="end"`)}${pixelText(rank, side.x + 16, 60 + Math.floor((42 - big * 7) / 2), big, c.accent)}${rect(side.x + 16, 112, side.w - 32, 16, c.ink)}${Array.from({ length: 16 }, (_, i) => rect(side.x + 20 + i * 15.5, 116, 12, 8, i < life ? "#3ecf5b" : c.off))}${small(side.x + 16, 147, `of ${number(user.tracked)}`)}${year.count > 0 && small(side.x + side.w - 16, 147, shareOf(year.rank, user.tracked), c.muted, `text-anchor="end"`)}`;
+
+	const facts: [string, string, string, string, string][] = [
+		place && user.country_rank ? [clip(place, 17), `#${number(user.country_rank)}`, "pin", "#e8483a", "#9c2a22"] : ["Active days", number(counts.filter(Boolean).length), "joined", "#e8483a", "#9c2a22"],
+		["Past year", number(year.count), "commit", "#2f9e52", "#1f6e38"],
+		["Current streak", `${number(streak)} ${streak === 1 ? "DAY" : "DAYS"}`, "flame", "#f07a1c", "#b34d0c"],
+		["In total", number(total.count), "globe", "#3a86e0", "#235a9e"],
+	];
+	const hud = facts.map(([label, value, icon, color, shade], i) => {
+		const x = 24 + i * 206;
+		const scale = pixelFit(value, 124, 3);
+		return html`${panel(x, 172, 194, 60)}${pixelSprite(SPRITES[icon]!, { "#": color, o: shade, w: icon === "flame" ? "#ffe066" : dark ? "#cfe6ff" : "#8fc4ff" }, x + 14, 189, 3)}${small(x + 54, 194, label)}${pixelText(value, x + 54, 201 + Math.floor((21 - scale * 7) / 2), scale, c.text)}`;
+	});
+
+	// The bag has ten places, and is never smaller than what is in it.
+	const best = bestOf(badges, badges.length);
+	const slots = Math.max(10, best.length);
+	const perRow = Math.ceil(slots / 2);
+	const apart = Math.min(36, 180 / perRow);
+	const bag = html`${panel(24, 244, 204, 104)}${Array.from({ length: slots }, (_, i) => {
+		const [x, y] = [36 + (i % perRow) * apart, 256 + Math.floor(i / perRow) * 32];
+		const badge = best[i];
+		const [metal, deep, pale] = METALS[badge?.metal ?? ""] ?? METALS.bronze!;
+		const art = SPRITES[badge?.icon ?? "star"] ?? SPRITES.star!;
+		return html`${rect(x, y, apart - 4, 28, badge ? "#2b2440" : c.off)}${badge && pixelSprite(art, { "#": metal, o: deep, w: pale }, x + (apart - 4) / 2 - 9, y + 14 - art.length, 2)}`;
+	})}${small(36, 334, best.length ? plural(best.length, "achievement") : "No achievements yet")}`;
+
+	// Steps of 8 pixels, with grass on top.
+	const months = monthsOf(user.days).slice(-12);
+	const most = Math.max(0, ...months.map(({ count }) => count));
+	const top = most > 0 ? months.findLastIndex(({ count }) => count === most) : -1;
+	const wide = Math.floor(600 / Math.max(1, months.length) / 4) * 4;
+	const heightOf = (count: number) => (count > 0 ? Math.max(1, Math.round((count / most) * 6)) * 8 : 0);
+	const hills = months.map(({ label, count }, i) => {
+		const [x, y] = [244 + i * wide, 332 - heightOf(count)];
+		return html`${rect(x, y, wide, height - y, c.dirt[0]!)}${count > 0 && html`${rect(x + 8, y + 16, 8, 4, c.dirt[1]!)}${rect(x + wide - 16, y + 20, 8, 4, c.dirt[1]!)}`}${rect(x, y, wide, 8, c.grass[0]!)}${[0, 16, 32].filter((at) => at < wide - 4).map((at) => rect(x + at, y + 8, 8, 4, c.grass[0]!))}${rect(x, y, 4, 12, c.grass[1]!)}<text x="${x + wide / 2}" y="354" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">${label[0]}</text>`;
+	});
+	const spot = { x: 244 + Math.max(0, top) * wide + wide / 2 - 12, y: 332 - heightOf(months[top]?.count ?? 0) - 32 };
+	const hero = pixelSprite(HERO, { h: "#6b3a1e", s: "#ffcf9e", e: "#22182e", b: "#e8483a", t: "#2f55c8" }, spot.x, spot.y, 4);
+	const scene = html`${cloud(292, 244)}${cloud(476, 256)}${cloud(700, 240)}${rect(0, 340, width, 20, c.dirt[0]!)}${rect(0, 332, width, 8, c.grass[0]!)}${hills}${hero}`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${MONO}; } rect, path { shape-rendering: crispEdges; }`)}</style><defs>${[1, 2, 3].map((i) => html`<pattern id="dither${i}" y="${bands[i]! - 8}" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="${c.sky[i]}"/></pattern>`)}<clipPath id="dialog"><rect x="${main.x + 8}" y="96" width="${main.w - 16}" height="60"/></clipPath><clipPath id="card"><path d="M8 0H${width - 8}V4H${width - 4}V8H${width}V${height - 8}H${width - 4}V${height - 4}H${width - 8}V${height}H8V${height - 4}H4V${height - 8}H0V8H4V4H8Z"/></clipPath></defs><g clip-path="url(#card)">${sky}${stars}${scene}${portrait}${person}${world}${hud}${bag}</g></svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -1201,6 +1335,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === RETRO.id) return retroCard(user, theme);
 	if (user && id === CHAOS.id) return chaosCard(user, theme);
 	if (user && id === PRODUCT.id) return productCard(user, theme);
+	if (user && id === PIXEL.id) return pixelCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);

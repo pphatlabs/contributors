@@ -319,7 +319,8 @@ export const MAGAZINE = { id: "magazine", name: "Magazine", note: "A headline an
 export const RETRO = { id: "retro", name: "Retro", note: "The space age of the 1970s", alt: "ranks, contributions, streak and achievements in a retro space age style", size: { width: 860, height: 360 } };
 export const CHAOS = { id: "chaos", name: "Chaos", note: "Loud stickers, all over the place", alt: "ranks, contributions, streak and achievements on a pile of loud stickers", size: { width: 860, height: 360 } };
 export const PRODUCT = { id: "product", name: "3D product", note: "A box and its spec sheet", alt: "ranks, contributions, streak and achievements as a 3D product", size: { width: 860, height: 360 } };
-export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TACTILE, DESK, GLASS, NEUBRUTALISM, BLOCKS, BENTO, MAGAZINE, RETRO, CHAOS, PRODUCT];
+export const PIXEL = { id: "pixel", name: "Pixel art", note: "The screen of an old game", alt: "ranks, contributions, streak and achievements on the screen of a pixel art game", size: { width: 860, height: 360 } };
+export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TACTILE, DESK, GLASS, NEUBRUTALISM, BLOCKS, BENTO, MAGAZINE, RETRO, CHAOS, PRODUCT, PIXEL];
 /** @typedef {typeof OVERVIEW} ProfileCard */
 /** @param {string} login @param {ProfileCard} card @param {"dark" | "light"} theme */
 export const profileCardPath = (login, { id }, theme) => (id === OVERVIEW.id ? cardSvgPath(login, theme) : smallCardPath(login, id, theme));
@@ -513,7 +514,7 @@ export function markdownView(text, depth = 0, starts = []) {
 /** Under a line of text, it makes that a heading. */
 const UNDERLINE = /^ {0,3}(=+|-+) *$/;
 /** The address of a big card from this site. */
-const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon|cyberpunk|tactile|desk|glass|neubrutalism|blocks|bento|magazine|retro|chaos|product))\.svg/;
+const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon|cyberpunk|tactile|desk|glass|neubrutalism|blocks|bento|magazine|retro|chaos|product|pixel))\.svg/;
 
 /** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login @param {ProfileCard} card */
 const cardView = (login, card) =>
