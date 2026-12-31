@@ -50,6 +50,11 @@ export function readme(user) {
   const cards = [...badges, ...stats].map(({ card }) => card);
   /** @param {Card} card */
   const drags = (card) => ({ draggable: "true", ondragstart: (/** @type {DragEvent} */ event) => drag(event, card), ondragend: stop });
+  // Only the first is open at first. The counts say what is in the README without opening them.
+  const groups = [
+    { name: "Achievements", sign: icon("award"), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
+    { name: "Stats", sign: icon("bars"), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },
+  ];
 
   /** @param {DragEvent} event @param {Card} card */
   function drag(event, card) {
@@ -127,6 +132,10 @@ export function readme(user) {
 
   function show() {
     for (const { code, button } of cards) button.setAttribute("aria-pressed", String(box.value.includes(code)));
+    for (const { cards, count } of groups) {
+      const added = cards.filter(({ code }) => box.value.includes(code)).length;
+      count.textContent = added ? `${added} of ${cards.length}` : String(cards.length);
+    }
     reset.hidden = box.value === written;
     label.textContent = "Copy";
     lines.replaceChildren(...colorText(box.value).map((line) => h("div", {}, line.map(([kind, part]) => (kind ? h("span", { class: `md-${kind}` }, part) : part)))));
@@ -242,11 +251,7 @@ export function readme(user) {
       h("p", { class: "note" }, README_TEXT),
       editor),
     h("aside", { "aria-label": "Cards for your README" },
-      h("p", { class: "note" }, "Drag a card into the README, or add it with +."),
-      badges.length > 0 && h("h2", {}, "Achievements"),
-      badges.length > 0 && h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))),
-      h("h2", {}, "Stats"),
-      h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button)))));
+      groups.filter((group) => group.cards.length > 0).map(({ name, sign, count, list }, i) => h("details", { open: i === 0 }, h("summary", {}, sign, h("h2", {}, name), count), list))));
 }
 
 /**
