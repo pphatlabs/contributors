@@ -1062,6 +1062,18 @@ describe("the weekly email", () => {
 		expect(await rows()).toHaveLength(0);
 	});
 
+	it("tells the New Year popup which country the visitor is in, and lets nothing keep it", async () => {
+		const from = async (country?: string) => {
+			const response = await exports.default.fetch(new Request("https://example.com/api/country", { cf: { country } } as RequestInit));
+			expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+			return response.json();
+		};
+		expect(await from("JP")).toEqual({ country: "JP" });
+		// Tor, and no answer.
+		expect(await from("T1")).toEqual({ country: null });
+		expect(await from()).toEqual({ country: null });
+	});
+
 	it("has a form on every page, and a privacy policy", async () => {
 		const page = await (await send("/privacy")).text();
 		expect(page).toContain('<link rel="canonical" href="https://example.com/privacy">');
