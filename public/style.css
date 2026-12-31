@@ -686,8 +686,6 @@ h1 + .claimed { width: 24px; height: 24px; }
 @media (pointer: coarse) { .editor .text { font-size: 16px; line-height: 24px; } .lines div { min-height: 24px; } .lines div::before { font-size: 12px; } }
 /* There the text in the box shows after all. */
 @media (forced-colors: active) { .lines span { visibility: hidden; } .lines { color: Canvas; forced-color-adjust: none; } .lines div::before { color: CanvasText; } }
-/* Both beside each other need a wide window, as in public/readme.js. */
-@media (width < 1200px) { .switch .split { display: none; } }
 /* With room, the page is a workspace as large as the window. Its parts scroll, and the page doesn't. The footer is on every other page. */
 @media (width >= 960px) {
   body:has(.studio) { height: 100dvh; padding: 12px 16px 16px; }
@@ -702,8 +700,6 @@ h1 + .claimed { width: 24px; height: 24px; }
   .studio .editor { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: 12px; }
   .studio :is(.head, .foot) { flex: none; }
   .panes { display: grid; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
-  [data-view="split"] .panes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  [data-view="split"] .sheet { border-left: 1px solid rgb(var(--ink) / 0.1); }
   .panes > * { min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.24) transparent; }
   .studio .editor .text { max-height: none; }
   .sheet { overflow: auto; background: var(--card); }

@@ -10,10 +10,8 @@ import { badgesOf, cardCode, isCardRow, markdownView, plural, PROFILE_CARDS, pro
  * @typedef {{ line: number, join: boolean, top: number, bottom: number }} Place Where a card would go, and where that is on the screen.
  */
 
-/** The code, the preview, or both beside each other. @typedef {"edit" | "split" | "preview"} View */
-const VIEWS = /** @type {View[]} */ (["edit", "split", "preview"]);
-/** Where there is room for both, as in public/style.css. */
-const ROOMY = matchMedia("(width >= 1200px)");
+/** The code or the preview. @typedef {"edit" | "preview"} View */
+const VIEWS = /** @type {View[]} */ (["edit", "preview"]);
 
 /** The README for someone's GitHub profile, in an editor like GitHub's: what it will look like, and its code, to edit and copy. Beside it are cards to drag into it. @param {UserDetail} user */
 export function readme(user) {
@@ -40,7 +38,7 @@ export function readme(user) {
   const mark = h("i", { class: "drop", hidden: true });
   /** @type {Card | null} */
   let dragged = null;
-  let view = /** @type {View} */ (ROOMY.matches ? "split" : "preview");
+  let view = /** @type {View} */ ("preview");
   /** What the preview is made of, and the line that each part starts on. */
   let parts = /** @type {MarkdownNode[]} */ ([]);
   let starts = /** @type {number[]} */ ([]);
@@ -104,14 +102,11 @@ export function readme(user) {
     while (end > starts[i] + 1 && !written[end - 1].trim()) end--;
     return end;
   }
-  /** Whether the pointer is over the code, and not the preview. @param {DragEvent} event */
-  const overCode = ({ clientX }) => view === "edit" || (view === "split" && clientX < right.getBoundingClientRect().left);
   /** Between two parts, as a card within one would break it, or in a row of cards. @param {DragEvent} event @returns {Place} */
   function placeAt(event) {
     const y = event.clientY;
-    const code = overCode(event);
     const spots = parts.map((_, i) => {
-      if (!code) return doc.children[i].getBoundingClientRect();
+      if (view === "preview") return doc.children[i].getBoundingClientRect();
       return { top: lines.children[starts[i]].getBoundingClientRect().top, bottom: lines.children[endOf(i) - 1].getBoundingClientRect().bottom };
     });
     const over = spots.findIndex(({ top, bottom }, i) => y >= top && y <= bottom && dragged && !big.includes(dragged) && isCardRow(parts[i]));
@@ -129,7 +124,7 @@ export function readme(user) {
     event.preventDefault();
     const { join, top, bottom } = placeAt(event);
     const frame = editor.getBoundingClientRect();
-    const pane = (overCode(event) ? text : right).getBoundingClientRect();
+    const pane = (view === "edit" ? text : right).getBoundingClientRect();
     mark.className = join ? "drop row" : "drop";
     // A place that is scrolled out of view is marked at the edge.
     mark.style.top = `${(join ? top : Math.min(Math.max(top, pane.top + 3), pane.bottom - 3)) - frame.top}px`;
@@ -237,20 +232,9 @@ export function readme(user) {
     }
     for (const panel of library.panels) /** @type {HTMLElement} */ (panel.firstElementChild).scrollTop = 0;
   }
-  /** Shows the part of the preview that the cursor is in, beside the code. */
-  function reveal() {
-    if (view !== "split" || !starts.length) return;
-    const line = box.value.slice(0, box.selectionEnd).split("\n").length - 1;
-    const part = doc.children[Math.max(0, starts.findLastIndex((start) => start <= line))];
-    if (!part) return;
-    const [spot, pane] = [part.getBoundingClientRect(), right.getBoundingClientRect()];
-    if (spot.top < pane.top + 16) right.scrollTop -= pane.top + 16 - spot.top;
-    else if (spot.bottom > pane.bottom - 16) right.scrollTop += Math.min(spot.bottom - pane.bottom + 16, spot.top - pane.top - 16);
-  }
   /** @param {View} next */
   function look(next) {
     view = next;
-    editor.dataset.view = next;
     for (const [i, button] of views.entries()) button.setAttribute("aria-pressed", String(VIEWS[i] === next));
     text.hidden = next === "preview";
     format.hidden = next === "preview";
@@ -281,7 +265,6 @@ export function readme(user) {
   function edited() {
     show();
     follow();
-    reveal();
     try {
       if (box.value === written) localStorage.removeItem(key);
       else localStorage.setItem(key, box.value);
@@ -366,10 +349,6 @@ export function readme(user) {
     h("div", { class: "foot" }, saved, size, h("span", { class: "limits" }, README_LIMITS)),
     mark);
   look(view);
-  // Both don't fit in a window that got narrow.
-  ROOMY.addEventListener("change", () => {
-    if (!ROOMY.matches && view === "split") look("preview");
-  });
   return h("div", { class: "beside studio" },
     h("section", { class: "readme" },
       h("h1", {}, README_TITLE),
