@@ -78,7 +78,7 @@ export function readme(user) {
   ];
 
   const shown = groups.filter(({ list }) => list.childElementCount > 0).map((group) => ({ ...group, none: h("p", { class: "none", hidden: true }) }));
-  const library = tabs("Cards for your README", shown.map(({ name, sign, count, list, none }) => [name.toLowerCase().replace(" ", "-"), h("span", { class: "tab" }, sign, h("b", {}, name.replace("Profile cards", "Cards")), count), h("div", { class: "shelf" }, list, none)]));
+  const library = tabs("Cards for your README", shown.map(({ name, sign, count, list, none }) => [name.toLowerCase().replace(" ", "-"), h("span", { class: "tab" }, h("span", {}, sign, count), h("b", {}, name.replace("Profile cards", "Cards"))), h("div", { class: "shelf" }, list, none)]));
   // With this id, "/" and Escape work as in the search of the leaderboard, see public/app.js.
   const search = h("input", { id: "search", type: "search", maxlength: 100, placeholder: "Search cards", "aria-label": "Search cards, achievements, stats and templates", "aria-keyshortcuts": "/", autocomplete: "off", spellcheck: "false", oninput: find });
   const results = h("p", { class: "sr", role: "status" });
@@ -205,7 +205,11 @@ export function readme(user) {
     for (const { cards, count, list } of groups) {
       const all = [...list.children];
       const added = cards.filter(({ code }) => box.value.includes(code)).length;
-      count.textContent = search.value.trim() ? `${all.filter((one) => !(/** @type {HTMLElement} */ (one).hidden)).length} found` : added ? `${added} of ${all.length}` : String(all.length);
+      const searching = search.value.trim() !== "";
+      const found = all.filter((one) => !(/** @type {HTMLElement} */ (one).hidden)).length;
+      const [short, long] = searching ? [found, `${found} found`] : added ? [`${added}/${all.length}`, `${added} of ${all.length} in the README`] : [all.length, String(all.length)];
+      count.replaceChildren(h("span", { "aria-hidden": "true" }, String(short)), h("span", { class: "sr" }, ` ${long}`));
+      count.className = searching ? (found ? "some" : "zero") : added ? "some" : "";
     }
   }
   /** Shows what has all the words, in every tab, and goes to one that has any. */
