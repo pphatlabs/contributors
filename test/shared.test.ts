@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgesOf, bestRank, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, rankNote, README_TEMPLATES, readmeCode, safeLink, smallCardCode, timeLeft, userView } from "../public/shared.js";
+import { ACTIVITY, badgesOf, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, readmeCode, safeLink, smallCardCode, timeLeft, userView } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -167,6 +167,15 @@ describe("what the Worker and the browser share", () => {
 		expect(md(a)).toContain("<a class=mini href=/users/ann data-card=streak><img class=dark src=/users/ann/cards/streak.svg?theme=dark");
 		expect(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" })).toContain('width="390"');
 		expect(md(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" }))).toContain("width=390 height=212");
+		// The big ones, each in its own size. They stand alone.
+		for (const card of PROFILE_CARDS) {
+			const [big, ...others] = markdownView(cardCode("ann", card));
+			expect(others).toEqual([]);
+			expect(isCardRow(big!)).toBe(false);
+			expect(drawn([big!])).toContain(`data-card=${card.id}`);
+			expect(drawn([big!])).toContain(`width=860 height=${card.size.height}`);
+		}
+		expect(md(cardCode("ann", ACTIVITY))).toContain("src=/users/ann/cards/activity.svg?theme=dark");
 		// Not from other sites, and not within a link.
 		expect(md(a.replaceAll("topcontributor.dev", "example.com"))).not.toContain("<img");
 		expect(md(`text ${a}`)).toContain("class=mini");

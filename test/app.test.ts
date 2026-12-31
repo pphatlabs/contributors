@@ -479,6 +479,18 @@ describe("rank history", () => {
 		await save("2027-03-01", 4); // A Monday and the 1st.
 		expect((await get("/api/users/ann")).finishes).toEqual({ "24h": { count: 5, best: 2 }, "7d": { count: 3, best: 2 }, "1m": { count: 2, best: 4 }, "1y": { count: 1, best: 5 } });
 		expect(await (await send("/users/ann")).text()).toContain("<b>Weekly top 10 ×3</b><small>Best: rank 2</small>");
+		// The card has all of them, on two lines if there are more than 5.
+		const card = async () => (await send("/users/ann/cards/activity.svg")).text();
+		const linesOf = (svg: string) => [...svg.matchAll(/<polygon points="[\d.]+,([\d.]+) [^>]* fill="url/g)].map(([, y]) => y);
+		const few = await card();
+		expect(few).toContain(">4 achievements</text>");
+		expect(linesOf(few)).toEqual(["204", "204", "204", "204"]);
+		// Three more: a long streak, 5 years and one that was given.
+		await env.DB.prepare("UPDATE users SET days = ?1, years = ?2 WHERE login = 'ann'").bind(JSON.stringify({ start: "2026-01-01", counts: Array(120).fill(10) }), JSON.stringify(Object.fromEntries([2022, 2023, 2024, 2025, 2026].map((year) => [year, 1000])))).run();
+		await env.DB.prepare("INSERT INTO awards VALUES (1, 'sponsor', 0)").run();
+		const many = await card();
+		expect(many).toContain(">7 achievements</text>");
+		expect(linesOf(many)).toEqual(["177", "177", "177", "177", "213", "213", "213"]);
 	});
 
 	it("still shows the user when the history can't be read", async () => {
@@ -1481,9 +1493,21 @@ describe("badges for READMEs", () => {
 		expect(page).toContain("<title>README for ");
 		expect(page).toContain('<a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
 		// Cards for it are beside it: what they earned, if anything, and their numbers.
-		expect(await (await send("/users/bob/readme")).text()).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
+		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
-		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
+		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
+		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>2</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
+		// The other layout of the big card. Its photo is inside it, too.
+		const activity = await send("/users/ann/cards/activity.svg?theme=light");
+		expect(activity.headers.get("Content-Security-Policy")).toBe("default-src 'none'; img-src data:; style-src 'unsafe-inline'");
+		const graph = await activity.text();
+		expect(graph).toContain('width="860" height="320"');
+		// In the top 3 of a period, so both have a crown on the photo.
+		for (const card of [light, graph]) expect(card).toMatch(/<path d="M11\.562[^>]*rotate\(24\)[^>]* fill="#cfd8e6"/);
+		expect(graph).toContain("<title>ann on TopContributor: rank 2 of 2, #1 in Cambodia, 12 contributions in the past year");
+		expect(graph).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(await text("/users/nobody/cards/activity.svg")).toBe("@nobody: Not on the leaderboard yet");
 		// Each has a picture of its own.
 		const small = await send("/users/bob/cards/contributions.svg?theme=light");
 		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");

@@ -298,16 +298,24 @@ function readmeView(user) {
 /** A link in Markdown, where a bracket in the label or the address would end it. @param {string} label @param {string} url */
 const mdLink = (label, url) => `[${label.replace(/[[\]]/g, "\\$&")}](${url.replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
 
-/** The card in a README, drawn by src/readme.ts. @param {string} login @param {"dark" | "light"} theme */
+/** The big card in a README, drawn by src/readme.ts. @param {string} login @param {"dark" | "light"} theme */
 export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=${theme}`;
-/** The card's size, so that the page keeps its place while it loads. */
-export const CARD_SIZE = { width: 860, height: 368 };
-/** The card's code. @param {string} login */
-export const cardCode = (login) => [
+/**
+ * The big cards, each with everything about someone in a layout of its own. The sizes keep the page in place while they load.
+ * The first has an address of its own. The ids of the others are in addresses, next to those of the badges, so they can't change.
+ */
+export const OVERVIEW = { id: "card", name: "Overview", note: "Calendar and achievements", alt: "ranks, contributions, streak and achievements", size: { width: 860, height: 368 } };
+export const ACTIVITY = { id: "activity", name: "Activity", note: "Your past year as a graph", alt: "ranks, streak and a graph of the past year", size: { width: 860, height: 320 } };
+export const PROFILE_CARDS = [OVERVIEW, ACTIVITY];
+/** @typedef {typeof OVERVIEW} ProfileCard */
+/** @param {string} login @param {ProfileCard} card @param {"dark" | "light"} theme */
+export const profileCardPath = (login, { id }, theme) => (id === OVERVIEW.id ? cardSvgPath(login, theme) : smallCardPath(login, id, theme));
+/** A big card's code. @param {string} login @param {ProfileCard} [card] */
+export const cardCode = (login, card = OVERVIEW) => [
   `<a href="${HOME}${userPath(login)}">`,
   "  <picture>",
-  `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
-  `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
+  `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${profileCardPath(login, card, "dark")}">`,
+  `    <img alt="@${login} on TopContributor: ${card.alt}" src="${HOME}${profileCardPath(login, card, "light")}">`,
   "  </picture>",
   "</a>",
 ].join("\n");
@@ -441,9 +449,9 @@ export function markdownView(text, depth = 0, starts = []) {
       nodes.push(list());
     } else if (HTML.test(line)) {
       const html = take((one) => !!one.trim()).join("\n");
-      const card = CARD.exec(html)?.[1];
-      const children = card ? [] : inline(html, depth);
-      if (card) nodes.push(cardView(card));
+      const [, login, id = OVERVIEW.id] = CARD.exec(html) ?? [];
+      const children = login ? [] : inline(html, depth);
+      if (login) nodes.push(cardView(login, PROFILE_CARDS.find((card) => card.id === id) ?? OVERVIEW));
       else if (children.some((child) => typeof child !== "string" || child.trim())) nodes.push(node("p", {}, children));
     } else {
       i++;
@@ -491,15 +499,13 @@ export function markdownView(text, depth = 0, starts = []) {
 
 /** Under a line of text, it makes that a heading. */
 const UNDERLINE = /^ {0,3}(=+|-+) *$/;
-/** The address of a card from this site. */
-const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/card\.svg/;
+/** The address of a big card from this site. */
+const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity))\.svg/;
 
-/** What the preview calls the big card, next to the ids of the small ones. */
-export const BIG_CARD = "card";
-/** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login */
-const cardView = (login) =>
-  node("a", { class: "preview", href: userPath(login), "data-card": BIG_CARD, "aria-label": `Card of @${login}` }, /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) =>
-    node("img", { class: theme, src: cardSvgPath(login, theme), alt: `Card of @${login} in ${theme} mode`, ...CARD_SIZE, loading: "lazy" })));
+/** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login @param {ProfileCard} card */
+const cardView = (login, card) =>
+  node("a", { class: "preview", href: userPath(login), "data-card": card.id, "aria-label": `Card of @${login}` }, /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) =>
+    node("img", { class: theme, src: profileCardPath(login, card, theme), alt: `Card of @${login} in ${theme} mode`, ...card.size, loading: "lazy" })));
 
 /** @param {string} login @param {string} id @returns {MarkdownNode} */
 const smallCardView = (login, id) =>
