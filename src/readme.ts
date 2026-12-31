@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, FLOW, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -1512,6 +1512,100 @@ async function flowCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></linearGradient>${c.streams.map(([from, to], i) => html`<linearGradient id="stream${i}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${width}" y2="0"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`)}<linearGradient id="source" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="220"><stop stop-color="${c.streams[3]![0]}"/><stop offset="1" stop-color="${c.streams[0]![0]}"/></linearGradient><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="about"><rect x="150" y="98" width="450" height="46"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="28"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#bg)"/>${source}${river}${shine}</g>${person}${world}${crest}${calendar}${numbers}${drops}${brand}</svg>`);
 }
 
+/** The big card as an isometric city: a building for each week of the past year, and a tree for each one without contributions. */
+async function isometricCard(user: UserDetail, theme: Theme): Promise<string> {
+	const dark = theme === "dark";
+	/** The left, right and top of a block. */
+	type Sides = [left: string, right: string, top: string];
+	const c: { bg: [string, string]; text: string; muted: string; accent: string; slab: Sides; plot: string; window: string; tree: Sides; rows: Sides[]; best: Sides } = dark
+		? { bg: ["#1b2140", "#0e1122"], text: "#ffffff", muted: "#aab2d0", accent: "#ffc53d", slab: ["#232a4d", "#2d3562", "#3a4478"], plot: "#46518c", window: "#ffe39a", tree: ["#1d6b4c", "#268a61", "#35ad7b"], rows: [["#146a78", "#1b8b9c", "#33b8c9"], ["#2450a8", "#2f68d6", "#5b91f5"], ["#4b38a8", "#6249d4", "#8d76f5"], ["#8a2f7c", "#b23f9f", "#de6cca"]], best: ["#c77a08", "#f0a01f", "#ffcf5c"] }
+		: { bg: ["#ffffff", "#dfe8f8"], text: "#171c33", muted: "#555f7e", accent: "#a65a00", slab: ["#b3c0dc", "#c8d3ea", "#eef3fc"], plot: "#dbe4f5", window: "#ffffff", tree: ["#2f9463", "#3fb37a", "#6bd49d"], rows: [["#17899b", "#27acbf", "#7bdce8"], ["#2d62cf", "#4681f0", "#94b9ff"], ["#5d45cc", "#7a62ea", "#b7a7ff"], ["#a83a95", "#cf57ba", "#f4a4e4"]], best: ["#d98207", "#f7a823", "#ffd97a"] };
+	const { width, height } = ISOMETRIC.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const { counts } = user.days;
+	const photo = await photoOf(user.avatar_url);
+	const [left, right] = [32, width - 32];
+	const across = Math.cos(Math.PI / 6);
+	const f = (value: number) => value.toFixed(1);
+	const small = (x: number, y: number, text: unknown, color = c.muted, anchor = "start") => html`<text x="${x}" y="${y}" font-size="13" font-weight="500" text-anchor="${anchor}" fill="${color}">${text}</text>`;
+
+	/** A block from its lowest corner, the one in front: `w` goes back to the left, `d` back to the right. */
+	const block = (x: number, y: number, w: number, d: number, h: number, [one, two, top]: Sides) => {
+		const [wx, wy, dx, dy] = [w * across, w / 2, d * across, d / 2].map(f);
+		return html`<path d="M${f(x)} ${f(y)}l-${wx} -${wy}v-${f(h)}l${wx} ${wy}z" fill="${one}"/><path d="M${f(x)} ${f(y)}l${dx} -${dy}v-${f(h)}l-${dx} ${dy}z" fill="${two}"/><path d="M${f(x)} ${f(y - h)}l-${wx} -${wy}l${dx} -${dy}l${wx} ${wy}z" fill="${top}"/>`;
+	};
+
+	// 4 streets of 13 weeks. The first week is at the back, and each street goes to the right and down.
+	const [long, deep, cell] = [13, 4, 26.5];
+	const ground = { x: 528, y: 120 };
+	const spot = (u: number, v: number): [number, number] => [ground.x + (u - v) * cell * across, ground.y + ((u + v) * cell) / 2];
+	const weeks = weeksToNow(user.days);
+	const most = Math.max(0, ...weeks.map(({ count }) => count));
+	const top = most > 0 ? weeks.findLastIndex(({ count }) => count === most) : -1;
+	const plots = Array.from({ length: long * deep }, (_, i) => ({ u: i % long, v: Math.floor(i / long), week: i - (long * deep - weeks.length) }));
+	const [front, edge] = [spot(long + 0.3, deep + 0.3), 0.6 * cell];
+	const slab = block(front[0], front[1] + 14, long * cell + edge, deep * cell + edge, 14, c.slab);
+	const flat = (u: number, v: number, inset: number) => [[u + inset, v + inset], [u + 1 - inset, v + inset], [u + 1 - inset, v + 1 - inset], [u + inset, v + 1 - inset]].map(([a, b]) => spot(a!, b!).map(f).join(" ")).join("L");
+	const streets = html`<path d="${plots.map(({ u, v }) => `M${flat(u, v, 0.07)}Z`).join("")}" fill="${c.plot}"/>`;
+	// The ones at the back first.
+	const city = [...plots].sort((a, b) => a.u + a.v - b.u - b.v).map(({ u, v, week }) => {
+		const count = weeks[week]?.count ?? 0;
+		if (!count) {
+			const [x, y] = spot(u + 0.5, v + 0.5);
+			return html`<path d="M${f(x)} ${f(y)}v-6" stroke="#8a5a3a" stroke-width="2.5"/><path d="M${f(x)} ${f(y - 21)}L${f(x - 6.5)} ${f(y - 6)}Q${f(x - 3)} ${f(y - 3.5)} ${f(x)} ${f(y - 3.5)}Z" fill="${c.tree[0]}"/><path d="M${f(x)} ${f(y - 21)}L${f(x + 6.5)} ${f(y - 6)}Q${f(x + 3)} ${f(y - 3.5)} ${f(x)} ${f(y - 3.5)}Z" fill="${c.tree[2]}"/>`;
+		}
+		const [x, y] = spot(u + 0.86, v + 0.86);
+		const [side, high] = [0.72 * cell, 6 + (count / most) * 72];
+		// Each dash is a window.
+		const lights = high > 16 && html`<path d="${[-0.7, -0.32, 0.32, 0.7].map((at) => `M${f(x + at * side * across)} ${f(y - (Math.abs(at) * side) / 2 - high + 5)}v${f(high - 9)}`).join("")}" stroke="${c.window}" stroke-opacity="${dark ? 0.75 : 0.6}" stroke-width="2.6" stroke-dasharray="3.5 4.5"/>`;
+		const flag = week === top && html`<path d="M${f(x)} ${f(y - high - side / 2)}v-24" stroke="${c.text}" stroke-width="1.8"/><path d="M${f(x + 0.9)} ${f(y - high - side / 2 - 24)}l13 4.5-13 4.5z" fill="#f0476a"/>`;
+		return html`${block(x, y, side, side, high, week === top ? c.best : c.rows[v]!)}${lights}${flag}`;
+	});
+	const legend = html`${small(384, 306, "A building for each week")}${top >= 0 ? html`<text x="384" y="325" font-size="13" font-weight="700" fill="${c.accent}">Best: ${number(most)}</text>` : small(384, 325, "None built yet")}`;
+
+	// The photo is on a standing panel.
+	const size = 92;
+	const wide = size * across;
+	const face = html`${block(left + wide, 176, size, 14, size + 0.5, [c.rows[1]![0], c.rows[1]![1], c.rows[1]![2]])}<g transform="matrix(${across.toFixed(4)} .5 0 1 ${left} ${f(176 - size / 2 - size)})">${
+		photo
+			? html`<image href="${photo}" x="4" y="4" width="${size - 8}" height="${size - 8}" preserveAspectRatio="xMidYMid slice"/>`
+			: html`<rect x="4" y="4" width="${size - 8}" height="${size - 8}" fill="${c.rows[2]![1]}"/><text x="${size / 2}" y="${size / 2 + 18}" text-anchor="middle" font-size="52" font-weight="800" fill="#ffffff">${[...name][0]?.toUpperCase() ?? "?"}</text>`
+	}</g>${crown && crownOn(left + 15, 89, 46, crown)}`;
+	const loud = clip(name, 24);
+	const about = linesOf(user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`, 40, 3);
+	const person = html`<text x="148" y="62" font-size="${Math.min(29, Math.floor(320 / [...loud].length / 0.56))}" font-weight="700" letter-spacing="-0.4" fill="${c.text}">${loud}</text>${small(148, 84, clip(place ? `@${user.login} · ${place}` : `@${user.login}`, 40))}<g clip-path="url(#about)">${about.map((line, i) => small(148, 112 + i * 18, line, c.text))}</g>`;
+
+	// A rank without contributions is the last one, which says nothing.
+	const rank = `#${number(year.rank)}`;
+	const world = html`${small(right, 44, "Worldwide", c.muted, "end")}<text x="${right}" y="92" font-size="${Math.min(52, Math.floor(200 / rank.length / 0.6))}" font-weight="800" letter-spacing="-1.2" text-anchor="end" fill="${c.text}">${rank}</text>${small(right, 115, `of ${number(user.tracked)}${year.count > 0 ? ` · ${shareOf(year.rank, user.tracked)}` : ""}`, c.muted, "end")}`;
+
+	const facts: [string, string, Sides][] = [
+		place && user.country_rank ? [clip(place, 17), `#${number(user.country_rank)}`, c.rows[0]!] : ["Active days", number(counts.filter(Boolean).length), c.rows[0]!],
+		["Past year", number(year.count), c.rows[1]!],
+		["Current streak", plural(streak, "day"), c.best],
+		["In total", number(total.count), c.rows[2]!],
+	];
+	const numbers = facts.map(([label, value, sides], i) => {
+		const [x, y] = [left + (i % 2) * 168, 226 + Math.floor(i / 2) * 50];
+		return html`${block(x + 14, y + 16, 16, 16, 16, sides)}${small(x + 40, y - 2, label)}<text x="${x + 40}" y="${y + 20}" font-size="${Math.min(20, Math.floor(118 / value.length / 0.58))}" font-weight="700" fill="${c.text}">${value}</text>`;
+	});
+
+	// A cube seen from its corner is a hexagon, with room for a sign.
+	const best = bestOf(badges, badges.length);
+	const apart = Math.min(33, 330 / Math.max(1, best.length));
+	const cubes = best.map((badge, i) => {
+		const x = left + 14.5 + i * apart;
+		const [metal, shade, pale] = METALS[badge.metal] ?? METALS.bronze!;
+		return html`${block(x, 364, 17, 17, 17, [metal, metal, pale])}<path d="M${f(x)} 364v-17l${f(17 * across)} -8.5v17z" fill="${shade}" fill-opacity="0.28"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 6.6).toFixed(1)), 341, 0.55, "#2a1a3a")}`;
+	});
+	const foot = html`${cubes}${small(left, 388, best.length ? plural(best.length, "achievement") : "No achievements yet")}${sign(ICONS.code!, right - 121, 375, 0.7, c.accent)}<text x="${right}" y="388" font-size="13" font-weight="600" text-anchor="end" fill="${c.text}">TopContributor</text>`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year${most > 0 ? `, ${number(most)} in the best week` : ""}, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></linearGradient><clipPath id="about"><rect x="146" y="94" width="284" height="62"/></clipPath></defs><rect width="${width}" height="${height}" rx="24" fill="url(#bg)"/>${slab}${streets}${city}${legend}${face}${person}${world}${numbers}${foot}</svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -1598,6 +1692,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === PIXEL.id) return pixelCard(user, theme);
 	if (user && id === DIAGRAM.id) return diagramCard(user, theme);
 	if (user && id === FLOW.id) return flowCard(user, theme);
+	if (user && id === ISOMETRIC.id) return isometricCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
