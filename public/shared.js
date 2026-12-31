@@ -313,7 +313,8 @@ export const TACTILE = { id: "tactile", name: "Tactile", note: "Knobs, sliders a
 export const DESK = { id: "desk", name: "Desk", note: "Wood, paper and brass", alt: "ranks, contributions, streak and achievements on a wooden desk", size: { width: 860, height: 360 } };
 export const GLASS = { id: "glass", name: "Glass", note: "Frosted panes over color", alt: "ranks, contributions, streak and achievements on panes of glass", size: { width: 860, height: 360 } };
 export const NEUBRUTALISM = { id: "neubrutalism", name: "Neubrutalism", note: "Loud blocks, hard shadows", alt: "ranks, contributions, streak and achievements in loud blocks with hard shadows", size: { width: 860, height: 360 } };
-export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TACTILE, DESK, GLASS, NEUBRUTALISM];
+export const BLOCKS = { id: "blocks", name: "Blocks", note: "A bright, bold mosaic", alt: "ranks, contributions, streak and achievements in a mosaic of bright blocks", size: { width: 860, height: 360 } };
+export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TACTILE, DESK, GLASS, NEUBRUTALISM, BLOCKS];
 /** @typedef {typeof OVERVIEW} ProfileCard */
 /** @param {string} login @param {ProfileCard} card @param {"dark" | "light"} theme */
 export const profileCardPath = (login, { id }, theme) => (id === OVERVIEW.id ? cardSvgPath(login, theme) : smallCardPath(login, id, theme));
@@ -507,7 +508,7 @@ export function markdownView(text, depth = 0, starts = []) {
 /** Under a line of text, it makes that a heading. */
 const UNDERLINE = /^ {0,3}(=+|-+) *$/;
 /** The address of a big card from this site. */
-const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon|cyberpunk|tactile|desk|glass|neubrutalism))\.svg/;
+const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon|cyberpunk|tactile|desk|glass|neubrutalism|blocks))\.svg/;
 
 /** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login @param {ProfileCard} card */
 const cardView = (login, card) =>
