@@ -88,10 +88,23 @@ const LANDMARKS = {
 };
 /** @type {Promise<string | null> | undefined} */
 let asked;
-/** The code of the country that the visitor is in, if that's known soon. With a VPN, it may be one where midnight is at another time. Then it isn't known. */
-const here = () => (asked ??= fetch("/api/country", { signal: AbortSignal.timeout(2500) })
-  .then((response) => /** @type {Promise<{ country: string | null, offsets: number[] }>} */ (response.json()))
-  .then(({ country, offsets }) => (!offsets.length || offsets.includes(new Date(NEW_YEAR.at).getTimezoneOffset()) ? country : null)).catch(() => null));
+/** @param {string} path @returns {Promise<any>} */
+const load = (path) => fetch(path, { signal: AbortSignal.timeout(2500) }).then((response) => response.json());
+/**
+ * The code of the country that the visitor is in, if that's known soon. It's where their IP address is, unless midnight
+ * is at another time there, as with a VPN. Then it's the country of the device's time zone, which stays in the browser.
+ * The time zone doesn't come first, as Windows gives Cambodia and Vietnam the one of Bangkok.
+ */
+async function find() {
+  /** @type {{ country: string | null, offsets: number[] }} */
+  const { country, offsets } = await load("/api/country").catch(() => ({ country: null, offsets: [] }));
+  if (country && (!offsets.length || offsets.includes(new Date(NEW_YEAR.at).getTimezoneOffset()))) return country;
+  /** @type {Record<string, string[]>} */
+  const zones = await load("/new-year/zones.json").catch(() => ({}));
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
+  return Object.keys(zones).find((code) => zones[code].includes(timeZone)) ?? null;
+}
+const here = () => (asked ??= find());
 
 /** What stays of the popup once it's closed: a small bar at the top of every page, which opens it again. */
 function dock() {
