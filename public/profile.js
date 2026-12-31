@@ -102,15 +102,12 @@ export async function profile(login, openAdd) {
   };
 }
 
-/** A chain that turns into the icon of someone's website when pointed at, see style.css. It stays a chain if there is none. @param {string} login */
+/** The icon of someone's website, which turns into a chain when pointed at, see style.css. Until it's there, or if there is none, it's the chain. @param {string} login */
 function siteIcon(login) {
   const swap = h("span", { class: "swap" }, icon("link"));
-  // Got before it is needed, so that it's there at once. Not where nothing can be pointed at.
-  if (matchMedia("(hover: hover)").matches) {
-    const image = h("img", { class: "site", alt: "", width: 18, height: 18 });
-    image.onload = () => swap.append(image);
-    image.src = siteIconPath(login);
-  }
+  const image = h("img", { class: "site", alt: "", width: 18, height: 18 });
+  image.onload = () => swap.append(image);
+  image.src = siteIconPath(login);
   return swap;
 }
 
