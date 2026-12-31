@@ -323,7 +323,8 @@ export const RADAR = { id: "radar", name: "Radar", note: "A display from a space
 export const PIXEL = { id: "pixel", name: "Pixel art", note: "The screen of an old game", alt: "ranks, contributions, streak and achievements on the screen of a pixel art game", size: { width: 860, height: 360 } };
 export const DIAGRAM = { id: "diagram", name: "Diagram", note: "Boxes joined by arrows", alt: "ranks, contributions, streak and achievements as a diagram", size: { width: 860, height: 360 } };
 export const FLOW = { id: "flow", name: "Flow", note: "The past year as a river", alt: "ranks, contributions, streak and achievements along a river of the past year", size: { width: 860, height: 360 } };
-export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TACTILE, DESK, GLASS, NEUBRUTALISM, BLOCKS, BENTO, MAGAZINE, RETRO, CHAOS, PRODUCT, RADAR, PIXEL, DIAGRAM, FLOW];
+export const ISOMETRIC = { id: "isometric", name: "Isometric", note: "The past year as a city", alt: "ranks, contributions, streak and achievements beside an isometric city of the past year", size: { width: 860, height: 410 } };
+export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TACTILE, DESK, GLASS, NEUBRUTALISM, BLOCKS, BENTO, MAGAZINE, RETRO, CHAOS, PRODUCT, RADAR, PIXEL, DIAGRAM, FLOW, ISOMETRIC];
 /** @typedef {typeof OVERVIEW} ProfileCard */
 /** @param {string} login @param {ProfileCard} card @param {"dark" | "light"} theme */
 export const profileCardPath = (login, { id }, theme) => (id === OVERVIEW.id ? cardSvgPath(login, theme) : smallCardPath(login, id, theme));
@@ -517,7 +518,7 @@ export function markdownView(text, depth = 0, starts = []) {
 /** Under a line of text, it makes that a heading. */
 const UNDERLINE = /^ {0,3}(=+|-+) *$/;
 /** The address of a big card from this site. */
-const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon|cyberpunk|tactile|desk|glass|neubrutalism|blocks|bento|magazine|retro|chaos|product|radar|pixel|diagram|flow))\.svg/;
+const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon|cyberpunk|tactile|desk|glass|neubrutalism|blocks|bento|magazine|retro|chaos|product|radar|pixel|diagram|flow|isometric))\.svg/;
 
 /** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login @param {ProfileCard} card */
 const cardView = (login, card) =>
