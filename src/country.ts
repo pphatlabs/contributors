@@ -94,6 +94,9 @@ export function countryOf(location: string | null): string | null {
 
 export const isCountry = (code: string) => CODES.includes(code);
 
+/** Whether `country` is in a list like "AA,BB". A visitor whose country isn't known isn't banned. */
+export const isBanned = (list: string | undefined, country: unknown) => typeof country === "string" && country !== "" && (list ?? "").toUpperCase().split(/[\s,]+/).includes(country);
+
 /** How far each of a country's time zones is from UTC, in minutes, as getTimezoneOffset() has it: less than 0 to the east. @param zone One that it has for sure. */
 export function offsetsOf(country: string, zone: string | undefined, at: Date): number[] {
 	const locale = new Intl.Locale("und", { region: country }) as Intl.Locale & { getTimeZones?: () => string[] | undefined; timeZones?: string[] };

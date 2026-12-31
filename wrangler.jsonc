@@ -19,6 +19,9 @@
   "kv_namespaces": [{ "binding": "CARDS" }],
   "browser": { "binding": "BROWSER" },
   "ratelimits": [{ "name": "SUBMIT_LIMIT", "namespace_id": "7402", "simple": { "limit": 10, "period": 60 } }],
+  // Visitors from these countries can view everything, but not add an account. Two-letter codes with
+  // commas between them, like "AA,BB". Previews have a list of their own below.
+  "vars": { "BANNED_COUNTRIES": "" },
   "triggers": { "crons": ["*/5 * * * *"] },
   "observability": {
     "enabled": true,
@@ -29,7 +32,7 @@
   // database of their own, never the live one, and have no schedule.
   // They have no pictures of profiles either, as those would use up the browser's free time.
   "previews": {
-    "vars": { "PREVIEW": "true" },
+    "vars": { "PREVIEW": "true", "BANNED_COUNTRIES": "" },
     "d1_databases": [
       { "binding": "DB", "database_name": "contributors-preview", "database_id": "75becfd7-9147-489e-b821-77051e372cb8" }
     ],

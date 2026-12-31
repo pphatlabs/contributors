@@ -101,6 +101,15 @@ People sign in with GitHub at `/claim` to show that a profile is theirs. They ca
 - Who leaves is deleted. Only their account number stays, in `removed`, so that nobody can add them again. They can come back by signing in.
 - To take someone off by hand, add their number to `removed` and delete them from `users`, `rank_history`, `claims` and `awards`.
 
+## Banned countries
+
+Visitors from the countries in `BANNED_COUNTRIES`, under `vars` in `wrangler.jsonc`, can view everything but can't add an account, neither with the form nor by signing in at `/claim`. The list is empty by default. Write two-letter codes with commas between them, like `"AA,BB"`. A change goes live with the next deploy.
+
+- The country is the one Cloudflare gives for the visitor's IP address, so a VPN gets around it. A visitor whose country isn't known can add accounts.
+- It is about where the visitor is, not the location on the GitHub profile: someone elsewhere can still add a person from a banned country.
+- Profiles that are already listed stay. Their owners can still sign in, claim them and leave, but not come back from there.
+- Previews have a list of their own, under `previews`.
+
 ## Staying within D1's free plan
 
 The free plan allows 5 million rows read and 100,000 rows written a day, and D1 refuses to answer beyond that.
@@ -116,7 +125,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 | `GET /api/users?period=7d&country=KH&q=&page=1` | 25 users per page, and the list of countries. `period` is `24h`, `7d`, `1m`, `1y` or `total`. With `country`, ranks are within it |
 | `GET /api/claim` | Who is signed in, for the page at `/claim` |
 | `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year, ranks on the last 90 saved days, who stands nearby |
-| `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed, `403` if they left the leaderboard. 10 lookups a minute per IP address |
+| `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed, `403` if they left the leaderboard or the visitor is in a banned country. 10 lookups a minute per IP address |
 
 ## Where things are
 

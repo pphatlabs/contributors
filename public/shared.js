@@ -1014,6 +1014,7 @@ export const PRIVACY = [
       "There are no ads and no analytics scripts, and we set no cookies unless you claim your profile.",
       "If you switch to the light or dark theme, your browser remembers the choice. It stays there and never reaches us.",
       "Your IP address is used for a moment to limit how often one visitor can send a form. Our host also keeps technical logs of requests for a short time, to find errors.",
+      "Adding accounts can be switched off for some countries. For that, we look at the country that your IP address belongs to when you add someone or sign in. We don’t store it.",
       "Around New Year, the country that your IP address belongs to picks the photo and the flag in our countdown. We don’t store it. If your browser’s time zone is from another country, that one is used, and the time zone stays in your browser.",
     ],
   },
@@ -1026,6 +1027,9 @@ export const PRIVACY = [
   },
 ];
 
+/** Said to visitors from the countries in BANNED_COUNTRIES, in wrangler.jsonc. */
+export const BANNED = "Adding accounts isn’t available in your country. You can still view everything.";
+
 /** @type {Record<string, string>} */
 const CLAIM_PROBLEMS = {
   ...MAIL_PROBLEMS,
@@ -1033,6 +1037,7 @@ const CLAIM_PROBLEMS = {
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
   nobody: "Nobody with that name is on the leaderboard.",
+  country: BANNED,
   off: "Signing in isn’t available right now. Try again later.",
 };
 

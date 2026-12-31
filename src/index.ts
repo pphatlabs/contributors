@@ -3,12 +3,12 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS } from "../public/shared.js";
+import { BANNED, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS } from "../public/shared.js";
 import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
 import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, SESSION_DAYS, sessionOf, setAward, signOut, startSignIn, unlinkEmail } from "./claims";
-import { isCountry, offsetsOf } from "./country";
+import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
@@ -37,6 +37,9 @@ app.use(async (c, next) => {
 	if (c.env.PREVIEW || c.req.path.startsWith("/api/")) c.header("X-Robots-Tag", "noindex");
 });
 
+/** Whether the visitor is in a country that can't add accounts. Cloudflare knows the country from the IP address, and it isn't kept. */
+const banned = (c: Context<{ Bindings: Env }>) => isBanned(c.env.BANNED_COUNTRIES, c.req.raw.cf?.country);
+
 app.get("/api/users", async (c) => {
 	const period = c.req.query("period") ?? DEFAULT_PERIOD;
 	if (!isPeriod(period)) return c.json({ error: "The period must be 24h, 7d, 1m, 1y or total." }, 400);
@@ -60,6 +63,7 @@ app.post("/api/users", bodyLimit({ maxSize: 1024 }), async (c) => {
 
 	const existing = await findUser(c.env.DB, login);
 	if (existing) return c.json({ login: existing.login, added: false });
+	if (banned(c)) return c.json({ error: BANNED }, 403);
 
 	const { success } = await c.env.SUBMIT_LIMIT.limit({ key: c.req.header("CF-Connecting-IP") ?? "unknown" });
 	if (!success) return c.json({ error: "That's a lot of users at once. Wait a minute, then try again." }, 429);
@@ -167,7 +171,9 @@ app.get("/auth/github/callback", async (c) => {
 	// Without the cookie, someone else may have started this, to sign the visitor in as them.
 	if (!code || !state || !verifier || c.req.query("state") !== state) return c.redirect("/claim?problem=signin", 303);
 	try {
-		setCookie(c, "session", await finishSignIn(c.env, originOf(c.req.url), code, verifier), { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
+		const signIn = await finishSignIn(c.env, originOf(c.req.url), code, verifier, !banned(c));
+		setCookie(c, "session", signIn.token, { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
+		if (signIn.banned) return c.redirect("/claim?problem=country", 303);
 	} catch (error) {
 		console.error(JSON.stringify({ message: "sign-in failed", error: String(error) }));
 		return c.redirect("/claim?problem=signin", 303);
@@ -188,6 +194,7 @@ app.post("/claim/:action", async (c) => {
 			await forgetCard(c.env, session.github_id);
 			return c.redirect("/claim?removed", 303);
 		case "add":
+			if (banned(c)) return c.redirect("/claim?problem=country", 303);
 			try {
 				await comeBack(c.env, session);
 			} catch (error) {

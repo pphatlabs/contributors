@@ -1,7 +1,7 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { FAQ, PRIVACY } from "../public/shared.js";
+import { BANNED, FAQ, PRIVACY } from "../public/shared.js";
 import { forget } from "../src/board";
 import { forgetFeed } from "../src/feed";
 import { isPublic } from "../src/icon";
@@ -1091,6 +1091,51 @@ describe("the weekly email", () => {
 	});
 });
 
+/** Asks as a visitor from `country`, with ZA and KP banned. */
+async function visiting<T>(country: string | undefined, work: (from: (path: string, init?: RequestInit) => Promise<Response>) => Promise<T>) {
+	const vars = env as { BANNED_COUNTRIES: string };
+	const before = vars.BANNED_COUNTRIES;
+	vars.BANNED_COUNTRIES = "za, KP";
+	try {
+		return await work((path, init) => {
+			forget();
+			return exports.default.fetch(new Request(`https://example.com${path}`, { ...init, cf: { country } } as RequestInit));
+		});
+	} finally {
+		vars.BANNED_COUNTRIES = before;
+	}
+}
+
+describe("banned countries", () => {
+	const add = (username: string) => ({ method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": `192.0.2.${++visitor}` }, body: JSON.stringify({ username }) });
+	beforeEach(async () => {
+		accounts = [{ id: 1, login: "ann", days: [9] }, { id: 2, login: "bob", days: [5] }];
+		await submit("ann");
+		asked = [];
+	});
+
+	it("lets them view, but not add an account", async () => {
+		for (const country of ["ZA", "KP"])
+			await visiting(country, async (from) => {
+				for (const path of ["/", "/users/ann", "/api/users", "/api/users/ann", "/claim"]) expect((await from(path)).status).toBe(200);
+				const refused = await from("/api/users", add("bob"));
+				expect(refused.status).toBe(403);
+				expect(await refused.json()).toEqual({ error: BANNED });
+				// Already listed, so nothing is added.
+				expect((await from("/api/users", add("ann"))).status).toBe(200);
+			});
+		expect(asked).toEqual([]);
+		expect(logins(await get("/api/users"))).toEqual(["ann"]);
+	});
+
+	it("lets everyone else add accounts, also when the country isn't known", async () => {
+		for (const country of ["KH", "", undefined]) {
+			await env.DB.prepare("DELETE FROM users WHERE github_id = 2").run();
+			expect((await visiting(country, (from) => from("/api/users", add("bob")))).status).toBe(201);
+		}
+	});
+});
+
 describe("claiming a profile", () => {
 	const ann = { id: 1, login: "ann" };
 	const cookieIn = (response: Response, name: string) => response.headers.getSetCookie().find((cookie) => cookie.startsWith(`__Host-${name}=`));
@@ -1245,6 +1290,32 @@ describe("claiming a profile", () => {
 
 		expect((await act("add", cookie)).headers.get("Location")).toBe("/claim");
 		expect((await get("/api/users/ann")).claimed).toBe(true);
+	});
+
+	it("doesn't add people who sign in from a banned country, but lets them claim and leave", async () => {
+		accounts.push({ id: 3, login: "cy" });
+		await visiting("KP", async (from) => {
+			const signInFrom = async (who: { id: number; login: string }) => {
+				signsIn = who;
+				const { to, cookie } = await start();
+				const response = await from(`/auth/github/callback?code=abc&state=${to.searchParams.get("state")}`, { redirect: "manual", headers: { Cookie: cookie } });
+				return { to: response.headers.get("Location"), cookie: cookieIn(response, "session")!.split(";")[0]! };
+			};
+			const actFrom = async (action: string, Cookie: string) => (await from(`/claim/${action}`, { method: "POST", redirect: "manual", headers: { Cookie, Origin: "https://example.com" }, body: new URLSearchParams() })).headers.get("Location");
+
+			const cy = await signInFrom({ id: 3, login: "cy" });
+			expect(cy.to).toBe("/claim?problem=country");
+			expect(await (await from(cy.to!, { headers: { Cookie: cy.cookie } })).text()).toContain(BANNED);
+			expect(await actFrom("add", cy.cookie)).toBe("/claim?problem=country");
+			expect((await send("/api/users/cy")).status).toBe(404);
+
+			const mine = await signInFrom(ann);
+			expect(mine.to).toBe("/claim");
+			expect((await get("/api/users/ann")).claimed).toBe(true);
+			expect(await actFrom("remove", mine.cookie)).toBe("/claim?removed");
+			expect(await actFrom("add", mine.cookie)).toBe("/claim?problem=country");
+			expect((await send("/api/users/ann")).status).toBe(404);
+		});
 	});
 
 	it("doesn't bring back who leaves while a refresh is reading them", async () => {
