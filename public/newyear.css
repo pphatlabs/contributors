@@ -2,7 +2,7 @@
 .new-year { --ink: 255 255 255; --faint: #a3adc2; --gold: #ffd566; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 34px 28px 264px; overflow: hidden auto; background: radial-gradient(120% 70% at 50% 108%, #a2562f 0%, #4b2b4f 34%, transparent 70%), linear-gradient(#070b1a, #131a38); box-shadow: 0 24px 80px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.12); color: #ffffff; text-align: center; animation: appear 300ms ease; }
 [data-theme="light"] .new-year::backdrop, .new-year::backdrop { background: rgb(4 6 14 / 0.72); }
 /* Stars. */
-.new-year::before { content: ""; position: absolute; z-index: -2; inset: 0 0 45%; background: radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 27% 62%, #cfe3ff, transparent), radial-gradient(1px 1px at 41% 14%, #fff, transparent), radial-gradient(1px 1px at 58% 48%, #fff, transparent), radial-gradient(1.5px 1.5px at 73% 20%, #ffe9b8, transparent), radial-gradient(1px 1px at 86% 58%, #fff, transparent), radial-gradient(1px 1px at 93% 12%, #cfe3ff, transparent), radial-gradient(1px 1px at 7% 78%, #fff, transparent); opacity: 0.8; }
+.new-year::before { content: ""; position: absolute; z-index: -2; inset: 0 0 45%; background: radial-gradient(1px 1px at 12% 22%, #fff, transparent), radial-gradient(1.5px 1.5px at 27% 62%, #cfe3ff, transparent), radial-gradient(1px 1px at 41% 14%, #fff, transparent), radial-gradient(1px 1px at 58% 48%, #fff, transparent), radial-gradient(1.5px 1.5px at 73% 20%, #ffe9b8, transparent), radial-gradient(1px 1px at 86% 58%, #fff, transparent), radial-gradient(1px 1px at 95% 36%, #cfe3ff, transparent), radial-gradient(1px 1px at 7% 78%, #fff, transparent); opacity: 0.8; }
 /* Over the whole window, behind the words. */
 .new-year canvas { position: fixed; z-index: -1; inset: 0; width: 100vw; height: 100dvh; pointer-events: none; }
 /* Angkor Wat and its reflection. The sky fades into the popup's own. */
@@ -11,9 +11,11 @@
 @media (height < 740px) { .new-year { padding-bottom: 126px; } .new-year .temple { height: auto; aspect-ratio: 2; } }
 .new-year h2 { margin: 0; color: var(--faint); font-size: 14px; line-height: 20px; }
 .new-year.party h2 { color: #ffffff; font-size: 22px; line-height: 28px; }
-.new-year .close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: var(--target); height: var(--target); border: 0; border-radius: 50%; background: none; cursor: pointer; }
-.new-year .close .icon { width: 16px; height: 16px; color: var(--faint); }
-.new-year .close:hover { background: rgb(255 255 255 / 0.1); }
+/* The icon in it is a .close too. */
+.new-year button.close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: var(--target); height: var(--target); border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.new-year button.close .icon { width: 16px; height: 16px; color: var(--faint); }
+.new-year button.close:hover { background: rgb(255 255 255 / 0.14); }
+:is(.new-year button.close, .dock .away):hover .icon { color: #ffffff; }
 .new-year :focus-visible { outline-color: #ffffff; }
 .new-year .year { display: flex; justify-content: center; margin-top: 6px; color: var(--gold); font: italic 400 clamp(84px, 27vw, 124px)/1.12 Instrument, Georgia, serif; letter-spacing: -0.01em; background: radial-gradient(50% 50%, rgb(255 190 90 / 0.16), transparent); }
 /* A window on the last digit, with the next one below it. */
