@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, CYBERPUNK, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -317,6 +317,78 @@ async function neonCard(user: UserDetail): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="far"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="near"/><feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="tube" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${cyan}"/><stop offset="0.5" stop-color="${violet}"/><stop offset="1" stop-color="${pink}"/></linearGradient><linearGradient id="levels" gradientUnits="userSpaceOnUse" x1="0" y1="${low}" x2="0" y2="${high}"><stop stop-color="${cyan}"/><stop offset="0.55" stop-color="${violet}"/><stop offset="1" stop-color="${pink}"/></linearGradient><radialGradient id="haze" gradientUnits="userSpaceOnUse" cx="${middle}" cy="${face.y}" r="330"><stop stop-color="${violet}" stop-opacity="0.3"/><stop offset="1" stop-color="${violet}" stop-opacity="0"/></radialGradient><clipPath id="face"><circle cx="${middle}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="22" fill="${bg}"/><rect width="${width}" height="${height}" rx="22" fill="url(#haze)"/><rect x="11" y="11" width="${width - 22}" height="${height - 22}" rx="16" fill="none" stroke="url(#tube)" stroke-width="2.5" filter="url(#glow)"/>${tubes}${tiles}<circle cx="${middle}" cy="${face.y}" r="${face.r + 11}" fill="${bg}" stroke="url(#tube)" stroke-width="3" filter="url(#glow)"/>${faceOf(name, photo, crown, middle, face.y, face.r, t)}<g text-anchor="middle"><text x="${middle}" y="180" font-size="24" font-weight="700" fill="${pink}" filter="url(#glow)">${clip(name, 22)}</text><text x="${middle}" y="180" font-size="24" font-weight="700" fill="#fff4fd">${clip(name, 22)}</text><text x="${middle}" y="202" font-size="13.5" fill="${cyan}">@${clip(user.login, 39)}</text></g>${columns}${lines}${medals}${count}<g transform="translate(${right - 118} 317)">${sign(ICONS.code!, 0, 0, 0.75, cyan)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.body}">TopContributor</text></g></svg>`);
 }
 
+const MONO = `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace`;
+/** A box with its top right and bottom left corners cut off. */
+const cutBox = (x: number, y: number, w: number, h: number, cut: number) =>
+	`${x},${y} ${x + w - cut},${y} ${x + w},${y + cut} ${x + w},${y + h} ${x + cut},${y + h} ${x},${y + h - cut}`;
+
+/** The big card as an ID from a cyberpunk game: flat and sharp, black with yellow, or yellow with black in light mode. */
+async function cyberpunkCard(user: UserDetail, theme: Theme): Promise<string> {
+	const [yellow, black, cyan, red] = ["#fcee0a", "#0b0c10", "#02d7f2", "#ff003c"];
+	const c = theme === "dark" ? { bg: black, ink: yellow, text: "#f6f6ee", muted: "#a3a38f", panel: "#17191f" } : { bg: yellow, ink: black, text: black, muted: "#4d4900", panel: black };
+	const { width, height } = CYBERPUNK.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const photo = await photoOf(user.avatar_url);
+	const mono = (x: number, y: number, text: string, color: string, size = 12, anchor = "start") => html`<text class="mono" x="${x}" y="${y}" font-size="${size}" text-anchor="${anchor}" fill="${color}">${text}</text>`;
+
+	const [left, right] = [30, width - 30];
+	const side = { y: 58, size: 136 };
+	const main = left + side.size + 26;
+	const frame = (shift: number, color: string) => html`<polygon points="${cutBox(left + shift, side.y + shift, side.size, side.size, 20)}" fill="${color}"/>`;
+	// Lines over the photo, as on an old screen.
+	const portrait = html`${frame(-4, cyan)}${frame(4, red)}<g clip-path="url(#photo)"><rect x="${left}" y="${side.y}" width="${side.size}" height="${side.size}" fill="${c.panel}"/>${
+		photo
+			? html`<image href="${photo}" x="${left}" y="${side.y}" width="${side.size}" height="${side.size}" preserveAspectRatio="xMidYMid slice"/>`
+			: html`<text x="${left + side.size / 2}" y="${side.y + side.size / 2 + 22}" text-anchor="middle" font-size="62" font-weight="800" fill="${yellow}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
+	}<rect x="${left}" y="${side.y}" width="${side.size}" height="${side.size}" fill="url(#scan)"/></g>${crown && crownOn(left + 94, side.y + 50, 50, crown)}`;
+
+	// Not a real barcode, but always the same one for the same login.
+	let at = left;
+	const bars = [];
+	for (let i = 0; at < left + side.size - 5; i++) {
+		const code = user.login.charCodeAt(i % user.login.length) * (i + 7);
+		const wide = 1 + (code % 4);
+		bars.push(html`<rect x="${at}" y="222" width="${wide}" height="38" fill="${c.ink}"/>`);
+		at += wide + 1 + ((code >> 2) % 3);
+	}
+
+	const loud = clip(name, 24).toUpperCase();
+	const size = [...loud].length > 16 ? 27 : 36;
+	const title = (shift: number, color: string) => html`<text x="${main + shift}" y="90" font-size="${size}" font-weight="800" letter-spacing="1" fill="${color}">${loud}</text>`;
+	// One slice of the name jumped to the side. More, and nobody can read it.
+	const glitch = html`${title(-size / 18, cyan)}${title(size / 18, red)}${title(0, c.text)}<g clip-path="url(#slice)"><rect x="${main - 4}" y="60" width="${right - main}" height="34" fill="${c.bg}"/>${title(size / 6, c.text)}</g>`;
+
+	const signs: [string, string][] = [
+		["WORLDWIDE", `#${number(year.rank)}`],
+		place && user.country_rank ? [clip(place, 16).toUpperCase(), `#${number(user.country_rank)}`] : ["IN TOTAL", number(total.count)],
+		["PAST YEAR", number(year.count)],
+		["STREAK", plural(streak, "day").toUpperCase()],
+	];
+	const wide = (right - main - 3 * 10) / 4;
+	const tiles = signs.map(([label, value], i) => {
+		const x = main + i * (wide + 10);
+		return html`<polygon points="${cutBox(x, 132, wide, 66, 12)}" fill="${c.panel}"/><rect x="${x}" y="132" width="4" height="54" fill="${i % 2 ? cyan : red}"/>${mono(x + 16, 153, label, "#a3a38f", 11.5)}<text x="${x + 16}" y="183" font-size="24" font-weight="800" fill="${yellow}">${value}</text>`;
+	});
+
+	// Steps, not a curve.
+	const [high, low] = [232, 290];
+	const weeks = weeksToNow(user.days);
+	const most = Math.max(0, ...weeks.map(({ count }) => count));
+	const step = (right - main) / Math.max(1, weeks.length);
+	const tops = weeks.map(({ count }) => low - Math.round((count / Math.max(1, most)) * (low - high)));
+	const line = tops.map((y, i) => `${i ? "V" : `M${main} `}${y}H${(main + (i + 1) * step).toFixed(1)}`).join("");
+	const peak = most > 0 ? weeks.findLastIndex(({ count }) => count === most) : -1;
+	const signal = html`${mono(main, 222, "SIGNAL // 52 WEEKS", c.muted, 11.5)}${peak >= 0 && mono(right, 222, `PEAK ${number(most)}/WEEK`, c.text, 11.5, "end")}${[0, 1, 2].map((i) => html`<rect x="${main}" y="${high + (i * (low - high)) / 3}" width="${right - main}" height="1" fill="${c.ink}" fill-opacity="0.14"/>`)}${line && html`<path d="${line}V${low}H${main}Z" fill="${c.ink}" fill-opacity="0.18"/><path d="${line}" fill="none" stroke="${c.ink}" stroke-width="2"/>`}${peak >= 0 && html`<rect x="${(main + peak * step).toFixed(1)}" y="${high}" width="${step.toFixed(1)}" height="${low - high}" fill="${red}"/>`}<rect x="${main}" y="${low}" width="${right - main}" height="2" fill="${c.ink}"/>`;
+
+	const chips = bestOf(badges, badges.length).map((badge, i) => html`<polygon points="${cutBox(main + i * 34, 305, 28, 28, 7)}" fill="${c.panel}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, main + i * 34 + 6, 311, 0.67, (METALS[badge.metal] ?? METALS.bronze!)[0])}`);
+	const foot = html`${chips}${badges.length > 0 && mono(main + badges.length * 34 + 6, 323, `${badges.length} UNLOCKED`, c.muted, 11.5)}<g transform="translate(${right - 118} 309)">${sign(ICONS.code!, 0, 0, 0.75, theme === "dark" ? cyan : black)}<text x="24" y="14" font-size="13" font-weight="700" fill="${c.text}">TopContributor</text></g>`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .mono { font-family: ${MONO}; letter-spacing: 0.5px; }`)}</style><defs><pattern id="hazard" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="16" fill="${c.ink}"/></pattern><pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1.2" fill="#000000" fill-opacity="0.28"/></pattern><clipPath id="photo"><polygon points="${cutBox(left, side.y, side.size, side.size, 20)}"/></clipPath><clipPath id="slice"><rect x="${main - 4}" y="${(90 - size * 0.24).toFixed(1)}" width="${right - main}" height="${(size / 10).toFixed(1)}"/></clipPath></defs><polygon points="${cutBox(0, 0, width, height, 34)}" fill="${c.bg}"/><polygon points="${cutBox(1.5, 1.5, width - 3, height - 3, 33.4)}" fill="none" stroke="${c.ink}" stroke-width="3"/>${mono(left, 36, `RANK ${number(year.rank)}/${number(user.tracked)}`, c.muted)}${mono(main, 36, "CONTRIBUTOR FILE", c.muted)}<rect x="${right - 210}" y="25" width="170" height="12" fill="url(#hazard)"/>${portrait}${bars}${mono(left, 278, clip(user.login, 17).toUpperCase(), c.muted, 11.5)}${glitch}${mono(main, 116, `@${clip(user.login, 39)}${place ? ` // ${clip(place, 24).toUpperCase()}` : ""}`, theme === "dark" ? cyan : c.text, 13)}${tiles}${signal}${foot}</svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -388,6 +460,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === ACTIVITY.id) return activityCard(user, theme);
 	if (user && id === PROJECTS.id) return projectsCard(user, theme);
 	if (user && id === NEON.id) return neonCard(user);
+	if (user && id === CYBERPUNK.id) return cyberpunkCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
