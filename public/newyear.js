@@ -55,6 +55,44 @@ function rolling() {
   return { node, set };
 }
 
+/** A landmark for each country that has one here. They are cropped and darkened to fit. @type {Record<string, { src: string, alt: string }>} */
+const LANDMARKS = {
+  // By the U.S. Department of State, public domain: https://commons.wikimedia.org/wiki/File:A_View_of_the_Sydney_Opera_House_in_Australia_(48453308656).jpg
+  AU: { src: "/new-year/au.webp", alt: "Sydney Opera House at night" },
+  // By Jon Sullivan, public domain: https://commons.wikimedia.org/wiki/File:Moraine_lake_near_lake_louise_in_Canada.jpg
+  CA: { src: "/new-year/ca.webp", alt: "Moraine Lake in the Rocky Mountains" },
+  // By 風景写真が好き, CC0: https://commons.wikimedia.org/wiki/File:20240622_Matterhorn.jpg
+  CH: { src: "/new-year/ch.webp", alt: "The Matterhorn at dusk" },
+  // By H2v5o68z, CC0: https://commons.wikimedia.org/wiki/File:Great_Wall_of_China_at_Jinshanling_5.jpg
+  CN: { src: "/new-year/cn.webp", alt: "The Great Wall at Jinshanling" },
+  // From rawpixel, CC0: https://www.rawpixel.com/image/6041478/photo-image-public-domain-free-travel
+  DE: { src: "/new-year/de.webp", alt: "Neuschwanstein Castle in the evening sun" },
+  // From rawpixel, CC0: https://www.rawpixel.com/image/5927258/photo-image-public-domain-free-landscape
+  FR: { src: "/new-year/fr.webp", alt: "The Eiffel Tower at dusk" },
+  // By Alex Liivet, CC0: https://commons.wikimedia.org/wiki/File:London_2008_-_Dusk_(37558333684).jpg
+  GB: { src: "/new-year/gb.webp", alt: "The Palace of Westminster and the Thames at dusk" },
+  // By Mcbobgorge, CC0: https://commons.wikimedia.org/wiki/File:Borobudur_temple_from_the_west,_September_2026.jpg
+  ID: { src: "/new-year/id.webp", alt: "The temple of Borobudur" },
+  // By Ali Sabbagh, CC0: https://commons.wikimedia.org/wiki/File:Colosseo,_Rome_at_night3.jpg
+  IT: { src: "/new-year/it.webp", alt: "The Colosseum at night" },
+  // By Alpsdake, public domain: https://commons.wikimedia.org/wiki/File:01_Fujisan_from_Yamanakako_2004-2-7.jpg
+  JP: { src: "/new-year/jp.webp", alt: "Mount Fuji and its reflection" },
+  // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
+  KH: { src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise" },
+  // By Brady Bellini, CC0: https://commons.wikimedia.org/wiki/File:Gyeongbokgung(palace)_Geunjeongjeon(hall).jpg
+  KR: { src: "/new-year/kr.webp", alt: "Gyeongbokgung Palace in Seoul" },
+  // By DvTor8303, CC0: https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_at_night_20250904_(2).jpg
+  SG: { src: "/new-year/sg.webp", alt: "Marina Bay in Singapore at night" },
+  // From rawpixel, CC0: https://www.rawpixel.com/image/5924622/photo-image-public-domain-statue-free
+  US: { src: "/new-year/us.webp", alt: "The Statue of Liberty at sunset" },
+};
+/** @type {Promise<{ src: string, alt: string }> | undefined} */
+let chosen;
+/** The photo for where the visitor is. If that isn't known soon, it's Angkor Wat, where this site is from. */
+const landmark = () => (chosen ??= fetch("/api/country", { signal: AbortSignal.timeout(2500) })
+  .then((response) => /** @type {Promise<{ country: string | null }>} */ (response.json()))
+  .then(({ country }) => LANDMARKS[country ?? ""] ?? LANDMARKS.KH, () => LANDMARKS.KH));
+
 /** What stays of the popup once it's closed: a small bar at the top of every page, which opens it again. */
 function dock() {
   document.querySelector(".dock")?.remove();
@@ -139,6 +177,8 @@ function show() {
   // The last digit rolls over at midnight.
   const year = h("p", { class: "year", role: "img", "aria-label": "2026 to 2027" }, "202", h("span", {}, h("i", {}, "6"), h("i", {}, "7")));
   const clock = h("div", { class: "clock", role: "timer", "aria-label": "Time left" }, tiles.map(({ tile }) => tile));
+  const photo = h("img", { class: "landmark", alt: "", width: "1000", height: "790" });
+  landmark().then((one) => Object.assign(photo, one));
   const button = h("button", { type: "button", class: "btn primary", onclick: () => (dialog.classList.contains("party") && !still() ? fire() : shrink()) }, "See you at midnight");
   const dialog = h("dialog", { class: "new-year", "aria-labelledby": "new-year-title", onclick: outside, oncancel: (/** @type {Event} */ event) => (event.preventDefault(), shrink()), onclose: () => void closed() },
     canvas,
@@ -149,8 +189,7 @@ function show() {
     clock,
     said,
     h("p", { class: "place" }, icon("pin"), h("span", {}, "Midnight where you are"), h("span", {}, utcOffset(new Date(NEW_YEAR.at).getTimezoneOffset()))),
-    // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
-    h("img", { class: "temple", src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise", width: "1000", height: "790" }),
+    photo,
     button);
 
   function tick() {

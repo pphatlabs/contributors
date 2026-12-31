@@ -971,7 +971,7 @@ export const PRIVACY_PAGE = {
   title: "Privacy Policy · TopContributor",
   description: "What TopContributor stores about people on the leaderboard and about subscribers to the weekly email, who else sees it, and how to have it deleted.",
   subtitle: "What we store, why, and how to have it deleted.",
-  updated: "2026-12-30",
+  updated: "2026-12-31",
 };
 
 /** Keep it true: if what the Worker stores or sends changes, change this and the date above. @type {{ heading: string, text: string[] }[]} */
@@ -1007,6 +1007,7 @@ export const PRIVACY = [
       "There are no ads and no analytics scripts, and we set no cookies unless you claim your profile.",
       "If you switch to the light or dark theme, your browser remembers the choice. It stays there and never reaches us.",
       "Your IP address is used for a moment to limit how often one visitor can send a form. Our host also keeps technical logs of requests for a short time, to find errors.",
+      "Around New Year, the country that your IP address belongs to picks the photo in our countdown. We don’t store it.",
     ],
   },
   {
