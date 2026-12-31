@@ -88,10 +88,10 @@ const LANDMARKS = {
 };
 /** @type {Promise<string | null> | undefined} */
 let asked;
-/** The code of the country that the visitor is in, if that's known soon. */
+/** The code of the country that the visitor is in, if that's known soon. With a VPN, it may be one where midnight is at another time. Then it isn't known. */
 const here = () => (asked ??= fetch("/api/country", { signal: AbortSignal.timeout(2500) })
-  .then((response) => /** @type {Promise<{ country: string | null }>} */ (response.json()))
-  .then(({ country }) => country, () => null));
+  .then((response) => /** @type {Promise<{ country: string | null, offsets: number[] }>} */ (response.json()))
+  .then(({ country, offsets }) => (!offsets.length || offsets.includes(new Date(NEW_YEAR.at).getTimezoneOffset()) ? country : null)).catch(() => null));
 
 /** What stays of the popup once it's closed: a small bar at the top of every page, which opens it again. */
 function dock() {

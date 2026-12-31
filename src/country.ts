@@ -93,3 +93,19 @@ export function countryOf(location: string | null): string | null {
 }
 
 export const isCountry = (code: string) => CODES.includes(code);
+
+/** How far each of a country's time zones is from UTC, in minutes, as getTimezoneOffset() has it: less than 0 to the east. @param zone One that it has for sure. */
+export function offsetsOf(country: string, zone: string | undefined, at: Date): number[] {
+	const locale = new Intl.Locale("und", { region: country }) as Intl.Locale & { getTimeZones?: () => string[] | undefined; timeZones?: string[] };
+	const zones = [...(locale.getTimeZones?.() ?? locale.timeZones ?? []), ...(zone ? [zone] : [])];
+	return [...new Set(zones.flatMap((timeZone) => {
+		try {
+			const name = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "longOffset" }).formatToParts(at).find(({ type }) => type === "timeZoneName")!.value;
+			const [, sign, hours, minutes] = /([+-])(\d+):(\d+)/.exec(name) ?? ["", "+", "0", "0"];
+			return [(Number(hours) * 60 + Number(minutes)) * (sign === "+" ? -1 : 1) || 0];
+		} catch {
+			// A zone that isn't known here.
+			return [];
+		}
+	}))];
+}

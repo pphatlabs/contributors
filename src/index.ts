@@ -8,7 +8,7 @@ import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
 import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, SESSION_DAYS, sessionOf, setAward, signOut, startSignIn, unlinkEmail } from "./claims";
-import { isCountry } from "./country";
+import { isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
@@ -83,8 +83,9 @@ app.get("/api/claim", async (c) => c.json(await accountOf(c.env, await signedIn(
 
 // Where the visitor is, for public/newyear.js. Any country or territory, also those that nobody on the leaderboard can have. Cloudflare knows it from the IP address, and it isn't kept. This can go together with the popup.
 app.get("/api/country", (c) => {
-	const country = c.req.raw.cf?.country;
-	return c.json({ country: typeof country === "string" && /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : null }, 200, { "Cache-Control": "private, no-store" });
+	const { country, timezone } = c.req.raw.cf ?? {};
+	const known = typeof country === "string" && /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : null;
+	return c.json({ country: known, offsets: known ? offsetsOf(known, typeof timezone === "string" ? timezone : undefined, new Date("2027-01-01T00:00:00Z")) : [] }, 200, { "Cache-Control": "private, no-store" });
 });
 
 app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
