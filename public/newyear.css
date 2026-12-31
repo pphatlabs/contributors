@@ -54,3 +54,16 @@
 @media (pointer: coarse) { .dock { height: 44px; padding: 0; } .dock button { height: 44px; } .dock .away { width: 44px; } }
 html:has(.dock) { scroll-padding-top: 144px; }
 html:has(.dock) .panel.person { top: 62px; }
+
+/* From one to the other, see morph() in newyear.js. The box changes its size, and what is in it fades. */
+.morphed, .morphed::backdrop { animation: none; }
+::view-transition-group(new-year) { overflow: clip; border-radius: 24px; background: linear-gradient(#0a1022, #2a2142); animation-duration: 480ms; animation-timing-function: cubic-bezier(0.5, 0, 0.15, 1); }
+::view-transition-image-pair(new-year) { position: absolute; inset: 0; }
+::view-transition-old(new-year), ::view-transition-new(new-year) { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+/* The dock keeps its size, or its few words would fill the popup. It is the new one as the popup shrinks, and else the old one. */
+.docking::view-transition-new(new-year), :root:not(.docking)::view-transition-old(new-year) { object-fit: none; }
+::view-transition-old(new-year) { animation-duration: 140ms; }
+::view-transition-new(new-year) { animation-duration: 200ms; }
+.docking::view-transition-old(new-year) { animation-duration: 300ms; animation-timing-function: ease-in; }
+.docking::view-transition-new(new-year) { animation-delay: 180ms; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; }

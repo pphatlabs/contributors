@@ -63,7 +63,7 @@ function dock() {
   const words = h("span");
   const [days, hours, minutes, seconds] = [h("span"), rolling(), rolling(), rolling()];
   const time = h("b", {}, days, hours.node, ":", minutes.node, ":", seconds.node);
-  const opens = h("button", { type: "button", class: "open", onclick: () => (leave(), show()) }, h("i", { "aria-hidden": "true" }, "2027"), words, time);
+  const opens = h("button", { type: "button", class: "open", onclick: () => morph(bar, () => (leave(), show())) }, h("i", { "aria-hidden": "true" }, "2027"), words, time);
   const bar = h("aside", { class: "dock", "aria-label": "New year" },
     opens,
     h("button", { type: "button", class: "away", "aria-label": "Hide the countdown", title: "Hide", onclick: () => (leave(), keep("all")) }, icon("close")));
@@ -100,6 +100,30 @@ function dock() {
   // First on the page, as it is for the eye.
   document.querySelector(".skip")?.after(bar);
   addEventListener("scroll", place, { passive: true });
+  return bar;
+}
+
+/**
+ * The popup shrinks to the dock, and grows out of it, where the browser can do that.
+ * @param {HTMLElement} from @param {() => HTMLElement} change Puts the other one in its place.
+ */
+function morph(from, change) {
+  if (still() || !document.startViewTransition) return void change();
+  /** @type {HTMLElement | undefined} */
+  let to;
+  const root = document.documentElement;
+  root.classList.toggle("docking", from.matches(".new-year"));
+  from.style.setProperty("view-transition-name", "new-year");
+  const run = document.startViewTransition(() => {
+    to = change();
+    from.style.removeProperty("view-transition-name");
+    // For good, or it would still come in by itself afterwards.
+    to.classList.add("morphed");
+    to.style.setProperty("view-transition-name", "new-year");
+  });
+  // Skipped, as in a hidden tab. The change is still made.
+  run.ready.catch(() => {});
+  run.finished.finally(() => to?.style.removeProperty("view-transition-name"));
 }
 
 function show() {
@@ -117,13 +141,13 @@ function show() {
   // The last digit rolls over at midnight.
   const year = h("p", { class: "year", role: "img", "aria-label": "2026 to 2027" }, "202", h("span", {}, h("i", {}, "6"), h("i", {}, "7")));
   const clock = h("div", { class: "clock", role: "timer", "aria-label": "Time left" }, tiles.map(({ tile }) => tile));
-  const button = h("button", { type: "button", class: "btn primary", onclick: () => (dialog.classList.contains("party") && !still() ? fire() : dialog.close()) }, "See you at midnight");
-  const dialog = h("dialog", { class: "new-year", "aria-labelledby": "new-year-title", onclick: outside, onclose: closed },
+  const button = h("button", { type: "button", class: "btn primary", onclick: () => (dialog.classList.contains("party") && !still() ? fire() : shrink()) }, "See you at midnight");
+  const dialog = h("dialog", { class: "new-year", "aria-labelledby": "new-year-title", onclick: outside, oncancel: (/** @type {Event} */ event) => (event.preventDefault(), shrink()), onclose: () => void closed() },
     canvas,
     // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
     h("img", { class: "temple", src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise", width: "1000", height: "790" }),
     // Not a cross: it shrinks to the dock.
-    h("button", { type: "button", class: "close", "aria-label": "Minimize", title: "Minimize", onclick: () => dialog.close() }, icon("minimize")),
+    h("button", { type: "button", class: "close", "aria-label": "Minimize", title: "Minimize", onclick: shrink }, icon("minimize")),
     heading,
     year,
     clock,
@@ -159,14 +183,21 @@ function show() {
   function outside(event) {
     if (event.target !== dialog) return;
     const box = dialog.getBoundingClientRect();
-    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) shrink();
   }
+  function shrink() {
+    morph(dialog, closed);
+  }
+  /** Also when the browser closes it by itself. @returns {HTMLElement} */
   function closed() {
+    const there = /** @type {HTMLElement | null} */ (document.querySelector(".dock"));
+    if (!dialog.isConnected && there) return there;
     clearTimeout(timer);
     stop();
     keep(dialog.classList.contains("party") ? "party" : "countdown");
+    dialog.close();
     dialog.remove();
-    dock();
+    return dock();
   }
 
   // For those elsewhere, when it is.
@@ -176,6 +207,7 @@ function show() {
   dialog.showModal();
   button.focus({ preventScroll: true });
   tick();
+  return dialog;
 }
 
 /** Rockets for a few seconds, over the whole window but behind the words. @param {HTMLCanvasElement} canvas @returns {() => void} Stops them. */
