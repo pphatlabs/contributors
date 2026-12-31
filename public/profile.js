@@ -2,15 +2,21 @@ import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { levelText, listPath, medalCount, missingUser, number, plural, SITE, siteIconPath, userPath, userView } from "./shared.js";
+import { levelText, listPath, medalCount, missingUser, number, plural, README_BUTTON, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
  * @import { Child, IconName, OpenAdd, Page } from "./dom.js"
  */
 
-/** @param {string} login As it is in the address. @param {OpenAdd} openAdd @returns {Promise<Page>} */
-export async function profile(login, openAdd) {
+/**
+ * A page about someone, or one that says they aren't listed.
+ * @param {string} login As it is in the address.
+ * @param {OpenAdd} openAdd
+ * @param {(user: UserDetail) => Page} draw
+ * @returns {Promise<Page>}
+ */
+async function about(login, openAdd, draw) {
   /** @type {UserDetail} */
   let user;
   try {
@@ -30,7 +36,23 @@ export async function profile(login, openAdd) {
       ],
     };
   }
+  return draw(user);
+}
 
+/** @param {string} login @param {OpenAdd} openAdd */
+export const profile = (login, openAdd) => about(login, openAdd, profileOf);
+
+/** The page that the button on a profile leads to. @param {string} login @param {OpenAdd} openAdd */
+export const readmePage = (login, openAdd) => about(login, openAdd, (user) => ({
+  ...readmePageView(user),
+  nodes: [
+    h("nav", { class: "back", "aria-label": "Breadcrumb" }, h("a", { href: userPath(user.login) }, icon("left"), user.name ?? user.login)),
+    readme(user),
+  ],
+}));
+
+/** @param {UserDetail} user @returns {Page} */
+function profileOf(user) {
   const { name, place, title, description, path, website, active, streak, years, months, badges, crown, ...text } = userView(user);
   const year = calendar(user.days);
   const facts = /** @type {[IconName, Child][]} */ ([
@@ -66,7 +88,9 @@ export async function profile(login, openAdd) {
           h("ul", { class: "facts" },
             facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
             h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
-          h("p", { class: "mine" }, "Is this you? ", h("a", { href: "/claim" }, user.claimed ? "Manage your profile" : "Claim this profile"))),
+          h("div", { class: "own" },
+            h("p", { class: "mine" }, "Is this you? ", h("a", { href: "/claim" }, user.claimed ? "Manage your profile" : "Claim this profile")),
+            h("a", { class: "btn outline generate", href: readmePath(user.login) }, icon("repos"), README_BUTTON))),
         h("div", { class: "work" },
           h("dl", { class: "kpis" },
             user.periods.map((place) => kpi(place, user.tracked)),
@@ -96,7 +120,6 @@ export async function profile(login, openAdd) {
               h("li", {}, h("a", { href: userPath(other.login) },
                 avatar(other.avatar_url, 36),
                 h("span", {}, h("b", {}, other.name ?? other.login), h("small", {}, `Rank ${number(other.rank)} · ${number(other.count)}`))))))),
-          readme(user),
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };

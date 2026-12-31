@@ -1470,8 +1470,18 @@ describe("badges for READMEs", () => {
 		expect(bob).not.toContain("Rank in ");
 		expect(await (await send("/users/nobody/card.svg")).text()).toContain("<title>TopContributor: nobody is not on the list</title>");
 
-		const page = await (await send("/users/ann")).text();
-		expect(page).toContain("<h2>README for your profile</h2>");
+		// It has a page of its own, which a button on the profile leads to.
+		const profile = await (await send("/users/ann")).text();
+		expect(profile).toContain('<a class="btn outline generate" href="/users/ann/readme">Generate README</a>');
+		expect(profile).not.toContain("README for your profile");
+		expect((await send("/users/nobody/readme")).status).toBe(404);
+		expect((await send("/users/ann/readme/")).status).toBe(200);
+		const page = await (await send("/users/ann/readme")).text();
+		expect(page).toContain("<h1>README for your profile</h1>");
+		expect(page).toContain("<title>README for ");
+		// Search engines list the profile instead.
+		expect(page).toMatch(/<meta name="robots" content="noindex/);
+		expect(page).not.toContain('rel="canonical"');
 		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
 		// Without scripts there are no tabs: both show, in the order of the tabs.
