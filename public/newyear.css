@@ -11,7 +11,6 @@
 @media (height < 740px) { .new-year { padding-bottom: 126px; } .new-year .temple { height: auto; aspect-ratio: 2; } }
 .new-year h2 { margin: 0; color: var(--faint); font-size: 14px; line-height: 20px; }
 .new-year.party h2 { color: #ffffff; font-size: 22px; line-height: 28px; }
-/* The icon in it is a .close too. */
 .new-year button.close { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: var(--target); height: var(--target); border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .new-year button.close .icon { width: 16px; height: 16px; color: var(--faint); }
 .new-year button.close:hover { background: rgb(255 255 255 / 0.14); }

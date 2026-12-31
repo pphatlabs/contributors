@@ -122,7 +122,8 @@ function show() {
     canvas,
     // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
     h("img", { class: "temple", src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise", width: "1000", height: "790" }),
-    h("button", { type: "button", class: "close", "aria-label": "Close", onclick: () => dialog.close() }, icon("close")),
+    // Not a cross: it shrinks to the dock.
+    h("button", { type: "button", class: "close", "aria-label": "Minimize", title: "Minimize", onclick: () => dialog.close() }, icon("minimize")),
     heading,
     year,
     clock,
