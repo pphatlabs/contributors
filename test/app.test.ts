@@ -1496,7 +1496,7 @@ describe("badges for READMEs", () => {
 		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
 		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
-		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>12</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>13</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
 		// The other layout of the big card. Its photo is inside it, too.
 		const activity = await send("/users/ann/cards/activity.svg?theme=light");
@@ -1589,6 +1589,14 @@ describe("badges for READMEs", () => {
 		expect(magazine).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(magazine).not.toBe(await (await send("/users/ann/cards/magazine.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/magazine.svg")).text()).toContain(">PROFILE</text>");
+		// The retro one has a tower for each month.
+		const retro = await (await send("/users/ann/cards/retro.svg?theme=light")).text();
+		expect(retro).toContain('width="860" height="360"');
+		expect(retro).toContain(">WORLDWIDE</text>");
+		expect(retro).toContain(">Cambodia</text>");
+		expect(retro).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(retro).not.toBe(await (await send("/users/ann/cards/retro.svg?theme=dark")).text());
+		expect(await (await send("/users/bob/cards/retro.svg")).text()).toContain(">In total</text>");
 		// Each has a picture of its own.
 		const small = await send("/users/bob/cards/contributions.svg?theme=light");
 		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
