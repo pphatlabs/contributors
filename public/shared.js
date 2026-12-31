@@ -316,37 +316,56 @@ const sizeOf = (id) => (id === ALL_PERIODS ? TALL_CARD : SMALL_CARD);
 export const smallCardCode = (login, { id, label }) =>
   `<a href="${HOME}${userPath(login)}"><picture><source media="(prefers-color-scheme: dark)" srcset="${HOME}${smallCardPath(login, id, "dark")}"><img alt="${label} of @${login}" src="${HOME}${smallCardPath(login, id, "light")}" width="${sizeOf(id).width}"></picture></a>`;
 
+/** @typedef {"full" | "simple" | "stats" | "showcase"} TemplateId */
 /**
- * What to paste into a GitHub profile README, in Markdown. GitHub picks the version of the card for its own mode.
- * @param {UserDetail} user
+ * The READMEs to start from. The sketch says what each is made of, from top to bottom, for a small drawing of it.
+ * @type {{ id: TemplateId, name: string, note: string, sketch: ("title" | "text" | "big" | "pair")[] }[]}
  */
-export function readmeCode(user) {
+export const README_TEMPLATES = [
+  { id: "full", name: "Full", note: "Everything, with the big card", sketch: ["title", "text", "big", "text", "text"] },
+  { id: "simple", name: "Simple", note: "About you and your links", sketch: ["title", "text", "text", "text"] },
+  { id: "stats", name: "Stats", note: "Your numbers as cards", sketch: ["title", "pair", "pair", "pair"] },
+  { id: "showcase", name: "Showcase", note: "Achievements and repositories", sketch: ["title", "big", "pair", "text"] },
+];
+
+/**
+ * What to paste into a GitHub profile README, in Markdown. GitHub picks the version of the cards for its own mode.
+ * @param {UserDetail} user
+ * @param {TemplateId} [template]
+ */
+export function readmeCode(user, template = "full") {
   const { greeting, about, facts, numbers, achievements, repos, contact } = readmeView(user);
   const { login } = user;
   const bullets = (/** @type {string[]} */ lines) => lines.map((line) => `- ${line}`).join("\n");
-  return [
-    `# ${greeting}`,
-    `## ${about.heading}`,
-    about.text,
-    bullets(facts),
-    [
-      `<a href="${HOME}${userPath(login)}">`,
-      "  <picture>",
-      `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
-      `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
-      "  </picture>",
-      "</a>",
-    ].join("\n"),
-    `## ${numbers.heading}`,
-    bullets(numbers.list),
-    `_${numbers.date}_`,
-    ...(achievements.list.length ? [`## ${achievements.heading}`, bullets(achievements.list)] : []),
-    ...(repos.list.length
-      ? [`## ${repos.heading}`, bullets(repos.list.map((repo) => `${mdLink(`**${repo.name}**`, repo.url)}${repo.description ? `: ${repo.description}` : ""} · ${repo.about}`))]
-      : []),
-    `## ${contact.heading}`,
-    contact.links.map((link) => mdLink(link.label, link.url)).join(" · "),
-  ].join("\n\n");
+  // On lines after each other, so that they stand in rows.
+  const cards = (/** @type {{ id: string, label: string }[]} */ list) => list.map((card) => smallCardCode(login, card)).join("\n");
+  const hello = `# ${greeting}`;
+  const big = [
+    `<a href="${HOME}${userPath(login)}">`,
+    "  <picture>",
+    `    <source media="(prefers-color-scheme: dark)" srcset="${HOME}${cardSvgPath(login, "dark")}">`,
+    `    <img alt="@${login} on TopContributor: ranks, contributions, streak and achievements" src="${HOME}${cardSvgPath(login, "light")}">`,
+    "  </picture>",
+    "</a>",
+  ].join("\n");
+  const repositories = repos.list.length
+    ? [`## ${repos.heading}`, bullets(repos.list.map((repo) => `${mdLink(`**${repo.name}**`, repo.url)}${repo.description ? `: ${repo.description}` : ""} · ${repo.about}`))]
+    : [];
+  const links = [`## ${contact.heading}`, contact.links.map((link) => mdLink(link.label, link.url)).join(" · ")];
+  const badges = badgesOf(user);
+  const parts = {
+    full: () => [
+      hello, `## ${about.heading}`, about.text, bullets(facts), big,
+      `## ${numbers.heading}`, bullets(numbers.list), `_${numbers.date}_`,
+      ...(achievements.list.length ? [`## ${achievements.heading}`, bullets(achievements.list)] : []),
+      ...repositories, ...links,
+    ],
+    simple: () => [hello, about.text, bullets(facts), ...links],
+    // The one with every period is higher than the others, so it goes last.
+    stats: () => [hello, about.text, `## ${numbers.heading}`, cards([...statsOf(user)].sort((a, b) => Number(a.wide ?? false) - Number(b.wide ?? false))), ...links],
+    showcase: () => [hello, about.text, big, ...(badges.length ? [`## ${achievements.heading}`, cards(badges)] : []), ...repositories, ...links],
+  };
+  return parts[template]().join("\n\n");
 }
 
 /**
