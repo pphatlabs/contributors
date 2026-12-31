@@ -3,28 +3,107 @@ import { NEW_YEAR, timeLeft } from "./shared.js";
 
 /** The popup for the new year. app.js only loads this in the days around it. After that, this file and newyear.css can go. */
 
-/** What the visitor has closed: "countdown", or "party" for the one after midnight. */
+/** What the visitor has closed: the "countdown", the "party" after midnight, or the dock too, so "all" of it. */
 const KEY = "new-year";
 /** People are in the middle of something there. */
 const BUSY = /^\/(claim|subscribe|unsubscribe)/;
 const COLORS = ["#ffd566", "#55cfff", "#ff8fb1", "#ffffff", "#b69cff", "#ff9a5c"];
 
+const party = () => Date.now() >= NEW_YEAR.at;
+
 export async function newYear() {
-  const party = () => Date.now() >= NEW_YEAR.at;
+  if (recall() === "all") return;
+  await style();
   // Midnight comes for those who closed the countdown too, if the page is still open.
   if (!party()) setTimeout(() => !document.querySelector(".new-year[open]") && open(), NEW_YEAR.at - Date.now());
-  await open();
+  open();
+}
 
-  async function open() {
-    const closed = recall();
-    if (closed === "party" || (closed && !party())) return;
-    await style();
-    if (BUSY.test(location.pathname) || document.querySelector("dialog[open]") || document.activeElement?.matches("input, textarea")) return;
-    show();
+function open() {
+  const closed = recall();
+  if (closed === "all") return;
+  const seen = closed === "party" || (closed && !party());
+  const busy = BUSY.test(location.pathname) || document.querySelector("dialog[open]") || document.activeElement?.matches("input, textarea");
+  if (seen || busy) dock();
+  else show();
+}
+
+/**
+ * A number whose digits roll up as they change, each by itself. Two digits, or more.
+ * @returns {{ node: HTMLElement, set: (value: number) => void }}
+ */
+function rolling() {
+  const node = h("span", { class: "digits" });
+  /** @param {number} value */
+  function set(value) {
+    const text = String(value).padStart(2, "0");
+    while (node.children.length > text.length) node.lastElementChild?.remove();
+    [...text].forEach((digit, i) => {
+      const cell = node.children[i];
+      if (!cell) return node.append(h("span", {}, h("i", {}, digit)));
+      const old = /** @type {HTMLElement} */ (cell.lastElementChild);
+      if (old.textContent === digit) return;
+      const next = h("i", {}, digit);
+      // Only the latest two, however late a browser is in the background.
+      cell.replaceChildren(old, next);
+      if (still() || !node.isConnected) return old.remove();
+      const timing = { duration: 420, easing: "cubic-bezier(0.65, 0, 0.35, 1)" };
+      next.animate({ translate: ["0 100%", "0 0"], opacity: [0, 1] }, timing);
+      old.animate({ translate: ["0 0", "0 -100%"], opacity: [1, 0] }, timing).onfinish = () => old.remove();
+    });
   }
+  return { node, set };
+}
+
+/** What stays of the popup once it's closed: a small bar at the top of every page, which opens it again. */
+function dock() {
+  document.querySelector(".dock")?.remove();
+  /** @type {number | undefined} */
+  let timer;
+  const words = h("span");
+  const [days, hours, minutes, seconds] = [h("span"), rolling(), rolling(), rolling()];
+  const time = h("b", {}, days, hours.node, ":", minutes.node, ":", seconds.node);
+  const opens = h("button", { type: "button", class: "open", onclick: () => (leave(), show()) }, h("i", { "aria-hidden": "true" }, "2027"), words, time);
+  const bar = h("aside", { class: "dock", "aria-label": "New year" },
+    opens,
+    h("button", { type: "button", class: "away", "aria-label": "Hide the countdown", title: "Hide", onclick: () => (leave(), keep("all")) }, icon("close")));
+  function leave() {
+    clearTimeout(timer);
+    removeEventListener("scroll", place);
+    bar.remove();
+  }
+  /** At the top, or under the leaderboard's menu once that has scrolled up to it. */
+  function place() {
+    const toolbar = document.querySelector(".toolbar");
+    // On a phone only the periods stick, and the toolbar has no box.
+    const menu = (toolbar?.getClientRects().length ? toolbar : toolbar?.querySelector(".pills"))?.getBoundingClientRect();
+    bar.style.top = menu && menu.top < 60 ? `${Math.max(menu.bottom, 0) + 8}px` : "";
+  }
+  function tick() {
+    // Midnight took its place with the popup, or with a new dock.
+    if (timer !== undefined && !bar.isConnected) return leave();
+    // The page also moves without a scroll, as when a board loads.
+    place();
+    const left = timeLeft(NEW_YEAR.at - Date.now());
+    words.textContent = left ? "starts in" : "Happy New Year!";
+    // Not the numbers, which change while they are read out. The popup has them.
+    opens.setAttribute("aria-label", left ? "2027 starts soon. Open the countdown" : "Happy New Year 2027! Open the fireworks");
+    time.hidden = !left;
+    if (!left) return;
+    days.textContent = left.days ? `${left.days}d ` : "";
+    hours.set(left.hours);
+    minutes.set(left.minutes);
+    seconds.set(left.seconds);
+    timer = setTimeout(tick, (NEW_YEAR.at - Date.now()) % 1000 || 1000);
+  }
+  tick();
+  // First on the page, as it is for the eye.
+  document.querySelector(".skip")?.after(bar);
+  addEventListener("scroll", place, { passive: true });
 }
 
 function show() {
+  document.querySelector(".dock")?.remove();
   /** @type {number | undefined} */
   let timer;
   let stop = () => {};
@@ -32,8 +111,8 @@ function show() {
   const heading = h("h2", { id: "new-year-title" }, "Countdown to 2027");
   const said = h("p", { class: "said", role: "status" });
   const tiles = /** @type {const} */ (["days", "hours", "minutes", "seconds"]).map((unit) => {
-    const value = h("b", {}, "00");
-    return { unit, value, tile: h("div", {}, value, h("small", {}, unit)) };
+    const value = rolling();
+    return { unit, value, tile: h("div", {}, h("b", {}, value.node), h("small", {}, unit)) };
   });
   // The last digit rolls over at midnight.
   const year = h("p", { class: "year", role: "img", "aria-label": "2026 to 2027" }, "202", h("span", {}, h("i", {}, "6"), h("i", {}, "7")));
@@ -54,7 +133,7 @@ function show() {
     const left = timeLeft(NEW_YEAR.at - Date.now());
     if (!left) return celebrate();
     for (const { unit, value, tile } of tiles) {
-      value.textContent = String(left[unit]).padStart(2, "0");
+      value.set(left[unit]);
       if (unit === "days") tile.hidden = !left.days;
     }
     clock.classList.toggle("last", left.total <= 10);
@@ -83,12 +162,9 @@ function show() {
   function closed() {
     clearTimeout(timer);
     stop();
-    try {
-      localStorage.setItem(KEY, dialog.classList.contains("party") ? "party" : "countdown");
-    } catch {
-      // Storage can be off. It then shows again on the next visit.
-    }
+    keep(dialog.classList.contains("party") ? "party" : "countdown");
     dialog.remove();
+    dock();
   }
 
   // For those elsewhere, when it is.
@@ -168,6 +244,15 @@ function fireworks(canvas) {
 }
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** @param {"countdown" | "party" | "all"} closed */
+function keep(closed) {
+  try {
+    localStorage.setItem(KEY, closed);
+  } catch {
+    // Storage can be off. It then shows again on the next visit.
+  }
+}
 
 function recall() {
   try {
