@@ -498,9 +498,23 @@ h1 + .claimed { width: 24px; height: 24px; }
 /* The README, with cards to drag into it in a column to its right, and below it where there is no room. */
 .beside { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 28px; align-items: start; }
 /* It scrolls by itself, so that any card can be dragged to any place in the README, and ends on the screen before the page has scrolled, too. */
-.beside aside { position: sticky; top: 24px; max-height: calc(100dvh - 124px); overflow-y: auto; scrollbar-width: thin; }
+.beside aside { --gutter: 14px; position: sticky; top: 24px; max-height: calc(100dvh - 124px); margin-right: calc(-1 * var(--gutter)); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 66px 40px; scrollbar-gutter: stable; }
+/* A slim bar beside the cards, without the arrows and the track that Windows has. Browsers that can't do that have a thin one. */
+.beside aside::-webkit-scrollbar { width: var(--gutter); }
+.beside aside::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 7px; background: rgb(var(--ink) / 0.16) content-box; }
+.beside aside:hover::-webkit-scrollbar-thumb { background-color: rgb(var(--ink) / 0.28); }
+.beside aside::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: rgb(var(--ink) / 0.45); }
+@supports not selector(::-webkit-scrollbar) { .beside aside { scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.28) transparent; } }
+/* While there is more below, the cards fade out there, but the bar doesn't. */
+@property --fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes fade-out { from, 92% { --fade: 48px; } to { --fade: 0px; } }
+@supports (animation-timeline: scroll()) {
+  .beside aside { mask: linear-gradient(#000 calc(100% - var(--fade)), transparent) 0 0 / calc(100% - var(--gutter)) 100% no-repeat, linear-gradient(#000, #000) 100% 0 / var(--gutter) 100% no-repeat; animation: fade-out linear both; animation-timeline: scroll(self); }
+}
 .beside details + details { margin-top: 10px; }
-.beside summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); list-style: none; cursor: pointer; }
+/* It stays above its cards. Behind its round corners is the page. */
+.beside summary { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); list-style: none; cursor: pointer; }
+.beside summary::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; box-shadow: 0 0 0 16px var(--bg); clip-path: inset(0 0 -8px); }
 .beside summary:focus-visible { outline-offset: -2px; }
 .beside summary .icon { width: 18px; height: 18px; color: var(--accent); }
 .beside summary small { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -520,6 +534,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .beside .earned small + .next { margin-top: 0; }
 .whole { display: grid; gap: 10px; list-style: none; }
 .whole li { padding: 8px 8px 10px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.whole li:has([aria-pressed="true"]) { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .whole img { display: block; width: 100%; height: auto; }
 .whole .light, [data-theme="light"] .whole .dark { display: none; }
 [data-theme="light"] .whole .light { display: block; }
@@ -567,7 +582,9 @@ h1 + .claimed { width: 24px; height: 24px; }
 [data-theme="light"] .readme .mini .light { display: block; }
 @media (width < 960px) {
   .beside { grid-template-columns: minmax(0, 1fr); }
-  .beside aside { position: static; max-height: none; overflow: visible; }
+  .beside aside { position: static; max-height: none; margin-right: 0; overflow: visible; mask: none; animation: none; }
+  .beside summary { position: static; }
+  .beside summary::before { content: none; }
   .stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
   .whole { grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); }
   .templates { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
