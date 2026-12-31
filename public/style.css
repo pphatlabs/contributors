@@ -494,6 +494,25 @@ h1 + .claimed { width: 24px; height: 24px; }
 .earned .next { margin-top: 7px; color: var(--faint); font-size: 11px; text-wrap: balance; }
 .earned small + .next { margin-top: auto; color: var(--metal); }
 .card:has(.earned) { margin-bottom: 24px; }
+/* The README, with the achievements in a column to its left. They come after it for screen readers, and below it where there is no room. */
+.beside { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 28px; align-items: start; }
+.beside aside { position: sticky; top: 24px; order: -1; }
+/* Lying down: the medal, and the words beside it. */
+.beside .earned { grid-template-columns: minmax(0, 1fr); }
+.beside .earned li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: start; column-gap: 14px; min-height: 112px; padding: 14px 16px 14px 14px; background: radial-gradient(70% 120% at 0% 50%, color-mix(in srgb, var(--metal) 20%, transparent), transparent), var(--card); text-align: left; }
+.beside .earned li > * { grid-column: 2; }
+.beside .earned .trophy { grid-area: 1 / 1 / span 4; align-self: center; margin: 0; }
+.beside .trophy i { width: 54px; height: 60px; }
+.beside .trophy i::before, .beside .trophy i::after { inset: 5px; }
+.beside .trophy .icon { width: 24px; height: 24px; }
+.beside .earned small:not(.next) { margin-bottom: 8px; }
+.beside .earned .next { margin-top: 5px; }
+.beside .earned small + .next { margin-top: 0; }
+@media (width < 960px) {
+  .beside { grid-template-columns: minmax(0, 1fr); }
+  .beside aside { position: static; order: 0; }
+  .beside .earned { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
+}
 /* A page of its own, about as wide as a README on GitHub. */
 .readme, .back:has(+ .readme) { width: 100%; max-width: 900px; margin-inline: auto; }
 .readme > .note:not(.limits) { max-width: 640px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 22px; text-wrap: pretty; }

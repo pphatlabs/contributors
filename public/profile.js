@@ -42,14 +42,27 @@ async function about(login, openAdd, draw) {
 /** @param {string} login @param {OpenAdd} openAdd */
 export const profile = (login, openAdd) => about(login, openAdd, profileOf);
 
-/** The page that the button on a profile leads to. @param {string} login @param {OpenAdd} openAdd */
-export const readmePage = (login, openAdd) => about(login, openAdd, (user) => ({
-  ...readmePageView(user),
-  nodes: [
-    h("nav", { class: "back", "aria-label": "Breadcrumb" }, h("a", { href: userPath(user.login) }, icon("left"), user.name ?? user.login)),
-    readme(user),
-  ],
-}));
+/** The page that the button on a profile leads to, with what they earned beside it. @param {string} login @param {OpenAdd} openAdd */
+export const readmePage = (login, openAdd) => about(login, openAdd, (user) => {
+  const { badges } = userView(user);
+  return {
+    ...readmePageView(user),
+    nodes: [
+      h("nav", { class: "back", "aria-label": "Breadcrumb" }, h("a", { href: userPath(user.login) }, icon("left"), user.name ?? user.login)),
+      badges.length ? h("div", { class: "beside" }, readme(user), h("aside", { "aria-label": "Achievements" }, achievements(badges))) : readme(user),
+    ],
+  };
+});
+
+/** @param {ReturnType<typeof userView>["badges"]} badges */
+const achievements = (badges) =>
+  h("ul", { class: "earned" }, badges.map((badge) =>
+    h("li", { class: badge.metal },
+      h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
+      h("b", {}, badge.name),
+      h("small", {}, badge.note),
+      badge.next && h("progress", { value: badge.next.share, max: 1, "aria-label": "Progress to the next level" }),
+      h("small", { class: "next" }, levelText(badge)))));
 
 /** @param {UserDetail} user @returns {Page} */
 function profileOf(user) {
@@ -101,13 +114,7 @@ function profileOf(user) {
           user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
           badges.length > 0 && h("section", { class: "card" },
             h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
-            h("ul", { class: "earned" }, badges.map((badge) =>
-              h("li", { class: badge.metal },
-                h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
-                h("b", {}, badge.name),
-                h("small", {}, badge.note),
-                badge.next && h("progress", { value: badge.next.share, max: 1, "aria-label": "Progress to the next level" }),
-                h("small", { class: "next" }, levelText(badge)))))),
+            achievements(badges)),
           h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
           rankChart(user.history),
           h("div", { class: "columns" },

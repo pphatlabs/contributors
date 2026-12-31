@@ -1479,6 +1479,9 @@ describe("badges for READMEs", () => {
 		const page = await (await send("/users/ann/readme")).text();
 		expect(page).toContain("<h1>README for your profile</h1>");
 		expect(page).toContain("<title>README for ");
+		// What they earned is beside it. Without anything, it is on its own.
+		expect(await (await send("/users/bob/readme")).text()).toMatch(/<div class="beside"><section class="readme">.*<\/section><aside aria-label="Achievements"><ul class="earned"><li class="/s);
+		expect(page).not.toContain('class="beside"');
 		// Search engines list the profile instead.
 		expect(page).toMatch(/<meta name="robots" content="noindex/);
 		expect(page).not.toContain('rel="canonical"');
