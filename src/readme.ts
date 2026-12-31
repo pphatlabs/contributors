@@ -78,11 +78,11 @@ function weeksOf({ start, counts }: UserDetail["days"]) {
 	return { cells: levels.slice(from).map((level, i) => ({ column: Math.floor(i / 7), row: i % 7, level })), shown };
 }
 
-/** The 5 to show: what the creator gave first, then the best metals. */
-function bestOf(badges: ReturnType<typeof badgesOf>) {
+/** The ones to show: what the creator gave first, then the best metals. */
+function bestOf(badges: ReturnType<typeof badgesOf>, most = 5) {
 	const order = Object.keys(METALS);
 	const rankOf = (metal: string) => (metal === "rose" || metal === "violet" ? -1 : order.indexOf(metal));
-	return [...badges].sort((a, b) => rankOf(a.metal) - rankOf(b.metal)).slice(0, 5);
+	return [...badges].sort((a, b) => rankOf(a.metal) - rankOf(b.metal)).slice(0, most);
 }
 
 export async function readmeCard(db: D1Database, login: string, theme: Theme): Promise<string> {
@@ -203,18 +203,23 @@ async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const side = 236;
 	const middle = side / 2;
 	const face = { y: 74, r: 42 };
-	const best = bestOf(badges);
+	// Six fit. With more, the last place says how many are left out.
+	const best = bestOf(badges, badges.length > 6 ? 5 : 6);
+	const hidden = badges.length - best.length;
 	const step = 36;
+	const firstX = middle - ((best.length + (hidden ? 1 : 0)) * step - 8) / 2;
 	const medals = best.map((badge, i) => {
 		const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
-		const x = middle - (best.length * step - 8) / 2 + i * step;
+		const x = firstX + i * step;
 		return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><polygon points="${hexagon(x, 204, 28, 31)}" fill="url(#m${i})"/><polygon points="${hexagon(x + 2.8, 207.1, 22.4, 24.8)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x + 7, 212.5, 0.58, "#ffffff")}`;
 	});
+	const moreX = firstX + best.length * step;
+	const more = hidden > 0 && html`<polygon points="${hexagon(moreX, 204, 28, 31)}" fill="${t.line}"/><text x="${moreX + 14}" y="224" font-size="12.5" font-weight="600" text-anchor="middle" fill="${t.body}">+${hidden}</text>`;
 	const person = html`<rect width="${side}" height="${height}" fill="${t.tile}"/><rect x="${side}" width="1" height="${height}" fill="${t.line}"/><circle cx="${middle}" cy="${face.y}" r="${face.r + 3}" fill="none" stroke="${crown ? METALS[crown]![0] : t.line}" stroke-width="${crown ? 3 : 1}"/>${
 		photo
 			? html`<image href="${photo}" x="${middle - face.r}" y="${face.y - face.r}" width="${face.r * 2}" height="${face.r * 2}" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`
 			: html`<circle cx="${middle}" cy="${face.y}" r="${face.r}" fill="${t.tile}"/><text x="${middle}" y="${face.y + 12}" text-anchor="middle" font-size="34" font-weight="600" fill="${t.body}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
-	}<g text-anchor="middle"><text x="${middle}" y="148" font-size="20" font-weight="700" fill="${t.text}">${clip(name, 18)}</text><text x="${middle}" y="170" font-size="13.5" fill="${t.muted}">@${clip(user.login, 26)}</text>${place && html`<text x="${middle}" y="189" font-size="13.5" fill="${t.muted}">${clip(place, 26)}</text>`}${badges.length > 0 && html`<text x="${middle}" y="254" font-size="12.5" fill="${t.muted}">${plural(badges.length, "achievement")}</text>`}</g>${medals}<g transform="translate(${middle - 60} ${height - 38})">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.muted}">TopContributor</text></g>`;
+	}<g text-anchor="middle"><text x="${middle}" y="148" font-size="20" font-weight="700" fill="${t.text}">${clip(name, 18)}</text><text x="${middle}" y="170" font-size="13.5" fill="${t.muted}">@${clip(user.login, 26)}</text>${place && html`<text x="${middle}" y="189" font-size="13.5" fill="${t.muted}">${clip(place, 26)}</text>`}${badges.length > 0 && html`<text x="${middle}" y="254" font-size="12.5" fill="${t.muted}">${plural(badges.length, "achievement")}</text>`}</g>${medals}${more}<g transform="translate(${middle - 60} ${height - 38})">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.muted}">TopContributor</text></g>`;
 
 	const [left, right] = [side + 30, width - 30];
 	// A rank without contributions is the last one, which says nothing.

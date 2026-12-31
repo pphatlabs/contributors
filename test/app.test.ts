@@ -479,6 +479,17 @@ describe("rank history", () => {
 		await save("2027-03-01", 4); // A Monday and the 1st.
 		expect((await get("/api/users/ann")).finishes).toEqual({ "24h": { count: 5, best: 2 }, "7d": { count: 3, best: 2 }, "1m": { count: 2, best: 4 }, "1y": { count: 1, best: 5 } });
 		expect(await (await send("/users/ann")).text()).toContain("<b>Weekly top 10 ×3</b><small>Best: rank 2</small>");
+		// The card has room for 6. With more, it shows the best 5 and how many are left out.
+		const card = async () => (await send("/users/ann/cards/activity.svg")).text();
+		const few = await card();
+		expect(few).toContain(">4 achievements</text>");
+		expect(few).not.toMatch(/>\+\d+<\/text>/);
+		// Three more: a long streak, 5 years and one that was given.
+		await env.DB.prepare("UPDATE users SET days = ?1, years = ?2 WHERE login = 'ann'").bind(JSON.stringify({ start: "2026-01-01", counts: Array(120).fill(10) }), JSON.stringify(Object.fromEntries([2022, 2023, 2024, 2025, 2026].map((year) => [year, 1000])))).run();
+		await env.DB.prepare("INSERT INTO awards VALUES (1, 'sponsor', 0)").run();
+		const many = await card();
+		expect(many).toContain(">7 achievements</text>");
+		expect(many).toContain(">+2</text>");
 	});
 
 	it("still shows the user when the history can't be read", async () => {
