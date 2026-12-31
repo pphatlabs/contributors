@@ -1496,7 +1496,7 @@ describe("badges for READMEs", () => {
 		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
 		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
-		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>8</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>9</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
 		// The other layout of the big card. Its photo is inside it, too.
 		const activity = await send("/users/ann/cards/activity.svg?theme=light");
@@ -1558,6 +1558,14 @@ describe("badges for READMEs", () => {
 		expect(glass).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(glass).not.toBe(await (await send("/users/ann/cards/glass.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/glass.svg")).text()).toContain(">Active days</text>");
+		// The neubrutalist one has a sticker for those with contributions.
+		const loud = await (await send("/users/ann/cards/neubrutalism.svg?theme=light")).text();
+		expect(loud).toContain('width="860" height="360"');
+		expect(loud).toContain(">Cambodia</text>");
+		expect(loud).toContain(">TOP</text>");
+		expect(loud).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(loud).not.toBe(await (await send("/users/ann/cards/neubrutalism.svg?theme=dark")).text());
+		expect(await (await send("/users/bob/cards/neubrutalism.svg")).text()).toContain(">Active days</text>");
 		// Each has a picture of its own.
 		const small = await send("/users/bob/cards/contributions.svg?theme=light");
 		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
