@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, monthsOf, number, PERIODS, plural, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, monthsOf, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -199,6 +199,78 @@ function periodsCard(user: UserDetail, theme: Theme): Promise<string> {
 	return smallFrame(TALL_CARD, t, [t.accent, t.accent, t.accent], label, html`${sign(ICONS.commit!, left, 17, 0.75, t.accent)}<text x="${left + 27}" y="31" font-size="16" font-weight="600" fill="${t.text}">Contribution stats</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${clip(user.login, 24)}</text>${head(left, "Period", "start")}${head(count, "Contributions", "end")}${head(rank, "Rank", "middle")}${head(right, `Of ${plural(user.tracked, "user")}`, "end")}${rows}`);
 }
 
+/** Up to 52 weeks that end today, so that the last one is as long as the others. `end` is the day after a week's last one. */
+function weeksToNow({ counts }: UserDetail["days"]) {
+	const length = Math.min(52, Math.floor(counts.length / 7));
+	return Array.from({ length }, (_, i) => {
+		const end = counts.length - (length - 1 - i) * 7;
+		return { end, count: counts.slice(end - 7, end).reduce((sum, count) => sum + count, 0) };
+	});
+}
+
+/** The photo or first letter, with its ring and crown. The card has a clipPath "face" for it. */
+const faceOf = (name: string, photo: string | null, crown: string | undefined, x: number, y: number, r: number, t: (typeof THEMES)[Theme]) =>
+	html`<circle cx="${x}" cy="${y}" r="${r + 3}" fill="none" stroke="${crown ? METALS[crown]![0] : t.line}" stroke-width="${crown ? 3 : 1}"/>${
+		photo
+			? html`<image href="${photo}" x="${x - r}" y="${y - r}" width="${r * 2}" height="${r * 2}" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`
+			: html`<circle cx="${x}" cy="${y}" r="${r}" fill="${t.tile}"/><text x="${x}" y="${y + 12}" text-anchor="middle" font-size="34" font-weight="600" fill="${t.body}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
+	}${crown && crownOn(x, y, r + 4.5, crown)}`;
+
+/** GitHub's colors for the most common languages. Others get the accent. */
+const LANGUAGES: Record<string, string> = {
+	JavaScript: "#f1e05a", TypeScript: "#3178c6", Python: "#3572a5", Java: "#b07219", Kotlin: "#a97bff", Go: "#00add8", Rust: "#dea584", PHP: "#4f5d95",
+	Ruby: "#701516", C: "#555555", "C++": "#f34b7d", "C#": "#178600", Swift: "#f05138", Dart: "#00b4ab", Shell: "#89e051", HTML: "#e34c26", CSS: "#663399",
+	Vue: "#41b883", Svelte: "#ff3e00", Lua: "#000080", "Jupyter Notebook": "#da5b0b", "Objective-C": "#438eff", Scala: "#c22d40", Elixir: "#6e4a7e",
+};
+
+/** The big card about what someone builds: a banner of their past year, who it is, and their top repositories. */
+async function projectsCard(user: UserDetail, theme: Theme): Promise<string> {
+	const t = THEMES[theme];
+	const { width, height } = PROJECTS.size;
+	const { name, place, crown, streak } = userView(user);
+	const photo = await photoOf(user.avatar_url);
+	const [left, right] = [PAD, width - PAD];
+
+	const banner = 84;
+	const weeks = weeksToNow(user.days);
+	const most = Math.max(1, ...weeks.map(({ count }) => count));
+	const wide = width / Math.max(1, weeks.length);
+	const skyline = weeks.map(({ count }, i) => {
+		const high = (count / most) * (banner - 42);
+		return high > 0 && html`<rect x="${(i * wide + 1.5).toFixed(1)}" y="${(banner - high).toFixed(1)}" width="${(wide - 3).toFixed(1)}" height="${high.toFixed(1)}" fill="${t.accent}" fill-opacity="0.28"/>`;
+	});
+	const face = { x: left + 44, y: banner + 10, r: 40 };
+
+	const rank = user.periods.find(({ period }) => period === "1y")?.rank ?? 0;
+	const numbers: [string, string][] = [["Followers", number(user.followers)], ["Repositories", number(user.repos)], ["Worldwide", `#${number(rank)}`], ["Streak", plural(streak, "day")]];
+	const facts = numbers.map(([label, value], i) => {
+		const x = right - (numbers.length - 1 - i) * 100;
+		return html`<text x="${x}" y="${banner + 33}" font-size="19" font-weight="700" fill="${label === "Worldwide" ? t.accent : t.text}">${value}</text><text x="${x}" y="${banner + 52}" font-size="12.5" fill="${t.muted}">${label}</text>`;
+	});
+
+	// Two in a row, and an odd one fills its row. With only two, each has a row of its own.
+	const repos = user.top_repos.slice(0, 4);
+	const [top, gap] = [banner + 78, 12];
+	const inRow = repos.length > 2 ? 2 : 1;
+	const rows = Math.max(1, Math.ceil(repos.length / inRow));
+	const high = (height - PAD + 4 - top - gap * (rows - 1)) / rows;
+	const tiles = repos.map((repo, i) => {
+		const alone = inRow === 1 || (i === repos.length - 1 && i % 2 === 0);
+		const w = alone ? right - left : (right - left - gap) / 2;
+		const [x, y] = [left + (i % inRow) * (w + gap), top + Math.floor(i / inRow) * (high + gap)];
+		const middle = y + high / 2;
+		// GitHub draws ":rocket:" as a picture, which a card has no room for.
+		const about = repo.description?.replace(/:[a-z0-9_+-]+:/g, "").replace(/\s+/g, " ").trim() || "No description";
+		const stars = number(repo.stars);
+		return html`<rect x="${x}" y="${y}" width="${w}" height="${high}" rx="14" fill="${t.tile}" stroke="${t.line}"/><text x="${x + 16}" y="${middle - 5}" font-size="15" font-weight="600" fill="${t.text}">${clip(repo.name, alone ? 70 : 28)}</text><text x="${x + 16}" y="${middle + 16}" font-size="12.5" fill="${t.muted}">${clip(about, alone ? 90 : 36)}</text><text x="${x + w - 16}" y="${middle - 5}" font-size="13.5" font-weight="600" text-anchor="end" fill="${t.body}">★ ${stars}</text>${repo.language && html`<text x="${x + w - 16}" y="${middle + 16}" font-size="12.5" text-anchor="end" fill="${t.muted}"><tspan fill="${LANGUAGES[repo.language] ?? t.accent}">●</tspan> ${clip(repo.language, 16)}</text>`}`;
+	});
+	const none = html`<rect x="${left}" y="${top}" width="${right - left}" height="${high}" rx="14" fill="${t.tile}" stroke="${t.line}"/><text x="${width / 2}" y="${top + high / 2 + 5}" font-size="14" text-anchor="middle" fill="${t.muted}">${user.repos > 0 ? "Top repositories will show here soon." : "No public repositories yet."}</text>`;
+
+	const handle = place ? `@${user.login} · ${place}` : `@${user.login}`;
+	const label = `${name} on TopContributor: ${plural(user.followers, "follower")}, rank ${number(rank)} of ${number(user.tracked)}, ${number(streak)}-day streak${repos.length ? `. Top repositories: ${repos.map((repo) => `${repo.name} (${plural(repo.stars, "star")})`).join(", ")}` : ""}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="banner" x1="0" y1="0" x2="1" y2="0"><stop stop-color="${t.glow2}"/><stop offset="1" stop-color="${t.glow}"/></linearGradient><clipPath id="card"><rect width="${width}" height="${height}" rx="22"/></clipPath><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="${t.bg}"/><rect width="${width}" height="${banner}" fill="url(#banner)"/>${skyline}</g><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="21.5" fill="none" stroke="${t.line}"/><g transform="translate(${right - 120} 18)">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.body}">TopContributor</text></g><circle cx="${face.x}" cy="${face.y}" r="${face.r + 7}" fill="${t.bg}"/>${faceOf(name, photo, crown, face.x, face.y, face.r, t)}<text x="${left + 104}" y="${banner + 33}" font-size="22" font-weight="700" fill="${t.text}">${clip(name, 22)}</text><text x="${left + 104}" y="${banner + 53}" font-size="13.5" fill="${t.muted}">${clip(handle, 40)}</text><g text-anchor="end">${facts}</g>${repos.length ? tiles : none}</svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -224,11 +296,7 @@ async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 		const y = at.medals + line * 36;
 		return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><polygon points="${hexagon(x, y, 28, 31)}" fill="url(#m${i})"/><polygon points="${hexagon(x + 2.8, y + 3.1, 22.4, 24.8)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x + 7, y + 8.5, 0.58, "#ffffff")}`;
 	});
-	const person = html`<rect width="${side}" height="${height}" fill="${t.tile}"/><rect x="${side}" width="1" height="${height}" fill="${t.line}"/><circle cx="${middle}" cy="${face.y}" r="${face.r + 3}" fill="none" stroke="${crown ? METALS[crown]![0] : t.line}" stroke-width="${crown ? 3 : 1}"/>${
-		photo
-			? html`<image href="${photo}" x="${middle - face.r}" y="${face.y - face.r}" width="${face.r * 2}" height="${face.r * 2}" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`
-			: html`<circle cx="${middle}" cy="${face.y}" r="${face.r}" fill="${t.tile}"/><text x="${middle}" y="${face.y + 12}" text-anchor="middle" font-size="34" font-weight="600" fill="${t.body}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
-	}${crown && crownOn(middle, face.y, face.r + 4.5, crown)}<g text-anchor="middle"><text x="${middle}" y="${at.name}" font-size="20" font-weight="700" fill="${t.text}">${clip(name, 18)}</text><text x="${middle}" y="${at.login}" font-size="13.5" fill="${t.muted}">@${clip(user.login, 26)}</text>${place && html`<text x="${middle}" y="${at.place}" font-size="13.5" fill="${t.muted}">${clip(place, 26)}</text>`}${badges.length > 0 && html`<text x="${middle}" y="${at.count}" font-size="12.5" fill="${t.muted}">${plural(badges.length, "achievement")}</text>`}</g>${medals}<g transform="translate(${middle - 60} ${height - (two ? 34 : 38)})">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.muted}">TopContributor</text></g>`;
+	const person = html`<rect width="${side}" height="${height}" fill="${t.tile}"/><rect x="${side}" width="1" height="${height}" fill="${t.line}"/>${faceOf(name, photo, crown, middle, face.y, face.r, t)}<g text-anchor="middle"><text x="${middle}" y="${at.name}" font-size="20" font-weight="700" fill="${t.text}">${clip(name, 18)}</text><text x="${middle}" y="${at.login}" font-size="13.5" fill="${t.muted}">@${clip(user.login, 26)}</text>${place && html`<text x="${middle}" y="${at.place}" font-size="13.5" fill="${t.muted}">${clip(place, 26)}</text>`}${badges.length > 0 && html`<text x="${middle}" y="${at.count}" font-size="12.5" fill="${t.muted}">${plural(badges.length, "achievement")}</text>`}</g>${medals}<g transform="translate(${middle - 60} ${height - (two ? 34 : 38)})">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.muted}">TopContributor</text></g>`;
 
 	const [left, right] = [side + 30, width - 30];
 	// A rank without contributions is the last one, which says nothing.
@@ -245,13 +313,7 @@ async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 		return html`${i > 0 && html`<rect x="${left + i * wide}" y="32" width="1" height="66" fill="${t.line}"/>`}<text x="${x}" y="43" font-size="13" fill="${t.muted}">${label}</text><text x="${x}" y="74" font-size="26" font-weight="700" fill="${i === 0 ? t.accent : t.text}">${value}</text><text x="${x}" y="96" font-size="12.5" fill="${t.muted}">${note}</text>`;
 	});
 
-	// Weeks that end today, so that the last one is as long as the others.
-	const { counts } = user.days;
-	const length = Math.min(52, Math.floor(counts.length / 7));
-	const weeks = Array.from({ length }, (_, i) => {
-		const end = counts.length - (length - 1 - i) * 7;
-		return { end, count: counts.slice(end - 7, end).reduce((sum, count) => sum + count, 0) };
-	});
+	const weeks = weeksToNow(user.days);
 	const most = Math.max(0, ...weeks.map(({ count }) => count));
 	const [high, low] = [166, 268];
 	const points = weeks.map(({ count }, i) => ({ x: left + (i / Math.max(1, weeks.length - 1)) * (right - left), y: low - (count / Math.max(1, most)) * (low - high) }));
@@ -278,6 +340,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	const user = await getUser(db, login);
 	if (user && id === ALL_PERIODS) return periodsCard(user, theme);
 	if (user && id === ACTIVITY.id) return activityCard(user, theme);
+	if (user && id === PROJECTS.id) return projectsCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
