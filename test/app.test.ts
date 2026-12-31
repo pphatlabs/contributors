@@ -1496,7 +1496,7 @@ describe("badges for READMEs", () => {
 		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
 		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
-		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>17</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
+		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>18</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
 		// The other layout of the big card. Its photo is inside it, too.
 		const activity = await send("/users/ann/cards/activity.svg?theme=light");
@@ -1689,5 +1689,18 @@ describe("badges for READMEs", () => {
 		expect(pixel).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(pixel).not.toBe(await (await send("/users/ann/cards/pixel.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/pixel.svg")).text()).toContain(">Active days</text>");
+	});
+
+	it("draws the diagram design", async () => {
+		await addTwo();
+		// Its arrows say what leads to what.
+		const diagram = await (await send("/users/ann/cards/diagram.svg?theme=light")).text();
+		expect(diagram).toContain('width="860" height="360"');
+		expect(diagram).toContain(">makes</text>");
+		expect(diagram).toContain(">Worldwide</text>");
+		expect(diagram).toContain(">Cambodia</text>");
+		expect(diagram).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(diagram).not.toBe(await (await send("/users/ann/cards/diagram.svg?theme=dark")).text());
+		expect(await (await send("/users/bob/cards/diagram.svg")).text()).toContain(">Active days</text>");
 	});
 });
