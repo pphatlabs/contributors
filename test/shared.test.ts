@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACTIVITY, badgesOf, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, readmeCode, safeLink, smallCardCode, timeLeft, userView } from "../public/shared.js";
+import { ACTIVITY, badgesOf, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -210,12 +210,13 @@ describe("what the Worker and the browser share", () => {
 		expect(monthsOf({ start: "", counts: [] })).toEqual([]);
 	});
 
-	it("counts down to midnight in Phnom Penh", () => {
-		const there = (at: number) => new Date(at).toLocaleString("en-GB", { timeZone: "Asia/Phnom_Penh" });
-		expect(there(NEW_YEAR.at)).toBe("01/01/2027, 00:00:00");
-		expect(there(NEW_YEAR.until)).toBe("02/01/2027, 00:00:00");
-		expect(new Date(NEW_YEAR.at).toISOString()).toBe("2026-12-31T17:00:00.000Z");
-		expect(timeLeft(NEW_YEAR.at - Date.parse("2026-12-30T10:58:57.001Z"))).toEqual({ total: 108063, days: 1, hours: 6, minutes: 1, seconds: 3 });
+	it("counts down to midnight where the visitor is", () => {
+		const here = (at: number) => new Date(at).toLocaleString("en-GB");
+		expect(here(NEW_YEAR.from)).toBe("25/12/2026, 00:00:00");
+		expect(here(NEW_YEAR.at)).toBe("01/01/2027, 00:00:00");
+		expect(here(NEW_YEAR.until)).toBe("02/01/2027, 00:00:00");
+		expect([-420, 480, -330, 210, 0].map(utcOffset)).toEqual(["UTC+7", "UTC−8", "UTC+5:30", "UTC−3:30", "UTC"]);
+		expect(timeLeft(Date.parse("2026-12-31T17:00:00Z") - Date.parse("2026-12-30T10:58:57.001Z"))).toEqual({ total: 108063, days: 1, hours: 6, minutes: 1, seconds: 3 });
 		expect(timeLeft(1)).toMatchObject({ total: 1, seconds: 1 });
 		expect(timeLeft(0)).toBeNull();
 		expect(timeLeft(-5)).toBeNull();

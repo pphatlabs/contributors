@@ -777,16 +777,19 @@ export function userView(user) {
 export const missingUser = (login) => ({ title: "User not found", heading: `${login} isn’t on the leaderboard`, text: "If this is a GitHub user, you can add them." });
 
 /**
- * Midnight in Phnom Penh, for everyone at the same moment. Its coordinates are in the time zone Asia/Phnom_Penh, which is
- * 7 hours ahead of UTC all year. The popup in newyear.js counts down to `at`, and is over at `until`.
+ * Midnight where the visitor is: these are in the time zone of their device, so they only mean something in the browser.
+ * The popup in newyear.js counts down to `at`, and is over at `until`.
  */
 export const NEW_YEAR = {
-  place: "Phnom Penh",
-  coordinates: "11.5564° N, 104.9282° E",
-  from: Date.parse("2026-12-25T00:00:00+07:00"),
-  at: Date.parse("2027-01-01T00:00:00+07:00"),
-  until: Date.parse("2027-01-02T00:00:00+07:00"),
+  from: new Date(2026, 11, 25).getTime(),
+  at: new Date(2027, 0, 1).getTime(),
+  until: new Date(2027, 0, 2).getTime(),
 };
+/** As in "UTC+5:30". @param {number} offset In minutes, from getTimezoneOffset(): less than 0 to the east. */
+export function utcOffset(offset) {
+  const minutes = Math.abs(offset);
+  return `UTC${offset ? (offset < 0 ? "+" : "−") + Math.floor(minutes / 60) : ""}${minutes % 60 ? `:${String(minutes % 60).padStart(2, "0")}` : ""}`;
+}
 /** For a clock. Null once there is none left. @param {number} ms */
 export function timeLeft(ms) {
   if (ms <= 0) return null;
