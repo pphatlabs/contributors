@@ -1,8 +1,9 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, bestRank, CARD_SIZE, cardSvgPath, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_TABS, README_TEXT, README_TITLE, readmeCode, readmeView, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, AWARDS, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
+import type { MarkdownNode } from "../public/shared.js";
 import type { Account, Period, Role, UserDetail } from "./api";
 import { everyone } from "./board";
 import { cardAlt, cardPath, HEIGHT, WIDTH } from "./card";
@@ -378,7 +379,7 @@ ${badges.length > 0 && html`<section class="card"><div class="card-top"><h2>Achi
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
 <section class="card words"><h2>${text.about.heading}</h2>${text.about.text.map((line) => html`<p>${line}</p>`)}</section>
 ${user.nearby.users.length > 0 && html`<section class="card near"><div class="card-top"><h2>${text.nearby}</h2><p class="note">Contributions in the past year</p></div><ul>${user.nearby.users.map((other) => html`<li><a href="${userPath(other.login)}">${avatar(other.avatar_url, 36)}<span><b>${other.name ?? other.login}</b><small>Rank ${number(other.rank)} · ${number(other.count)}</small></span></a></li>`)}</ul></section>`}
-<section class="card readme"><h2>${README_TITLE}</h2><p class="note">${README_TEXT}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div><p class="label">${README_TABS.preview}</p>${readmePreview(user)}</section>
+<section class="card readme"><h2>${README_TITLE}</h2><p class="note">${README_TEXT}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div><p class="label">${README_TABS.preview}</p><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div><p class="note limits">${README_LIMITS}</p></section>
 <p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p></div></div>`,
 	};
 }
@@ -474,8 +475,11 @@ ${entries.map(({ path, at }) => html`<url><loc>${origin + path}</loc>${at && htm
 	return { xml, modified: modified || undefined };
 }
 
-/** The README as GitHub draws it, from the same words as its code. Not headings, so that the page keeps its own outline. */
-function readmePreview(user: UserDetail) {
-	const { greeting, about, facts, repos, contact } = readmeView(user);
-	return html`<div class="doc"><p class="h1">${greeting}</p><p class="h2">${about.heading}</p><p${about.missing ? raw(' class="missing"') : ""}>${about.text}</p>${facts.length > 0 && html`<ul>${facts.map((fact) => html`<li>${fact}</li>`)}</ul>`}<a class="preview" href="${userPath(user.login)}" aria-label="Your card">${(["dark", "light"] as const).map((theme) => html`<img class="${theme}" src="${cardSvgPath(user.login, theme)}" alt="Your card in ${theme} mode" width="${CARD_SIZE.width}" height="${CARD_SIZE.height}" loading="lazy">`)}</a>${repos.list.length > 0 && html`<p class="h2">${repos.heading}</p><ul>${repos.list.map((repo) => html`<li><a href="${repo.url}" rel="noopener"><b>${repo.name}</b></a>${repo.description && `: ${repo.description}`} · ${repo.about}</li>`)}</ul>`}<p class="h2">${contact.heading}</p><p class="links">${contact.links.map((link, i) => html`${i > 0 && " · "}<a href="${link.url}" rel="noopener nofollow ugc">${link.label}</a>`)}</p></div>`;
+/** The README as GitHub draws it, from its own code. Its tags and attributes come from markdownView, so only the text needs escaping. */
+function drawMarkdown(nodes: MarkdownNode[]): unknown {
+	return nodes.map((node) => {
+		if (typeof node === "string") return node;
+		const start = html`${raw(`<${node.tag}`)}${Object.entries(node.props).map(([name, value]) => html` ${raw(name)}="${value}"`)}>`;
+		return ["br", "hr", "img"].includes(node.tag) ? start : html`${start}${drawMarkdown(node.children)}${raw(`</${node.tag}>`)}`;
+	});
 }

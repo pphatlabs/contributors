@@ -1,10 +1,11 @@
 import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
-import { CARD_SIZE, cardSvgPath, levelText, listPath, medalCount, missingUser, number, plural, README_TABS, README_TEXT, README_TITLE, readmeCode, readmeView, SITE, userPath, userView } from "./shared.js";
+import { levelText, listPath, markdownView, medalCount, missingUser, number, plural, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, SITE, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
+ * @import { MarkdownNode } from "./shared.js"
  * @import { Child, IconName, OpenAdd, Page } from "./dom.js"
  */
 
@@ -101,27 +102,63 @@ export async function profile(login, openAdd) {
   };
 }
 
-/** The card for someone's GitHub profile README: what it will look like, and the code to copy. @param {UserDetail} user */
+/** The README for someone's GitHub profile: its code, to edit and copy, and what it will look like. @param {UserDetail} user */
 function readme(user) {
-  const code = h("code", {}, readmeCode(user));
-  const box = h("pre", { tabindex: 0, "aria-label": "Code for your README" }, code);
+  const written = readmeCode(user);
+  // Edits stay in this browser, so that a reload or a link in the preview doesn't lose them.
+  const key = `readme:${user.login}`;
+  const box = h("textarea", { "aria-label": "Code for your README, in Markdown", spellcheck: "false", autocomplete: "off", oninput: edited });
   const label = h("span", { role: "status" }, "Copy");
+  const reset = h("button", { type: "button", class: "btn", onclick: startOver }, "Reset");
+  const doc = h("div", { class: "doc" });
+
+  function show() {
+    // For browsers that can't fit it to its text by themselves, see style.css.
+    box.rows = Math.min(30, box.value.split("\n").length + 1);
+    reset.hidden = box.value === written;
+    label.textContent = "Copy";
+    const drawn = draw(markdownView(box.value));
+    doc.replaceChildren(...(drawn.length ? drawn : [h("p", { class: "missing" }, "Nothing to preview yet.")]));
+  }
+  function edited() {
+    show();
+    try {
+      if (box.value === written) localStorage.removeItem(key);
+      else localStorage.setItem(key, box.value);
+    } catch {
+      // Storage can be off or full. The edits then last until the page closes.
+    }
+  }
+  function startOver() {
+    if (!confirm("Reset the README? Your edits will be lost.")) return;
+    box.value = written;
+    edited();
+    box.focus();
+  }
   async function copy() {
     try {
-      await navigator.clipboard.writeText(code.textContent ?? "");
+      await navigator.clipboard.writeText(box.value);
       label.textContent = "Copied";
     } catch {
       // Not allowed: select it, so that the keys work.
-      getSelection()?.selectAllChildren(code);
+      box.select();
       label.textContent = "Press Ctrl+C";
     }
   }
+
+  box.value = written;
+  try {
+    box.value = localStorage.getItem(key) ?? written;
+  } catch {
+    // Storage is off.
+  }
+  show();
   return h("section", { class: "card readme" },
     h("h2", {}, README_TITLE),
     h("p", { class: "note" }, README_TEXT),
     tabs(README_TITLE, [
-      ["code", README_TABS.code, h("div", { class: "code" }, box, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label))],
-      ["preview", README_TABS.preview, preview(user)],
+      ["code", README_TABS.code, h("div", { class: "code" }, h("div", { class: "tools" }, reset, h("button", { type: "button", class: "btn", onclick: copy }, icon("copy"), label)), box)],
+      ["preview", README_TABS.preview, h("div", {}, doc, h("p", { class: "note limits" }, README_LIMITS))],
     ]));
 }
 
@@ -156,24 +193,9 @@ function tabs(label, items) {
   return [h("div", { class: "pills", role: "tablist", "aria-label": label, onkeydown }, buttons), ...panels];
 }
 
-/** The README as GitHub draws it, from the same words as its code. Not headings, so that the page keeps its own outline. @param {UserDetail} user */
-function preview(user) {
-  const { greeting, about, facts, repos, contact } = readmeView(user);
-  return h("div", { class: "doc" },
-    h("p", { class: "h1" }, greeting),
-    h("p", { class: "h2" }, about.heading),
-    h("p", about.missing ? { class: "missing" } : {}, about.text),
-    facts.length > 0 && h("ul", {}, facts.map((fact) => h("li", {}, fact))),
-    // Both versions, as GitHub has one for each mode. The page's theme shows one of them.
-    h("a", { class: "preview", href: userPath(user.login), "aria-label": "Your card" },
-      /** @type {["dark" | "light", string][]} */ ([["dark", "Your card in dark mode"], ["light", "Your card in light mode"]]).map(([theme, alt]) =>
-        h("img", { class: theme, src: cardSvgPath(user.login, theme), alt, ...CARD_SIZE, loading: "lazy" }))),
-    repos.list.length > 0 && [
-      h("p", { class: "h2" }, repos.heading),
-      h("ul", {}, repos.list.map((repo) => h("li", {}, h("a", { href: repo.url, rel: "noopener" }, h("b", {}, repo.name)), repo.description && `: ${repo.description}`, ` · ${repo.about}`))),
-    ],
-    h("p", { class: "h2" }, contact.heading),
-    h("p", { class: "links" }, contact.links.flatMap((link, i) => [i > 0 && " · ", h("a", { href: link.url, rel: "noopener nofollow ugc" }, link.label)])));
+/** What markdownView gives, as elements. @param {MarkdownNode[]} nodes @returns {(Node | string)[]} */
+function draw(nodes) {
+  return nodes.map((node) => (typeof node === "string" ? node : h(/** @type {keyof HTMLElementTagNameMap} */ (node.tag), node.props, draw(node.children))));
 }
 
 /**
