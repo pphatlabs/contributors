@@ -103,12 +103,13 @@ People sign in with GitHub at `/claim` to show that a profile is theirs. They ca
 
 ## Banned countries
 
-Visitors from the countries in `BANNED_COUNTRIES`, under `vars` in `wrangler.jsonc`, can view everything but can't add an account, neither with the form nor by signing in at `/claim`. The list is empty by default. Write two-letter codes with commas between them, like `"AA,BB"`. A change goes live with the next deploy.
+Visitors from the countries in the secret `BANNED_COUNTRIES` can view everything but can't add an account, neither with the form nor by signing in at `/claim`. Run `pnpm wrangler secret put BANNED_COUNTRIES` and enter two-letter codes with commas between them, like `AA,BB`. It is live at once, without a deploy. Without the secret, nobody is banned: `pnpm wrangler secret delete BANNED_COUNTRIES` lifts every ban.
 
+- It is a secret so that the list isn't in this public repository. Cloudflare doesn't show it again, so to change it, enter the whole list anew.
 - The country is the one Cloudflare gives for the visitor's IP address, so a VPN gets around it. A visitor whose country isn't known can add accounts.
 - It is about where the visitor is, not the location on the GitHub profile: someone elsewhere can still add a person from a banned country.
 - Profiles that are already listed stay. Their owners can still sign in, claim them and leave, but not come back from there.
-- Previews have a list of their own, under `previews`.
+- Previews have a list of their own: `pnpm wrangler preview base-config secret put BANNED_COUNTRIES`. For local work, put it in `.dev.vars`.
 
 ## Staying within D1's free plan
 

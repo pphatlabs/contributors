@@ -1027,7 +1027,7 @@ export const PRIVACY = [
   },
 ];
 
-/** Said to visitors from the countries in BANNED_COUNTRIES, in wrangler.jsonc. */
+/** Said to visitors from the countries in the secret BANNED_COUNTRIES. */
 export const BANNED = "Adding accounts isn’t available in your country. You can still view everything.";
 
 /** @type {Record<string, string>} */

@@ -6,6 +6,8 @@ interface Secrets {
 	/** A GitHub OAuth app. Without both, nobody can claim a profile. */
 	GITHUB_CLIENT_ID?: string;
 	GITHUB_CLIENT_SECRET?: string;
+	/** Visitors from these countries can view everything, but not add an account. Two-letter codes, like "AA,BB". Without it, nobody is banned. */
+	BANNED_COUNTRIES?: string;
 }
 /** Set under "previews" in wrangler.jsonc, so absent on the live site. */
 interface Previews {

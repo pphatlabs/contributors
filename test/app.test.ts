@@ -1093,16 +1093,15 @@ describe("the weekly email", () => {
 
 /** Asks as a visitor from `country`, with ZA and KP banned. */
 async function visiting<T>(country: string | undefined, work: (from: (path: string, init?: RequestInit) => Promise<Response>) => Promise<T>) {
-	const vars = env as { BANNED_COUNTRIES: string };
-	const before = vars.BANNED_COUNTRIES;
-	vars.BANNED_COUNTRIES = "za, KP";
+	const before = env.BANNED_COUNTRIES;
+	env.BANNED_COUNTRIES = "za, KP";
 	try {
 		return await work((path, init) => {
 			forget();
 			return exports.default.fetch(new Request(`https://example.com${path}`, { ...init, cf: { country } } as RequestInit));
 		});
 	} finally {
-		vars.BANNED_COUNTRIES = before;
+		env.BANNED_COUNTRIES = before;
 	}
 }
 
