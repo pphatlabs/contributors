@@ -498,18 +498,19 @@ h1 + .claimed { width: 24px; height: 24px; }
 /* The README, with cards to drag into it in a column to its right, and below it where there is no room. */
 .beside { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 28px; align-items: start; }
 /* It scrolls by itself, so that any card can be dragged to any place in the README, and ends on the screen before the page has scrolled, too. */
-.beside aside { --gutter: 14px; position: sticky; top: 24px; max-height: calc(100dvh - 124px); margin-right: calc(-1 * var(--gutter)); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 66px 40px; scrollbar-gutter: stable; }
+.beside aside:not(.library) { position: sticky; top: 24px; max-height: calc(100dvh - 124px); }
+:is(.beside aside:not(.library), .shelf) { --gutter: 14px; margin-right: calc(-1 * var(--gutter)); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 66px 40px; scrollbar-gutter: stable; }
 /* A slim bar beside the cards, without the arrows and the track that Windows has. Browsers that can't do that have a thin one. */
-.beside aside::-webkit-scrollbar { width: var(--gutter); }
-.beside aside::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 7px; background: rgb(var(--ink) / 0.16) content-box; }
-.beside aside:hover::-webkit-scrollbar-thumb { background-color: rgb(var(--ink) / 0.28); }
-.beside aside::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: rgb(var(--ink) / 0.45); }
-@supports not selector(::-webkit-scrollbar) { .beside aside { scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.28) transparent; } }
+:is(.beside aside:not(.library), .shelf)::-webkit-scrollbar { width: var(--gutter); }
+:is(.beside aside:not(.library), .shelf)::-webkit-scrollbar-thumb { border: 4px solid transparent; border-radius: 7px; background: rgb(var(--ink) / 0.16) content-box; }
+:is(.beside aside:not(.library), .shelf):hover::-webkit-scrollbar-thumb { background-color: rgb(var(--ink) / 0.28); }
+:is(.beside aside:not(.library), .shelf)::-webkit-scrollbar-thumb:is(:hover, :active) { background-color: rgb(var(--ink) / 0.45); }
+@supports not selector(::-webkit-scrollbar) { :is(.beside aside:not(.library), .shelf) { scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.28) transparent; } }
 /* While there is more below, the cards fade out there, but the bar doesn't. */
 @property --fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @keyframes fade-out { from, 92% { --fade: 48px; } to { --fade: 0px; } }
 @supports (animation-timeline: scroll()) {
-  .beside aside { mask: linear-gradient(#000 calc(100% - var(--fade)), transparent) 0 0 / calc(100% - var(--gutter)) 100% no-repeat, linear-gradient(#000, #000) 100% 0 / var(--gutter) 100% no-repeat; animation: fade-out linear both; animation-timeline: scroll(self); }
+  :is(.beside aside:not(.library), .shelf) { mask: linear-gradient(#000 calc(100% - var(--fade)), transparent) 0 0 / calc(100% - var(--gutter)) 100% no-repeat, linear-gradient(#000, #000) 100% 0 / var(--gutter) 100% no-repeat; animation: fade-out linear both; animation-timeline: scroll(self); }
 }
 .beside details + details { margin-top: 10px; }
 /* It stays above its cards. Behind its round corners is the page. */
@@ -573,7 +574,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 /* Easier to hit with a finger than it looks. */
 @media (pointer: coarse) { .add::after { content: ""; position: absolute; inset: -9px; } }
 /* Where a card that is dragged would go: a line between two parts, or around the row it would join. */
-.drop { position: absolute; z-index: 1; left: 12px; right: 12px; height: 3px; margin-top: -1.5px; border-radius: 3px; background: var(--accent); pointer-events: none; }
+.drop { position: absolute; z-index: 1; height: 3px; margin-top: -1.5px; border-radius: 3px; background: var(--accent); pointer-events: none; }
 .drop.row { margin: 0; border-radius: 18px; background: rgb(85 207 255 / 0.12); box-shadow: 0 0 0 2px var(--accent); }
 /* A small card in the README. */
 .readme .mini { display: inline-block; max-width: 100%; vertical-align: top; }
@@ -582,7 +583,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 [data-theme="light"] .readme .mini .light { display: block; }
 @media (width < 960px) {
   .beside { grid-template-columns: minmax(0, 1fr); }
-  .beside aside { position: static; max-height: none; margin-right: 0; overflow: visible; mask: none; animation: none; }
+  :is(.beside aside:not(.library), .shelf) { position: static; max-height: none; margin-right: 0; overflow: visible; mask: none; animation: none; }
   .beside summary { position: static; }
   .beside summary::before { content: none; }
   .stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
@@ -635,7 +636,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .editor .head button:focus-visible { outline-offset: -2px; }
 .switch { display: flex; border-radius: 8px; background: rgb(var(--ink) / 0.06); }
 .switch button { min-height: calc(var(--target) - 4px); padding: 0 12px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--muted); font-size: 13px; font-weight: 500; }
-.switch [aria-selected="true"] { border-color: rgb(var(--ink) / 0.22); background: var(--card); color: var(--text); }
+.switch [aria-pressed="true"] { border-color: rgb(var(--ink) / 0.22); background: var(--card); color: var(--text); }
 .format { display: flex; flex: 1; justify-content: flex-end; }
 .format span { display: flex; flex: none; }
 .format span + span { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--line); }
@@ -661,12 +662,57 @@ h1 + .claimed { width: 24px; height: 24px; }
 .lines .md-strong { color: var(--text); }
 .lines .md-quiet { color: var(--faint); }
 .editor .doc { border-radius: 0; box-shadow: none; }
-.editor .limits { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); background: var(--card); }
+/* What is saved, how long it is, and what the preview leaves out. */
+.editor .foot { display: flex; flex-wrap: wrap; gap: 2px 18px; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--card); color: var(--muted); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.editor .limits { margin: 0 0 0 auto; }
+.saved::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #4cc987; }
+.saved.bad { color: var(--bad); }
+.saved.bad::before { background: var(--bad); }
+.sheet:focus-visible { outline-offset: -2px; }
+/* What the library has: a tab for each kind, with how many there are. */
+.tabs { display: flex; gap: 2px; padding: 4px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.tabs button { flex: 1 1 auto; min-width: 0; padding: 8px 4px 7px; border: 0; border-radius: 12px; background: none; color: var(--muted); font: inherit; cursor: pointer; transition: background-color 150ms ease; }
+.tabs button:focus-visible { outline-offset: -2px; }
+.tabs [aria-selected="true"] { background: rgb(var(--ink) / 0.1); color: var(--text); }
+.tab { display: grid; justify-items: center; gap: 3px; font-size: 11.5px; line-height: 15px; }
+.tab small { color: var(--faint); font-size: 11px; line-height: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tab .icon { width: 17px; height: 17px; color: inherit; }
+.tabs [aria-selected="true"] .icon { color: var(--accent); }
+.shelf { margin-top: 12px; }
 @media (max-width: 760px) { .format { order: 1; flex-basis: 100%; justify-content: space-between; } .format span + span { margin-left: 0; } .editor .text { --gutter: 40px; } .editor .text > * { padding-right: 10px; } .lines div::before { width: calc(var(--gutter) - 12px); } .editor .doc { padding: 16px; } }
 /* Safari on phones zooms in on smaller text. */
 @media (pointer: coarse) { .editor .text { font-size: 16px; line-height: 24px; } .lines div { min-height: 24px; } .lines div::before { font-size: 12px; } }
 /* There the text in the box shows after all. */
 @media (forced-colors: active) { .lines span { visibility: hidden; } .lines { color: Canvas; forced-color-adjust: none; } .lines div::before { color: CanvasText; } }
+/* Both beside each other need a wide window, as in public/readme.js. */
+@media (width < 1200px) { .switch .split { display: none; } }
+/* With room, the page is a workspace as large as the window. Its parts scroll, and the page doesn't. The footer is on every other page. */
+@media (width >= 960px) {
+  body:has(.studio) { height: 100dvh; padding: 12px 16px 16px; }
+  body:has(.studio) > footer { display: none; }
+  main:has(> .studio) { display: flex; flex-direction: column; min-height: 0; max-width: none; margin: 0; }
+  .back:has(+ .studio) { flex: none; margin: 0; padding: 0 4px; }
+  .studio { flex: 1; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: minmax(0, 1fr); gap: 20px; align-items: stretch; min-height: 0; padding-right: 6px; }
+  .studio .readme { display: flex; flex-direction: column; min-height: 0; max-width: none; overflow: auto; }
+  .studio .readme:has(.editor) { overflow: visible; }
+  .studio h1 { flex: none; padding: 0 4px; font-size: 22px; line-height: 30px; }
+  .studio .readme > .note:not(.limits) { flex: none; max-width: none; margin: 0; padding: 0 4px; font-size: 13px; line-height: 20px; }
+  .studio .editor { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: 12px; }
+  .studio :is(.head, .foot) { flex: none; }
+  .panes { display: grid; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
+  [data-view="split"] .panes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-view="split"] .sheet { border-left: 1px solid rgb(var(--ink) / 0.1); }
+  .panes > * { min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.24) transparent; }
+  .studio .editor .text { max-height: none; }
+  .sheet { overflow: auto; background: var(--card); }
+  .sheet .doc { max-width: 900px; margin-inline: auto; }
+  .studio aside:not(.library) { position: static; max-height: none; }
+  .library { display: flex; flex-direction: column; min-height: 0; }
+  .library .tabs { flex: none; }
+  .library > [role="tabpanel"] { flex: 1; min-height: 0; }
+  .shelf { height: calc(100% - 12px); }
+}
+@media (960px <= width < 1360px) { .format { order: 1; flex-basis: 100%; justify-content: flex-start; } }
 .updated { margin-top: 20px; color: var(--faint); font-size: 12.5px; text-align: center; }
 
 dialog { width: min(420px, calc(100vw - 32px)); margin: auto; padding: 24px; border: 0; border-radius: 24px; background: var(--card); box-shadow: 0 24px 60px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--line); color: var(--text); }
@@ -685,7 +731,7 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .btn.primary:hover { background: var(--strong-hover); }
   .btn.danger:hover { background: rgb(255 154 144 / 0.22); }
   .settings summary:hover { color: var(--text); }
-  .beside summary:hover, .templates button:hover { background: var(--raised); }
+  .beside summary:hover, .templates button:hover, .tabs button:hover { background: var(--raised); }
   .badge:hover { background: var(--raised); }
   .format button:hover { background: rgb(var(--ink) / 0.1); }
   .format button:hover .icon, .editor .btn:hover .icon { color: var(--text); transform: none; }

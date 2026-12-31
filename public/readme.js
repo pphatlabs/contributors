@@ -1,6 +1,6 @@
 import { ask, badgeCard, h, icon } from "./dom.js";
 import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
-import { badgesOf, cardCode, isCardRow, markdownView, PROFILE_CARDS, profileCardPath, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
+import { badgesOf, cardCode, isCardRow, markdownView, plural, PROFILE_CARDS, profileCardPath, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -10,8 +10,10 @@ import { badgesOf, cardCode, isCardRow, markdownView, PROFILE_CARDS, profileCard
  * @typedef {{ line: number, join: boolean, top: number, bottom: number }} Place Where a card would go, and where that is on the screen.
  */
 
-/** Which tab has the code. */
-const EDIT = 1;
+/** The code, the preview, or both beside each other. @typedef {"edit" | "split" | "preview"} View */
+const VIEWS = /** @type {View[]} */ (["edit", "split", "preview"]);
+/** Where there is room for both, as in public/style.css. */
+const ROOMY = matchMedia("(width >= 1200px)");
 
 /** The README for someone's GitHub profile, in an editor like GitHub's: what it will look like, and its code, to edit and copy. Beside it are cards to drag into it. @param {UserDetail} user */
 export function readme(user) {
@@ -25,6 +27,10 @@ export function readme(user) {
   const label = h("span", { role: "status" }, "Copy");
   const reset = h("button", { type: "button", class: "btn", onclick: startOver }, "Reset");
   const doc = h("div", { class: "doc" });
+  // The one in the footer isn't there on a wide window. The cards follow it, too.
+  const theme = h("button", { type: "button", class: "btn theme", "data-theme-toggle": "", "aria-label": "Switch between light and dark", title: "Light or dark" }, h("span", { class: "sun" }, icon("sun")), h("span", { class: "moon" }, icon("moon")));
+  const saved = h("span", { class: "saved", role: "status" });
+  const size = h("span");
   const command = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl+";
   const format = h("div", { class: "format", role: "group", "aria-label": "Formatting" }, FORMATS.map((group) =>
     h("span", {}, group.map(({ id, name, icon: picture, key }) =>
@@ -34,10 +40,12 @@ export function readme(user) {
   const mark = h("i", { class: "drop", hidden: true });
   /** @type {Card | null} */
   let dragged = null;
-  let front = 0;
+  let view = /** @type {View} */ (ROOMY.matches ? "split" : "preview");
   /** What the preview is made of, and the line that each part starts on. */
   let parts = /** @type {MarkdownNode[]} */ ([]);
   let starts = /** @type {number[]} */ ([]);
+  /** What each part was drawn as, to keep those that didn't change: new pictures would flicker with every letter. @type {[key: string, node: Node | string][]} */
+  let drawn = [];
 
   /** @param {{ id: string, label: string }} about @param {string} [code] @returns {Card} */
   const cardOf = ({ id, label: name }, code = smallCardCode(user.login, { id, label: name })) => {
@@ -60,7 +68,7 @@ export function readme(user) {
   });
   /** @param {Card} card */
   const drags = (card) => ({ draggable: "true", ondragstart: (/** @type {DragEvent} */ event) => drag(event, card), ondragend: stop });
-  // Only the first is open at first. The counts say what is in the README without opening them.
+  // Only the first shows at first. The counts say what is in the README without opening them.
   const groups = [
     { name: "Profile cards", sign: icon("idcard"), cards: big, count: h("small"), list: h("ul", { class: "whole" }, whole.map(({ one, card }) => h("li", drags(card),
       /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => h("img", { class: theme, src: profileCardPath(user.login, one, theme), alt: "", ...one.size, loading: "lazy", draggable: "false" })),
@@ -88,10 +96,14 @@ export function readme(user) {
     while (end > starts[i] + 1 && !written[end - 1].trim()) end--;
     return end;
   }
-  /** Between two parts, as a card within one would break it, or in a row of cards. @param {number} y @returns {Place} */
-  function placeAt(y) {
+  /** Whether the pointer is over the code, and not the preview. @param {DragEvent} event */
+  const overCode = ({ clientX }) => view === "edit" || (view === "split" && clientX < right.getBoundingClientRect().left);
+  /** Between two parts, as a card within one would break it, or in a row of cards. @param {DragEvent} event @returns {Place} */
+  function placeAt(event) {
+    const y = event.clientY;
+    const code = overCode(event);
     const spots = parts.map((_, i) => {
-      if (front !== EDIT) return doc.children[i].getBoundingClientRect();
+      if (!code) return doc.children[i].getBoundingClientRect();
       return { top: lines.children[starts[i]].getBoundingClientRect().top, bottom: lines.children[endOf(i) - 1].getBoundingClientRect().bottom };
     });
     const over = spots.findIndex(({ top, bottom }, i) => y >= top && y <= bottom && dragged && !big.includes(dragged) && isCardRow(parts[i]));
@@ -107,10 +119,14 @@ export function readme(user) {
   function ondragover(event) {
     if (!dragged) return;
     event.preventDefault();
-    const { join, top, bottom } = placeAt(event.clientY);
+    const { join, top, bottom } = placeAt(event);
     const frame = editor.getBoundingClientRect();
+    const pane = (overCode(event) ? text : right).getBoundingClientRect();
     mark.className = join ? "drop row" : "drop";
-    mark.style.top = `${top - frame.top}px`;
+    // A place that is scrolled out of view is marked at the edge.
+    mark.style.top = `${(join ? top : Math.min(Math.max(top, pane.top + 3), pane.bottom - 3)) - frame.top}px`;
+    mark.style.left = `${pane.left - frame.left + 12}px`;
+    mark.style.width = `${pane.width - 24}px`;
     mark.style.height = join ? `${bottom - top}px` : "";
     mark.hidden = false;
   }
@@ -122,7 +138,7 @@ export function readme(user) {
   function ondrop(event) {
     if (!dragged) return;
     event.preventDefault();
-    const { line, join } = placeAt(event.clientY);
+    const { line, join } = placeAt(event);
     change(withCard(box.value, dragged.code, line, join));
     stop();
   }
@@ -157,7 +173,7 @@ export function readme(user) {
   /** @param {string} next @param {boolean} [top] Puts the cursor at the start, not after what changed. */
   function change(next, top = false) {
     if (next === box.value) return;
-    if (front === EDIT) return apply({ ...changeTo(box.value, next), ...(top && { start: 0, end: 0 }) });
+    if (view !== "preview") return apply({ ...changeTo(box.value, next), ...(top && { start: 0, end: 0 }) });
     box.value = next;
     edited();
   }
@@ -175,12 +191,38 @@ export function readme(user) {
     lines.replaceChildren(...colorText(box.value).map((line) => h("div", {}, line.map(([kind, part]) => (kind ? h("span", { class: `md-${kind}` }, part) : part)))));
     starts = [];
     parts = markdownView(box.value, 0, starts);
-    const drawn = draw(parts);
-    doc.replaceChildren(...(drawn.length ? drawn : [h("p", { class: "missing" }, "Nothing to preview yet.")]));
+    const before = drawn;
+    drawn = parts.map((part) => {
+      const key = JSON.stringify(part);
+      const same = before.findIndex((one) => one[0] === key);
+      return same < 0 ? [key, draw([part])[0]] : before.splice(same, 1)[0];
+    });
+    doc.replaceChildren(...(drawn.length ? drawn.map(([, node]) => node) : [h("p", { class: "missing" }, "Nothing to preview yet.")]));
+    const words = box.value.match(/\S+/g)?.length ?? 0;
+    size.textContent = `${plural(box.value.split("\n").length, "line")} · ${plural(words, "word")}`;
+  }
+  /** Shows the part of the preview that the cursor is in, beside the code. */
+  function reveal() {
+    if (view !== "split" || !starts.length) return;
+    const line = box.value.slice(0, box.selectionEnd).split("\n").length - 1;
+    const part = doc.children[Math.max(0, starts.findLastIndex((start) => start <= line))];
+    if (!part) return;
+    const [spot, pane] = [part.getBoundingClientRect(), right.getBoundingClientRect()];
+    if (spot.top < pane.top + 16) right.scrollTop -= pane.top + 16 - spot.top;
+    else if (spot.bottom > pane.bottom - 16) right.scrollTop += Math.min(spot.bottom - pane.bottom + 16, spot.top - pane.top - 16);
+  }
+  /** @param {View} next */
+  function look(next) {
+    view = next;
+    editor.dataset.view = next;
+    for (const [i, button] of views.entries()) button.setAttribute("aria-pressed", String(VIEWS[i] === next));
+    text.hidden = next === "preview";
+    format.hidden = next === "preview";
+    right.hidden = next === "edit";
   }
   /** Scrolls to the cursor. The browser does that before the lines have grown, so at the end it stops short. */
   function follow() {
-    if (front !== EDIT) return;
+    if (view === "preview") return;
     const before = box.value.slice(0, box.selectionEnd).split("\n");
     const line = lines.children[before.length - 1];
     let left = before[before.length - 1].length;
@@ -196,19 +238,27 @@ export function readme(user) {
       }
       left -= length;
     }
-    const view = text.getBoundingClientRect();
-    if (spot.bottom + 10 > view.bottom) text.scrollTop += spot.bottom + 10 - view.bottom;
-    else if (spot.top - 10 < view.top) text.scrollTop -= view.top - spot.top + 10;
+    const pane = text.getBoundingClientRect();
+    if (spot.bottom + 10 > pane.bottom) text.scrollTop += spot.bottom + 10 - pane.bottom;
+    else if (spot.top - 10 < pane.top) text.scrollTop -= pane.top - spot.top + 10;
   }
   function edited() {
     show();
     follow();
+    reveal();
     try {
       if (box.value === written) localStorage.removeItem(key);
       else localStorage.setItem(key, box.value);
+      keep(true);
     } catch {
       // Storage can be off or full. The edits then last until the page closes.
+      keep(false);
     }
+  }
+  /** Says where the edits are. @param {boolean} stored */
+  function keep(stored) {
+    saved.textContent = box.value === written ? "No edits yet" : stored ? "Saved in this browser" : "Not saved: this browser’s storage is off or full";
+    saved.classList.toggle("bad", !stored && box.value !== written);
   }
   /** @param {Edit} edit */
   function apply({ from, to, insert, start, end }) {
@@ -246,7 +296,7 @@ export function readme(user) {
       label.textContent = "Copied";
     } catch {
       // Not allowed: select it, so that the keys work. It can't be while the preview is in front.
-      open(EDIT);
+      if (view === "preview") look("edit");
       box.focus({ preventScroll: true });
       box.select();
       label.textContent = "Press Ctrl+C";
@@ -261,13 +311,9 @@ export function readme(user) {
     // Storage is off.
   }
   show();
-  const { list, panels, open } = tabs(README_TITLE, [
-    ["preview", README_TABS.preview, h("div", {}, doc, h("p", { class: "note limits" }, README_LIMITS))],
-    ["edit", README_TABS.edit, text],
-  ], (at) => {
-    front = at;
-    format.hidden = at !== EDIT;
-  });
+  keep(true);
+  const right = h("div", { class: "sheet", tabindex: "0", role: "region", "aria-label": README_TABS.preview }, doc);
+  const views = VIEWS.map((one) => h("button", { type: "button", class: one, onclick: () => look(one) }, README_TABS[one]));
   // A card that is in the preview can be moved.
   doc.addEventListener("dragstart", (event) => {
     const id = /** @type {Element} */ (event.target).closest?.("[data-card]")?.getAttribute("data-card");
@@ -276,25 +322,34 @@ export function readme(user) {
   });
   doc.addEventListener("dragend", stop);
   const editor = h("div", { class: "editor", ondragover, ondragleave, ondrop },
-    h("div", { class: "head" }, list, format, h("div", { class: "tools" }, reset, h("button", { type: "button", class: "btn primary", onclick: copy }, icon("copy"), label))),
-    panels,
+    h("div", { class: "head" },
+      h("div", { class: "switch", role: "group", "aria-label": "View" }, views),
+      format,
+      h("div", { class: "tools" }, theme, reset, h("button", { type: "button", class: "btn primary", onclick: copy }, icon("copy"), label))),
+    h("div", { class: "panes" }, text, right),
+    h("div", { class: "foot" }, saved, size, h("span", { class: "limits" }, README_LIMITS)),
     mark);
-  return h("div", { class: "beside" },
+  look(view);
+  // Both don't fit in a window that got narrow.
+  ROOMY.addEventListener("change", () => {
+    if (!ROOMY.matches && view === "split") look("preview");
+  });
+  const shown = groups.filter(({ list }) => list.childElementCount > 0);
+  const library = tabs("Cards for your README", shown.map(({ name, sign, count, list }) => [name.toLowerCase().replace(" ", "-"), h("span", { class: "tab" }, sign, h("b", {}, name.replace("Profile cards", "Cards")), count), h("div", { class: "shelf" }, list)]));
+  return h("div", { class: "beside studio" },
     h("section", { class: "readme" },
       h("h1", {}, README_TITLE),
       h("p", { class: "note" }, README_TEXT),
       editor),
-    h("aside", { "aria-label": "Cards for your README" },
-      groups.filter(({ list }) => list.childElementCount > 0).map(({ name, sign, count, list }, i) => h("details", { open: i === 0 }, h("summary", {}, sign, h("h2", {}, name), count), list))));
+    h("aside", { class: "library", "aria-label": "Cards for your README" }, library.list, library.panels));
 }
 
 /**
  * Tabs, with the first one open. The arrow keys, Home and End move between them, and Tab goes on to what is open.
  * @param {string} label
- * @param {[id: string, name: string, content: HTMLElement][]} items
- * @param {(at: number) => void} opened
+ * @param {[id: string, name: HTMLElement, content: HTMLElement][]} items
  */
-function tabs(label, items, opened) {
+function tabs(label, items) {
   const panels = items.map(([id, , content]) => h("div", { id: `panel-${id}`, role: "tabpanel", "aria-labelledby": `tab-${id}` }, content));
   const buttons = items.map(([id, name], i) => h("button", { type: "button", id: `tab-${id}`, role: "tab", "aria-controls": `panel-${id}`, onclick: () => open(i) }, name));
   /** @param {number} at */
@@ -304,7 +359,6 @@ function tabs(label, items, opened) {
       button.tabIndex = i === at ? 0 : -1;
       panels[i].hidden = i !== at;
     });
-    opened(at);
   }
   /** @param {KeyboardEvent} event */
   function onkeydown(event) {
@@ -318,7 +372,7 @@ function tabs(label, items, opened) {
     buttons[to].focus();
   }
   open(0);
-  return { list: h("div", { class: "switch", role: "tablist", "aria-label": label, onkeydown }, buttons), panels, open };
+  return { list: h("div", { class: "tabs", role: "tablist", "aria-label": label, onkeydown }, buttons), panels };
 }
 
 /** What markdownView gives, as elements. @param {MarkdownNode[]} nodes @returns {(Node | string)[]} */

@@ -212,18 +212,18 @@ export const medalCount = (badges) =>
 
 export const HOME = "https://topcontributor.dev";
 
-export const README_TITLE = "README for your profile";
+export const README_TITLE = "README studio";
 /** Where it is in the breadcrumb, after the leaderboard and the profile. */
 export const README_CRUMB = "README";
 /** The button on a profile that leads to it. */
 export const README_BUTTON = "Generate README";
-export const README_TEXT = "This is how it will look on GitHub. Edit it to make it your own, then copy it into your profile README. The card updates by itself, follows GitHub’s light or dark mode, and links to your profile here.";
+export const README_TEXT = "Add cards, make the text your own, then copy it into your profile README. The cards update by themselves and follow GitHub’s light or dark mode.";
 /** @param {string} login */
 export const readmePath = (login) => `${userPath(login)}/readme`;
 /** What its page is called. It has no path of its own, as search engines should list the profile instead. @param {UserDetail} user */
 export const readmePageView = ({ name, login }) => ({ title: `README for ${name ?? login} (@${login})`, description: `A GitHub profile README for @${login}, to edit, preview and copy.` });
-/** What it looks like, and its code. Tabs in the browser, one under the other without scripts, where the code can only be read. */
-export const README_TABS = { preview: "Preview", edit: "Edit", code: "Markdown" };
+/** What it looks like, and its code. In the browser one of them shows, or both beside each other. Without scripts one is under the other, and the code can only be read. */
+export const README_TABS = { edit: "Edit", split: "Split", preview: "Preview", code: "Markdown" };
 /** What the preview, drawn by markdownView, leaves out. */
 export const README_LIMITS = "Tables, HTML and images from other sites only show on GitHub.";
 /** In place of a bio, for them to replace. */

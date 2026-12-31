@@ -1485,11 +1485,11 @@ describe("badges for READMEs", () => {
 		// It has a page of its own, which a button on the profile leads to.
 		const profile = await (await send("/users/ann")).text();
 		expect(profile).toContain('<a class="btn outline generate" href="/users/ann/readme">Generate README</a>');
-		expect(profile).not.toContain("README for your profile");
+		expect(profile).not.toContain("README studio");
 		expect((await send("/users/nobody/readme")).status).toBe(404);
 		expect((await send("/users/ann/readme/")).status).toBe(200);
 		const page = await (await send("/users/ann/readme")).text();
-		expect(page).toContain("<h1>README for your profile</h1>");
+		expect(page).toContain("<h1>README studio</h1>");
 		expect(page).toContain("<title>README for ");
 		expect(page).toContain('<a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
 		// Cards for it are beside it: what they earned, if anything, and their numbers.
