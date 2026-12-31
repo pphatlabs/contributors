@@ -180,7 +180,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 }
 
 export const findUser = (db: D1Database, login: string) =>
-	db.prepare(`SELECT github_id, login FROM users ${byLogin}`).bind(login).first<{ github_id: number; login: string }>();
+	db.prepare(`SELECT github_id, login, website FROM users ${byLogin}`).bind(login).first<{ github_id: number; login: string; website: string | null }>();
 
 const COLUMNS = [
 	"github_id", "node_id", "login", "name", "avatar_url", "bio", "company", "location", "website", "followers", "repos", "joined_at",

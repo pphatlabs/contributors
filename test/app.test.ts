@@ -4,6 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { FAQ, PRIVACY } from "../public/shared.js";
 import { forget } from "../src/board";
 import { forgetFeed } from "../src/feed";
+import { isPublic } from "../src/icon";
 import worker from "../src/index";
 import { parseEmail } from "../src/subscribers";
 import { parseLogin } from "../src/users";
@@ -1345,6 +1346,66 @@ describe("pictures of profiles", () => {
 		await refresh(5);
 		expect(await kept()).toEqual(["2"]);
 		expect((await picture("ann")).status).toBe(302);
+	});
+});
+
+describe("icons of websites", () => {
+	const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10, 1, 2, 3, 4]);
+	let visits: string[] = [];
+	/** Someone with this website, and what is at each address of the web. */
+	const withSite = async (login: string, websiteUrl: string, web: Record<string, () => Response>) => {
+		visits = [];
+		accounts = [{ id: 1, login, days: [1], extra: { websiteUrl } }];
+		await submit(login);
+		vi.mocked(fetch).mockImplementation(async (url) => {
+			visits.push(String(url));
+			return web[String(url)]?.() ?? new Response("", { status: 404 });
+		});
+		return send(`/users/${login}/website-icon`);
+	};
+	const page = (head: string) => () => new Response(`<html><head>${head}</head></html>`, { headers: { "Content-Type": "text/html" } });
+
+	it("gets the best icon the page names, once", async () => {
+		const response = await withSite("ann", "one.example.com/me", {
+			"https://one.example.com/me": () => new Response(null, { status: 301, headers: { Location: "https://www.one.example.com/en/" } }),
+			"https://www.one.example.com/en/": page('<link rel="icon" sizes="16x16" href="/16.png"><link rel="shortcut icon" sizes="48x48" href="48.png?a=1&amp;b=2"><link rel="apple-touch-icon" href="/apple.png"><link rel="stylesheet" href="/x.css">'),
+			// The wrong type, as some servers say.
+			"https://www.one.example.com/en/48.png?a=1&b=2": () => new Response(PNG, { headers: { "Content-Type": "text/html" } }),
+		});
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Content-Type")).toBe("image/png");
+		expect(response.headers.get("Content-Security-Policy")).toContain("sandbox");
+		expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG);
+		expect(visits).toHaveLength(3);
+		expect((await send("/users/ann/website-icon")).status).toBe(200);
+		expect(visits).toHaveLength(3);
+	});
+
+	it("falls back to /favicon.ico, and takes only images", async () => {
+		const svg = '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>';
+		const found = await withSite("ann", "https://two.example.com", {
+			"https://two.example.com/": page('<link rel="icon" href="/page.svg">'),
+			"https://two.example.com/page.svg": () => new Response("<html><script>1</script></html>", { headers: { "Content-Type": "image/svg+xml" } }),
+			"https://two.example.com/favicon.ico": () => new Response(svg),
+		});
+		expect(found.headers.get("Content-Type")).toBe("image/svg+xml");
+		expect(await found.text()).toBe(svg);
+		await env.DB.prepare("DELETE FROM users").run();
+		const big = await withSite("ann", "https://three.example.com", { "https://three.example.com/favicon.ico": () => new Response(new Uint8Array(300 * 1024).fill(0x89)) });
+		expect(big.status).toBe(404);
+		await big.text();
+	});
+
+	it("only asks public websites", async () => {
+		const inside = await withSite("ann", "https://four.example.com", {
+			"https://four.example.com/": () => new Response(null, { status: 302, headers: { Location: "http://169.254.169.254/latest" } }),
+		});
+		expect(inside.status).toBe(404);
+		await inside.text();
+		expect(visits).toEqual(["https://four.example.com/", "https://four.example.com/favicon.ico"]);
+		for (const bad of ["http://127.0.0.1", "http://[::1]", "http://localhost", "http://2130706433", "https://a.example.com:8443", "https://me@a.example.com", "http://db.internal", "ftp://a.example.com"]) expect(isPublic(new URL(bad)), bad).toBe(false);
+		expect(isPublic(new URL("https://xn--e1afmkfd.xn--p1ai"))).toBe(true);
+		expect((await send("/users/nobody/website-icon")).status).toBe(404);
 	});
 });
 

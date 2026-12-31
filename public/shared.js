@@ -60,6 +60,8 @@ export function avatarUrl(url, size) {
 
 /** @param {string} login */
 export const userPath = (login) => `/users/${encodeURIComponent(login)}`;
+/** The icon of their website, from src/icon.ts. @param {string} login */
+export const siteIconPath = (login) => `${userPath(login)}/website-icon`;
 /** @param {{ period?: Period, country?: string | null, q?: string, page?: number }} list */
 export function listPath({ period = DEFAULT_PERIOD, country, q, page = 1 }) {
   const params = new URLSearchParams();
@@ -815,7 +817,7 @@ export const PRIVACY = [
   {
     heading: "If you are on the leaderboard",
     text: [
-      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge we gave you. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile.",
+      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge we gave you. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile. To show the icon of their website, our server gets it from there and keeps it for a day. The website doesn’t learn who looks at the profile.",
       "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture, badges and rank history too.",
       "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture, badges and rank history here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
       "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",

@@ -130,6 +130,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/subscribers.ts`: subscribing, and sending the weekly email. `src/mail.ts` is what the emails look like.
 - `src/claims.ts`: signing in with GitHub, and what people can do with their own profile. `public/claim.js` is the page.
 - `src/readme.ts`: the card for GitHub profile READMEs.
+- `src/icon.ts`: the icon of someone's website, for the button on their profile. The Worker gets it from the website and the edge cache keeps it for a day.
 - `src/badge.ts`: the smaller badge for READMEs.
 - `src/card.ts`: the picture that a shared link to a profile shows.
 - `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 10 counted down, for Google. `scripts/story.html` draws its pictures and says how.

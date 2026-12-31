@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { levelText, listPath, medalCount, missingUser, number, plural, SITE, userPath, userView } from "./shared.js";
+import { levelText, listPath, medalCount, missingUser, number, plural, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -61,8 +61,8 @@ export async function profile(login, openAdd) {
           h("p", { class: "handle" }, `@${user.login}`),
           user.bio && h("p", { class: "bio" }, user.bio),
           h("p", { class: "actions" },
-            h("a", { class: "btn primary round", href: github, rel: "noopener", "aria-label": "View on GitHub", title: "View on GitHub" }, icon("github")),
-            website && h("a", { class: "btn round", href: website, rel: "noopener nofollow ugc", "aria-label": "Website", title: "Website" }, icon("link"))),
+            h("a", { class: "btn round", href: github, rel: "noopener", "aria-label": "View on GitHub", title: "View on GitHub" }, icon("github")),
+            website && h("a", { class: "btn round", href: website, rel: "noopener nofollow ugc", "aria-label": "Website", title: "Website" }, siteIcon(user.login))),
           h("ul", { class: "facts" },
             facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
             h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
@@ -100,6 +100,15 @@ export async function profile(login, openAdd) {
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };
+}
+
+/** The icon of someone's website. A link stands in until it's there, and stays if there is none. @param {string} login */
+function siteIcon(login) {
+  const link = icon("link");
+  const image = h("img", { class: "site", alt: "", width: 20, height: 20 });
+  image.onload = () => link.replaceWith(image);
+  image.src = siteIconPath(login);
+  return link;
 }
 
 /**

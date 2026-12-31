@@ -12,6 +12,7 @@ import { isCountry } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
 import { saveRanks } from "./history";
+import { siteIcon } from "./icon";
 import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, send, sitemap, userPage } from "./pages";
 import { isTheme, readmeCard } from "./readme";
 import { STORY, story } from "./story";
@@ -107,6 +108,7 @@ app.get("/users/:login/card.svg", async (c) => {
 		"X-Content-Type-Options": "nosniff",
 	});
 });
+app.get("/users/:login/website-icon", (c) => siteIcon(c.env, c.req.param("login"), (work) => c.executionCtx.waitUntil(work)));
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", ["/faq", "/faq/"], (c) => send(c.env.ASSETS, c.req.url, faqPage()));
 app.on("GET", ["/privacy", "/privacy/"], (c) => send(c.env.ASSETS, c.req.url, privacyPage()));
