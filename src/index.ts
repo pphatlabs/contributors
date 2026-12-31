@@ -71,7 +71,7 @@ app.post("/api/users", bodyLimit({ maxSize: 1024 }), async (c) => {
 	try {
 		return c.json({ login: await addUser(c.env, login), added: true }, 201);
 	} catch (error) {
-		if (error instanceof Banned) return c.json({ error: "This account isn’t available." }, 403);
+		if (error instanceof Banned) return c.json({ error: "This account can’t be added." }, 403);
 		if (error instanceof Removed) return c.json({ error: `${login} asked not to be on the leaderboard.` }, 403);
 		if (error instanceof NotFound) return c.json({ error: `GitHub has no user called ${login}. Organizations can't be added.` }, 404);
 		console.error(JSON.stringify({ message: "submit failed", login, error: String(error) }));
