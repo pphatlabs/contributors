@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import { avatarUrl, countryName, currentStreak, day, longestStreak, monthsOf, number, PERIODS, plural, userPath } from "../public/shared.js";
+import { everyone } from "./board";
 import { listUsers, profilesOf, type Profile } from "./users";
 
 /**
@@ -24,13 +25,13 @@ const POLICY = [
 	"default-src 'none'",
 	"script-src https://cdn.ampproject.org blob:",
 	"worker-src blob:",
-	"style-src 'unsafe-inline' https://cdn.ampproject.org",
-	"font-src 'self'",
-	"img-src 'self' data: https://avatars.githubusercontent.com",
+	"style-src 'unsafe-inline' https://cdn.ampproject.org https://fonts.googleapis.com",
+	"font-src 'self' https://cdn.ampproject.org https://fonts.gstatic.com",
+	"img-src 'self' data: https://avatars.githubusercontent.com https://cdn.ampproject.org",
 	"connect-src 'self' https://cdn.ampproject.org",
 	"form-action 'none'",
 	"base-uri 'none'",
-	"frame-ancestors 'self' https://*.google.com https://*.ampproject.org https://*.cdn.ampproject.org",
+	"frame-ancestors 'self' https://google.com https://*.google.com https://*.ampproject.org https://*.cdn.ampproject.org",
 ].join("; ");
 
 /** Word for word as AMP wants it. */
@@ -202,15 +203,16 @@ const rolling = (count: number, name: string) => html`<p class="${name} roll ${c
 )}</p>`;
 
 /** A page of the story. The background is the site's own picture, or a person's photo. */
-const layers = (content: unknown, avatar?: string) => html`<amp-story-grid-layer template="fill"><div class="back">${
+const layers = (content: unknown, avatar?: string, label = TITLE) => html`<amp-story-grid-layer template="fill"><div class="back" aria-hidden="true">${
 	avatar
-		? html`<div class="drift"><div class="blur"><amp-img src="${avatarUrl(avatar, 32)}" layout="fill" object-fit="cover" alt=""></amp-img></div></div><div class="shade"></div>`
-		: html`<amp-img src="/stories/background.png" layout="fill" object-fit="cover" alt=""></amp-img>`
+		? html`<div class="drift"><div class="blur"><amp-img src="${avatarUrl(avatar, 32)}" layout="fill" object-fit="cover" alt="${label}"></amp-img></div></div><div class="shade"></div>`
+		: html`<amp-img src="/stories/background.png" layout="fill" object-fit="cover" alt="${label}"></amp-img>`
 }</div></amp-story-grid-layer>
 <amp-story-grid-layer template="vertical" class="stage">${content}</amp-story-grid-layer>`;
 
 /** The profile that slides over the page on a swipe up. */
 function panel(user: { rank: number; login: string; name: string | null; avatar_url: string; country: string | null }, profile: Profile, link: string) {
+	const name = user.name ?? user.login;
 	const { counts } = profile.days;
 	const months = monthsOf(profile.days);
 	const most = Math.max(1, ...months.map((month) => month.count));
@@ -218,9 +220,9 @@ function panel(user: { rank: number; login: string; name: string | null; avatar_
 	const place = profile.location || (user.country && countryName(user.country));
 	const facts = [place, profile.company, `On GitHub since ${day(profile.joined_at, { month: "long", year: "numeric" })}`];
 	return html`<amp-story-page-attachment layout="nodisplay" theme="dark" cta-text="See the profile" title="Number ${number(user.rank)} this week"><div class="profile">
-<div class="blur"><amp-img src="${avatarUrl(user.avatar_url, 32)}" layout="fill" object-fit="cover" alt=""></amp-img></div><div class="shade"></div>
+<div class="blur" aria-hidden="true"><amp-img src="${avatarUrl(user.avatar_url, 32)}" layout="fill" object-fit="cover" alt="${name}"></amp-img></div><div class="shade"></div>
 <div class="cards">
-<div class="about"><div class="who"><amp-img src="${avatarUrl(user.avatar_url, 80)}" width="80" height="80" layout="fixed" alt=""></amp-img><div><h2>${user.name ?? user.login}</h2><p>@${user.login}</p></div></div>
+<div class="about"><div class="who"><amp-img src="${avatarUrl(user.avatar_url, 80)}" width="80" height="80" layout="fixed" alt="${name}"></amp-img><div><h2>${name}</h2><p>@${user.login}</p></div></div>
 ${profile.bio?.trim() && html`<p class="bio">${profile.bio.trim()}</p>`}
 <ul class="facts">${facts.filter(Boolean).map((fact) => html`<li>${fact}</li>`)}</ul>
 <div class="stats"><p><b>${number(profile.followers)}</b> ${profile.followers === 1 ? "follower" : "followers"}</p><p><b>${number(profile.repos)}</b> ${profile.repos === 1 ? "public repository" : "public repositories"}</p></div></div>
@@ -242,6 +244,14 @@ export async function story(db: D1Database, origin: string): Promise<Response | 
 		console.error(JSON.stringify({ message: "story profiles not read", error: String(error) }));
 		return new Map<string, Profile>();
 	});
+	const all = await everyone(db);
+	const topLogins = new Set(top.map((user) => user.login));
+	const modified = all.reduce((latest, user) => (topLogins.has(user.login) ? Math.max(latest, user.refreshed_at) : latest), 0) || Date.now();
+	const modifiedDate = new Date(modified);
+	// Monday 00:00 UTC of the week of the latest refresh, so datePublished is always recent and never after dateModified.
+	const published = Date.UTC(modifiedDate.getUTCFullYear(), modifiedDate.getUTCMonth(), modifiedDate.getUTCDate() - ((modifiedDate.getUTCDay() + 6) % 7));
+	const datePublished = new Date(published).toISOString();
+	const dateModified = modifiedDate.toISOString();
 	const countries = list.countries.filter((group) => group.count > 0).slice(0, 3);
 	const url = origin + STORY;
 	const poster = `${origin}/stories/poster.png`;
@@ -252,32 +262,51 @@ export async function story(db: D1Database, origin: string): Promise<Response | 
 		headline: TITLE,
 		description: DESCRIPTION,
 		image: [poster],
+		datePublished,
+		dateModified,
+		url,
 		mainEntityOfPage: url,
 		inLanguage: "en",
 		author: { "@type": "Organization", name: PUBLISHER, url: `${origin}/` },
-		publisher: { "@type": "Organization", name: PUBLISHER, logo: { "@type": "ImageObject", url: logo, width: 192, height: 192 } },
+		publisher: { "@type": "Organization", name: PUBLISHER, url: `${origin}/`, logo: { "@type": "ImageObject", url: logo, width: 192, height: 192 } },
 	};
 	const page = await html`<!doctype html>
 <html amp lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="preconnect" href="https://cdn.ampproject.org">
+<link rel="preload" as="script" href="https://cdn.ampproject.org/v0.js">
+<link rel="preload" as="script" href="https://cdn.ampproject.org/v0/amp-story-1.0.js">
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/instrument-serif-latin-italic.woff2" as="font" type="font/woff2" crossorigin>
 <script async src="https://cdn.ampproject.org/v0.js"></script>
 <script async custom-element="amp-story" src="https://cdn.ampproject.org/v0/amp-story-1.0.js"></script>
 <title>${TITLE}</title>
-<meta name="viewport" content="width=device-width">
 <meta name="description" content="${DESCRIPTION}">
 <meta name="robots" content="max-image-preview:large">
 <link rel="canonical" href="${url}">
-<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon.png" type="image/png" sizes="96x96">
+<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/icons/logo.png">
 <meta property="og:type" content="article">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="${PUBLISHER}">
 <meta property="og:title" content="${TITLE}">
 <meta property="og:description" content="${DESCRIPTION}">
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="${poster}">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="960">
 <meta property="og:image:height" content="1280">
+<meta property="og:image:alt" content="${TITLE}">
+<meta property="article:published_time" content="${datePublished}">
+<meta property="article:modified_time" content="${dateModified}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${TITLE}">
+<meta name="twitter:description" content="${DESCRIPTION}">
+<meta name="twitter:image" content="${poster}">
+<meta name="twitter:image:alt" content="${TITLE}">
 <script type="application/ld+json">${raw(JSON.stringify(about).replace(/</g, "\\u003c"))}</script>
 ${BOILERPLATE}
 ${STYLE}
@@ -294,7 +323,7 @@ ${layers(html`<div class="page ${user.rank === 1 ? "first" : ""}"><div class="ph
 <h2>${user.name ?? user.login}</h2>
 <p>@${user.login}${user.country && ` · ${countryName(user.country)}`}</p>
 ${rolling(user.count, "count")}
-<p>${user.count === 1 ? "contribution" : "contributions"} in the past 7 days</p></div></div>${profile && html`<div class="pill"></div>`}`, user.avatar_url)}
+<p>${user.count === 1 ? "contribution" : "contributions"} in the past 7 days</p></div></div>${profile && html`<div class="pill"></div>`}`, user.avatar_url, user.name ?? user.login)}
 ${profile ? panel(user, profile, link) : html`<amp-story-page-outlink layout="nodisplay"><a href="${link}">See the profile</a></amp-story-page-outlink>`}
 </amp-story-page>
 `)}${countries.length > 1 && html`<amp-story-page id="countries" ${STAY}>
@@ -312,6 +341,7 @@ ${layers(html`<div class="page"><div class="ask glass"><h2>Where do <em>you stan
 			"Content-Type": "text/html; charset=utf-8",
 			"Content-Language": "en",
 			"Cache-Control": "public, max-age=0, must-revalidate",
+			"Last-Modified": modifiedDate.toUTCString(),
 			"Content-Security-Policy": POLICY,
 			"X-Content-Type-Options": "nosniff",
 			"Referrer-Policy": "strict-origin-when-cross-origin",

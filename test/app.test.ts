@@ -861,11 +861,22 @@ describe("pages", () => {
 		// What Google and AMP ask of a story.
 		expect(text).toContain("<html amp");
 		expect(text).toContain(`<link rel="canonical" href="https://example.com${STORY}">`);
+		expect(text).toContain('<link rel="preload" as="script" href="https://cdn.ampproject.org/v0.js">');
+		expect(text).toContain('<link rel="preload" as="script" href="https://cdn.ampproject.org/v0/amp-story-1.0.js">');
 		expect(text).toMatch(/<amp-story standalone [^>]*title="[^"]+" publisher="[^"]+" publisher-logo-src="https:\/\/example\.com\/icons\/logo\.png" poster-portrait-src="https:\/\/example\.com\/stories\/poster\.png">/);
-		expect(JSON.parse(text.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]!).mainEntityOfPage).toBe(`https://example.com${STORY}`);
+		const schema = JSON.parse(text.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]!);
+		expect(schema.mainEntityOfPage).toBe(`https://example.com${STORY}`);
+		expect(Date.parse(schema.datePublished)).toBeLessThanOrEqual(Date.parse(schema.dateModified));
+		expect(response.headers.get("Last-Modified")).toBeTruthy();
+		for (const alias of [`${STORY}/`, "/stories", "/stories/"]) {
+			const redirected = await send(alias, { redirect: "manual" });
+			expect(redirected.status).toBe(301);
+			expect(redirected.headers.get("Location")).toBe(STORY);
+		}
 		for (const path of ["/icons/logo.png", "/stories/poster.png", "/stories/background.png"]) expect((await env.ASSETS.fetch(`https://example.com${path}`)).headers.get("Content-Type")).toBe("image/png");
 		// AMP's server is allowed here and nowhere else.
 		expect(response.headers.get("Content-Security-Policy")).toContain("https://cdn.ampproject.org");
+		expect(response.headers.get("Content-Security-Policy")).toContain("https://fonts.googleapis.com");
 		expect((await send("/")).headers.get("Content-Security-Policy") ?? "").not.toContain("ampproject");
 
 		// Every page but the last moves on by itself.
