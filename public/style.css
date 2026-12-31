@@ -375,15 +375,15 @@ h1 + .claimed { width: 24px; height: 24px; }
 .btn.outline .icon { width: 18px; height: 18px; color: inherit; }
 /* Only an icon. Its name shows on hover. */
 .btn.round { width: max(40px, var(--target)); padding: 0; border-radius: 50%; }
-/* Moves like .slide: the circle goes to the other side, and on the way the chain turns into the website's own icon, if there is one. */
-.visit { --size: max(40px, var(--target)); --glide: 500ms cubic-bezier(0.65, 0, 0.35, 1); position: relative; padding: 0 calc(var(--size) + 4px) 0 16px; transition: padding var(--glide), background-color 150ms ease; }
-.swap { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: calc(var(--size) - 8px); height: calc(var(--size) - 8px); border-radius: 50%; background: rgb(var(--ink) / 0.08); transition: right var(--glide); }
+/* Moves like .slide, but from left to right: the circle goes to the other side, and on the way the chain turns into the website's own icon, if there is one. */
+.visit { --size: max(40px, var(--target)); --glide: 500ms cubic-bezier(0.65, 0, 0.35, 1); position: relative; padding: 0 16px 0 calc(var(--size) + 4px); transition: padding var(--glide), background-color 150ms ease; }
+.swap { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: calc(var(--size) - 8px); height: calc(var(--size) - 8px); border-radius: 50%; background: rgb(var(--ink) / 0.08); transition: left var(--glide); }
 .swap > * { grid-area: 1 / 1; }
 .btn .swap .icon { width: 16px; height: 16px; }
 .btn .swap .icon, .swap .site { transition: opacity var(--glide), transform var(--glide); }
 .swap .site { width: 18px; height: 18px; border-radius: 4px; object-fit: contain; opacity: 0; transform: rotate(-90deg) scale(0.4); }
-.visit:focus-visible { padding: 0 16px 0 calc(var(--size) + 4px); }
-.visit:focus-visible .swap { right: calc(100% - var(--size) + 4px); }
+.visit:focus-visible { padding: 0 calc(var(--size) + 4px) 0 16px; }
+.visit:focus-visible .swap { left: calc(100% - var(--size) + 4px); }
 .visit:focus-visible .swap:has(.site) .icon { opacity: 0; transform: rotate(90deg) scale(0.4); }
 .visit:focus-visible .site { opacity: 1; transform: none; }
 .live-dot { flex: none; width: 6px; height: 6px; margin: 0 4px; border-radius: 50%; background: #3dd598; box-shadow: 0 0 0 3px rgb(61 213 152 / 0.16); }
@@ -583,8 +583,8 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .format button:hover .icon, .editor .btn:hover .icon { color: var(--text); transform: none; }
   .btn.outline:hover { background: rgb(var(--ink) / 0.08); }
   .btn.outline:hover .icon { color: inherit; transform: none; }
-  .visit:hover { padding: 0 16px 0 calc(var(--size) + 4px); }
-  .visit:hover .swap { right: calc(100% - var(--size) + 4px); }
+  .visit:hover { padding: 0 calc(var(--size) + 4px) 0 16px; }
+  .visit:hover .swap { left: calc(100% - var(--size) + 4px); }
   .visit.outline:hover .swap:has(.site) .icon { opacity: 0; transform: rotate(90deg) scale(0.4); }
   .visit:hover .site { opacity: 1; transform: none; }
   .btn:hover .icon, .badge:hover .icon, .board tr:hover .icon { color: var(--text); transform: translate(2px, -2px); }
