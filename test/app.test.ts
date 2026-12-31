@@ -1472,6 +1472,9 @@ describe("badges for READMEs", () => {
 
 		const page = await (await send("/users/ann")).text();
 		expect(page).toContain("<h2>README for your profile</h2>");
+		// The button on the profile card leads to it.
+		expect(page).toContain('<a class="btn" href="#readme">Generate README</a>');
+		expect(page).toContain('<section class="card readme" id="readme"');
 		expect(page).toContain('<img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain("&lt;source media=&quot;(prefers-color-scheme: dark)&quot; srcset=&quot;https://topcontributor.dev/users/ann/card.svg?theme=dark&quot;&gt;");
 		// Without scripts there are no tabs: both show, in the order of the tabs.

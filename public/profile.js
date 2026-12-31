@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { levelText, listPath, medalCount, missingUser, number, plural, SITE, siteIconPath, userPath, userView } from "./shared.js";
+import { levelText, listPath, medalCount, missingUser, number, plural, README_BUTTON, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -43,6 +43,12 @@ export async function profile(login, openAdd) {
   ].filter(Boolean));
   const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
   const github = `https://github.com/${user.login}`;
+  const editor = readme(user);
+  // Not a link to #readme: that is a popstate, on which app.js draws the page again, from its top.
+  const toReadme = () => {
+    editor.focus({ preventScroll: true });
+    editor.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
 
   return {
     title,
@@ -62,7 +68,8 @@ export async function profile(login, openAdd) {
           user.bio && h("p", { class: "bio" }, user.bio),
           h("p", { class: "actions" },
             h("a", { class: "btn outline visit", href: github, rel: "noopener" }, h("span", { class: "swap" }, icon("github")), h("span", { class: "label" }, "GitHub")),
-            website && h("a", { class: "btn outline visit", href: website, rel: "noopener nofollow ugc" }, siteIcon(user.login), h("span", { class: "label" }, "Website"))),
+            website && h("a", { class: "btn outline visit", href: website, rel: "noopener nofollow ugc" }, siteIcon(user.login), h("span", { class: "label" }, "Website")),
+            h("button", { type: "button", class: "btn outline generate", onclick: toReadme }, icon("repos"), README_BUTTON)),
           h("ul", { class: "facts" },
             facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
             h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
@@ -96,7 +103,7 @@ export async function profile(login, openAdd) {
               h("li", {}, h("a", { href: userPath(other.login) },
                 avatar(other.avatar_url, 36),
                 h("span", {}, h("b", {}, other.name ?? other.login), h("small", {}, `Rank ${number(other.rank)} · ${number(other.count)}`))))))),
-          readme(user),
+          editor,
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };
