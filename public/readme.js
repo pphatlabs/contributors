@@ -73,14 +73,12 @@ export function readme(user) {
       h("b", {}, one.name), h("small", {}, one.note), card.button))) },
     { name: "Achievements", sign: icon("award"), words: badges.map(({ badge }) => `${badge.name} ${badge.label} ${badge.note}`), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
     { name: "Stats", sign: icon("bars"), words: stats.map(({ stat }) => `${stat.name} ${stat.label} ${stat.note}`), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },
-    // They replace the README instead of going into it.
-    { name: "Templates", sign: icon("layout"), words: README_TEMPLATES.map(({ name, note }) => `${name} ${note}`), cards: [], count: h("small"), list: h("ul", { class: "templates" }, templates.map(({ button }) => h("li", {}, button))) },
   ];
 
   const shown = groups.filter(({ list }) => list.childElementCount > 0).map((group) => ({ ...group, none: h("p", { class: "none", hidden: true }) }));
   const library = tabs("Cards for your README", shown.map(({ name, sign, count, list, none }) => [name.toLowerCase().replace(" ", "-"), h("span", { class: "tab" }, h("span", {}, sign, count), h("b", {}, name.replace("Profile cards", "Cards"))), h("div", { class: "shelf" }, list, none)]));
   // With this id, "/" and Escape work as in the search of the leaderboard, see public/app.js.
-  const search = h("input", { id: "search", type: "search", maxlength: 100, placeholder: "Search cards", "aria-label": "Search cards, achievements, stats and templates", "aria-keyshortcuts": "/", autocomplete: "off", spellcheck: "false", oninput: find });
+  const search = h("input", { id: "search", type: "search", maxlength: 100, placeholder: "Search cards", "aria-label": "Search cards, achievements and stats", "aria-keyshortcuts": "/", autocomplete: "off", spellcheck: "false", oninput: find });
   const results = h("p", { class: "sr", role: "status" });
   /** The tab that was open when the search began. @type {number | null} */
   let home = null;
@@ -358,6 +356,8 @@ export function readme(user) {
       h("h1", {}, README_TITLE),
       h("p", { class: "note" }, README_TEXT),
       editor),
+    // They replace the README instead of going into it, so they aren't with the cards.
+    h("section", { class: "starters", "aria-labelledby": "starters" }, h("h2", { id: "starters" }, "Templates"), h("ul", { class: "templates" }, templates.map(({ button }) => h("li", {}, button)))),
     h("aside", { class: "library", "aria-label": "Cards for your README" }, library.list, h("div", { class: "find" }, icon("search"), search, h("kbd", { class: "hint", "aria-hidden": "true" }, "/")), results, library.panels));
 }
 
