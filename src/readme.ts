@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, monthsOf, number, PERIODS, plural, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, medalOf, monthsOf, number, PERIODS, plural, SMALL_CARD, statsOf, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -78,6 +78,13 @@ function weeksOf({ start, counts }: UserDetail["days"]) {
 	return { cells: levels.slice(from).map((level, i) => ({ column: Math.floor(i / 7), row: i % 7, level })), shown };
 }
 
+/** The 5 to show: what the creator gave first, then the best metals. */
+function bestOf(badges: ReturnType<typeof badgesOf>) {
+	const order = Object.keys(METALS);
+	const rankOf = (metal: string) => (metal === "rose" || metal === "violet" ? -1 : order.indexOf(metal));
+	return [...badges].sort((a, b) => rankOf(a.metal) - rankOf(b.metal)).slice(0, 5);
+}
+
 export async function readmeCard(db: D1Database, login: string, theme: Theme): Promise<string> {
 	const user = await getUser(db, login);
 	const t = THEMES[theme];
@@ -116,10 +123,7 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 	const step = 13;
 	const calendar = html`<g><text x="${PAD}" y="${lowY + 12}" font-size="12" font-weight="500" fill="${t.muted}">Past ${WEEKS} weeks · ${plural(shown, "contribution")}</text>${cells.map(({ column, row, level }) => html`<rect x="${PAD + column * step}" y="${lowY + 24 + row * step}" width="10" height="10" rx="2.5" fill="${t.levels[level]}"/>`)}</g>`;
 
-	// What the creator gave first, then the best metals.
-	const ORDER = Object.keys(METALS);
-	const rankOf = (metal: string) => (metal === "rose" || metal === "violet" ? -1 : ORDER.indexOf(metal));
-	const shownBadges = [...badges].sort((a, b) => rankOf(a.metal) - rankOf(b.metal)).slice(0, 5);
+	const shownBadges = bestOf(badges);
 	const listX = PAD + WEEKS * step + 32;
 	// Two columns, 3 then 2, so the best read down the first.
 	const columnGap = 16;
@@ -187,10 +191,79 @@ function periodsCard(user: UserDetail, theme: Theme): Promise<string> {
 	return smallFrame(TALL_CARD, t, [t.accent, t.accent, t.accent], label, html`${sign(ICONS.commit!, left, 17, 0.75, t.accent)}<text x="${left + 27}" y="31" font-size="16" font-weight="600" fill="${t.text}">Contribution stats</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${clip(user.login, 24)}</text>${head(left, "Period", "start")}${head(count, "Contributions", "end")}${head(rank, "Rank", "middle")}${head(right, `Of ${plural(user.tracked, "user")}`, "end")}${rows}`);
 }
 
+/** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
+async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
+	const t = THEMES[theme];
+	const { width, height } = ACTIVITY.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const photo = await photoOf(user.avatar_url);
+
+	const side = 236;
+	const middle = side / 2;
+	const face = { y: 74, r: 42 };
+	const best = bestOf(badges);
+	const step = 36;
+	const medals = best.map((badge, i) => {
+		const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
+		const x = middle - (best.length * step - 8) / 2 + i * step;
+		return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><polygon points="${hexagon(x, 204, 28, 31)}" fill="url(#m${i})"/><polygon points="${hexagon(x + 2.8, 207.1, 22.4, 24.8)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x + 7, 212.5, 0.58, "#ffffff")}`;
+	});
+	const person = html`<rect width="${side}" height="${height}" fill="${t.tile}"/><rect x="${side}" width="1" height="${height}" fill="${t.line}"/><circle cx="${middle}" cy="${face.y}" r="${face.r + 3}" fill="none" stroke="${crown ? METALS[crown]![0] : t.line}" stroke-width="${crown ? 3 : 1}"/>${
+		photo
+			? html`<image href="${photo}" x="${middle - face.r}" y="${face.y - face.r}" width="${face.r * 2}" height="${face.r * 2}" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`
+			: html`<circle cx="${middle}" cy="${face.y}" r="${face.r}" fill="${t.tile}"/><text x="${middle}" y="${face.y + 12}" text-anchor="middle" font-size="34" font-weight="600" fill="${t.body}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
+	}<g text-anchor="middle"><text x="${middle}" y="148" font-size="20" font-weight="700" fill="${t.text}">${clip(name, 18)}</text><text x="${middle}" y="170" font-size="13.5" fill="${t.muted}">@${clip(user.login, 26)}</text>${place && html`<text x="${middle}" y="189" font-size="13.5" fill="${t.muted}">${clip(place, 26)}</text>`}${badges.length > 0 && html`<text x="${middle}" y="254" font-size="12.5" fill="${t.muted}">${plural(badges.length, "achievement")}</text>`}</g>${medals}<g transform="translate(${middle - 60} ${height - 38})">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.muted}">TopContributor</text></g>`;
+
+	const [left, right] = [side + 30, width - 30];
+	// A rank without contributions is the last one, which says nothing.
+	const share = (rank: number, all: number) => (year.count > 0 ? `${shareOf(rank, all)} of ${number(all)}` : `Of ${plural(all, "user")}`);
+	const numbers: [string, string, string][] = [
+		["Worldwide", `#${number(year.rank)}`, share(year.rank, user.tracked)],
+		...(place && user.country_rank ? [[clip(place, 16), `#${number(user.country_rank)}`, share(user.country_rank, user.country_tracked)] as [string, string, string]] : []),
+		["Past year", number(year.count), `${number(total.count)} in total`],
+		["Current streak", plural(streak, "day"), `Longest: ${plural(longestStreak(user.days.counts), "day")}`],
+	];
+	const wide = (right - left) / numbers.length;
+	const top = numbers.map(([label, value, note], i) => {
+		const x = left + i * wide + (i && 18);
+		return html`${i > 0 && html`<rect x="${left + i * wide}" y="32" width="1" height="66" fill="${t.line}"/>`}<text x="${x}" y="43" font-size="13" fill="${t.muted}">${label}</text><text x="${x}" y="74" font-size="26" font-weight="700" fill="${i === 0 ? t.accent : t.text}">${value}</text><text x="${x}" y="96" font-size="12.5" fill="${t.muted}">${note}</text>`;
+	});
+
+	// Weeks that end today, so that the last one is as long as the others.
+	const { counts } = user.days;
+	const length = Math.min(52, Math.floor(counts.length / 7));
+	const weeks = Array.from({ length }, (_, i) => {
+		const end = counts.length - (length - 1 - i) * 7;
+		return { end, count: counts.slice(end - 7, end).reduce((sum, count) => sum + count, 0) };
+	});
+	const most = Math.max(0, ...weeks.map(({ count }) => count));
+	const [high, low] = [166, 268];
+	const points = weeks.map(({ count }, i) => ({ x: left + (i / Math.max(1, weeks.length - 1)) * (right - left), y: low - (count / Math.max(1, most)) * (low - high) }));
+	const f = (value: number) => value.toFixed(1);
+	// Level at every week, so that the line never goes under zero or over the best one.
+	const line = points.map(({ x, y }, i) => {
+		const before = points[i - 1];
+		if (!before) return `M${f(x)} ${f(y)}`;
+		const half = f((before.x + x) / 2);
+		return `C${half} ${f(before.y)} ${half} ${f(y)} ${f(x)} ${f(y)}`;
+	}).join("");
+	const peak = most > 0 ? points[weeks.findLastIndex(({ count }) => count === most)] : undefined;
+	const monthOf = (end: number) => new Date(Date.parse(user.days.start) + (end - 1) * 86_400_000).toLocaleDateString("en", { month: "short", timeZone: "UTC" });
+	// Every other month, where it starts, unless it would run off the card.
+	const months = weeks.map(({ end }, i) => ({ name: monthOf(end), x: points[i]!.x })).filter(({ name }, i, all) => i > 0 && name !== all[i - 1]!.name).filter(({ x }, i) => i % 2 === 0 && x < right - 24);
+	const graph = html`<text x="${left}" y="138" font-size="13" fill="${t.muted}">Contributions per week</text>${peak && html`<text x="${right}" y="138" font-size="13" text-anchor="end" fill="${t.muted}">Best week: <tspan font-weight="600" fill="${t.text}">${number(most)}</tspan></text>`}<rect x="${left}" y="${low}" width="${right - left}" height="1" fill="${t.line}"/>${points.length > 1 && html`<path d="${line}L${f(right)} ${low}L${f(left)} ${low}Z" fill="url(#area)"/><path d="${line}" fill="none" stroke="${t.accent}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`}${peak && html`<circle cx="${f(peak.x)}" cy="${f(peak.y)}" r="5" fill="${t.accent}" stroke="${t.bg}" stroke-width="2.5"/>`}${months.map(({ name, x }) => html`<text x="${f(x)}" y="291" font-size="12" fill="${t.muted}">${name}</text>`)}`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year${most > 0 ? `, ${number(most)} in the best week` : ""}, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="glow" cx="0" cy="0" r="0.75"><stop stop-color="${t.glow}" stop-opacity="0.55"/><stop offset="1" stop-color="${t.glow}" stop-opacity="0"/></radialGradient><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${t.accent}" stop-opacity="0.35"/><stop offset="1" stop-color="${t.accent}" stop-opacity="0"/></linearGradient><clipPath id="card"><rect width="${width}" height="${height}" rx="22"/></clipPath><clipPath id="face"><circle cx="${middle}" cy="${face.y}" r="${face.r}"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="${t.bg}"/><rect width="${width}" height="${height}" fill="url(#glow)"/>${person}</g><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="21.5" fill="none" stroke="${t.line}"/>${top}${graph}</svg>`);
+}
+
 /** One achievement or number, for people to put where they like. An achievement that they no longer have says so, as a README would show a broken image otherwise. */
 export async function smallCard(db: D1Database, login: string, id: string, theme: Theme): Promise<string> {
 	const user = await getUser(db, login);
 	if (user && id === ALL_PERIODS) return periodsCard(user, theme);
+	if (user && id === ACTIVITY.id) return activityCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);

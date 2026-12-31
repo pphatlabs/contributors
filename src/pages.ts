@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { MarkdownNode } from "../public/shared.js";
@@ -402,7 +402,7 @@ export async function readmePage(db: D1Database, login: string, segment: string)
 		...readmePageView(user),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(user.login)}">${user.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${README_CRUMB}</span></nav>
-<div class="beside">${readme}<aside aria-label="Cards for your README">${badges.length > 0 && html`<details open><summary><h2>Achievements</h2><small>${badges.length}</small></summary>${achievements(badges)}</details>`}<details${badges.length > 0 ? "" : raw(" open")}><summary><h2>Stats</h2><small>${stats.length}</small></summary><ul class="stats">${stats.map(({ name, note, wide }) => html`<li${wide ? raw(' class="wide"') : ""}><b>${name}</b><small>${note}</small></li>`)}</ul></details></aside></div>`,
+<div class="beside">${readme}<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>${PROFILE_CARDS.length}</small></summary><ul class="whole">${PROFILE_CARDS.map((card) => html`<li>${(["dark", "light"] as const).map((theme) => html`<img class="${theme}" src="${profileCardPath(user.login, card, theme)}" alt="" width="${card.size.width}" height="${card.size.height}" loading="lazy">`)}<b>${card.name}</b><small>${card.note}</small></li>`)}</ul></details>${badges.length > 0 && html`<details><summary><h2>Achievements</h2><small>${badges.length}</small></summary>${achievements(badges)}</details>`}<details><summary><h2>Stats</h2><small>${stats.length}</small></summary><ul class="stats">${stats.map(({ name, note, wide }) => html`<li${wide ? raw(' class="wide"') : ""}><b>${name}</b><small>${note}</small></li>`)}</ul></details></aside></div>`,
 	};
 }
 
