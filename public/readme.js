@@ -352,10 +352,8 @@ export function readme(user) {
     mark);
   look(view);
   return h("div", { class: "beside studio" },
-    h("section", { class: "readme" },
-      h("h1", {}, README_TITLE),
-      h("p", { class: "note" }, README_TEXT),
-      editor),
+    h("div", { class: "intro" }, h("h1", {}, README_TITLE), h("p", {}, README_TEXT)),
+    h("section", { class: "readme" }, editor),
     // They replace the README instead of going into it, so they aren't with the cards.
     h("section", { class: "starters", "aria-labelledby": "starters" }, h("h2", { id: "starters" }, "Templates"), h("ul", { class: "templates" }, templates.map(({ button }) => h("li", {}, button)))),
     h("aside", { class: "library", "aria-label": "Cards for your README" }, library.list, h("div", { class: "find" }, icon("search"), search, h("kbd", { class: "hint", "aria-hidden": "true" }, "/")), results, library.panels));
