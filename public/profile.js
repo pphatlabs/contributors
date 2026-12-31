@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { levelText, listPath, medalCount, missingUser, number, plural, SITE, userPath, userView } from "./shared.js";
+import { levelText, listPath, medalCount, missingUser, number, plural, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -61,8 +61,8 @@ export async function profile(login, openAdd) {
           h("p", { class: "handle" }, `@${user.login}`),
           user.bio && h("p", { class: "bio" }, user.bio),
           h("p", { class: "actions" },
-            h("a", { class: "btn primary", href: github, rel: "noopener" }, "View on GitHub", icon("arrow")),
-            website && h("a", { class: "btn", href: website, rel: "noopener nofollow ugc" }, "Website", icon("arrow"))),
+            h("a", { class: "btn outline visit", href: github, rel: "noopener" }, h("span", { class: "swap" }, icon("github")), h("span", { class: "label" }, "GitHub")),
+            website && h("a", { class: "btn outline visit", href: website, rel: "noopener nofollow ugc" }, siteIcon(user.login), h("span", { class: "label" }, "Website"))),
           h("ul", { class: "facts" },
             facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
             h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
@@ -100,6 +100,15 @@ export async function profile(login, openAdd) {
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };
+}
+
+/** The icon of someone's website, which turns into a chain when pointed at, see style.css. Until it's there, or if there is none, it's the chain. @param {string} login */
+function siteIcon(login) {
+  const swap = h("span", { class: "swap" }, icon("link"));
+  const image = h("img", { class: "site", alt: "", width: 18, height: 18 });
+  image.onload = () => swap.append(image);
+  image.src = siteIconPath(login);
+  return swap;
 }
 
 /**
