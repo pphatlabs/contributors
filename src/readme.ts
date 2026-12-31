@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -813,6 +813,73 @@ async function bentoCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0a66c2"/><stop offset="1" stop-color="#5b3fd6"/></linearGradient><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="30" fill="${c.bg}"/>${person}${worldwide}${country}${flame}${calendar}${medals}${sum}${rhythm}${brand}</svg>`);
 }
 
+/** The big card as a page of a magazine: a masthead, a portrait, a headline, a story in two columns, and one very large number. */
+async function magazineCard(user: UserDetail, theme: Theme): Promise<string> {
+	const c = theme === "dark" ? { paper: "#151413", ink: "#f4efe6", muted: "#aea69a", rule: "#3d3935", red: "#ff6b52" } : { paper: "#f7f3ea", ink: "#191714", muted: "#6a6257", rule: "#cfc6b6", red: "#c42f1b" };
+	const { width, height } = MAGAZINE.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const { start, counts } = user.days;
+	const photo = await photoOf(user.avatar_url);
+	const [left, right] = [32, width - 32];
+	const line = (x: number, y: number, w: number, color = c.rule, h = 1) => html`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${color}"/>`;
+	const serif = (x: number, y: number, size: number, text: unknown, color = c.ink, extra = "") => html`<text class="serif" x="${x}" y="${y}" font-size="${size}" fill="${color}" ${raw(extra)}>${text}</text>`;
+
+	const today = new Date(Date.parse(start) + (counts.length - 1) * 86_400_000);
+	const issue = counts.length ? today.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+	const masthead = html`${serif(left, 38, 23, "TopContributor", c.ink, `font-weight="700" letter-spacing="-0.3"`)}${serif(right, 37, 13.5, issue, c.muted, `font-style="italic" text-anchor="end"`)}${line(left, 50, right - left, c.ink, 3)}${line(left, 55, right - left, c.ink)}`;
+
+	const frame = { x: left, y: 72, w: 180, h: 224 };
+	const portrait = html`<rect x="${frame.x}" y="${frame.y}" width="${frame.w}" height="${frame.h}" fill="${c.red}"/>${
+		photo
+			? html`<image href="${photo}" x="${frame.x}" y="${frame.y}" width="${frame.w}" height="${frame.h}" preserveAspectRatio="xMidYMid slice"/>`
+			: serif(frame.x + frame.w / 2, frame.y + 162, 150, [...name][0]?.toUpperCase() ?? "?", "#fff8ec", `text-anchor="middle"`)
+	}${crown && crownOn(frame.x + frame.w - 38, frame.y + 52, 50, crown)}${serif(left, 316, 13, `@${clip(user.login, 26)}`, c.ink, `font-style="italic"`)}${serif(left, 333, 13, plural(user.followers, "follower"), c.muted, `font-style="italic"`)}`;
+
+	const main = { x: 238, w: 332 };
+	const loud = clip(name, 22);
+	const about = linesOf(user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`, 48, 2);
+	const months = monthsOf(user.days).slice(-12);
+	const most = Math.max(0, ...months.map(({ count }) => count));
+	const top = most > 0 ? months.findLastIndex(({ count }) => count === most) : -1;
+	const longest = longestStreak(counts);
+	const story = [
+		year.count > 0 ? `A year of ${plural(year.count, "contribution")}, and ${number(total.count)} in all.` : total.count > 0 ? `A quiet year, after ${plural(total.count, "contribution")} in all.` : "A first page, still to be written.",
+		top >= 0 && `The busiest month was ${months[top]!.name.split(" ")[0]}, with ${number(most)}.`,
+		longest > 0 && (streak >= longest ? `The current streak, ${plural(streak, "day")}, is the longest of the year.` : `The longest streak was ${plural(longest, "day")}${streak > 0 ? `, and the current one is at ${number(streak)}` : ""}.`),
+	].filter(Boolean).join(" ");
+	const body = 158 + about.length * 19;
+	// The first letter is as high as two lines, which are shorter to make room for it.
+	const first = linesOf(story.slice(1), 23, 99).slice(0, 2);
+	const rest = story.slice(1).replace(/\s+/g, " ").trim().split(" ").slice(first.join(" ").split(" ").length).join(" ");
+	const words = [...first, ...(rest ? linesOf(rest, 28, 8) : [])];
+	const each = Math.max(3, Math.ceil(words.length / 2));
+	const article = html`${serif(main.x - 1, body + 15, 41, story[0], c.red, `font-weight="700"`)}${words.map((text, i) => serif(main.x + (i < each ? (i < 2 ? 30 : 0) : 174), body + (i % each) * 16.5, 12.5, text))}`;
+	const headline = html`<text x="${main.x}" y="82" font-size="11.5" font-weight="700" letter-spacing="1.6" fill="${c.red}">${place ? clip(place, 26).toUpperCase() : "PROFILE"}</text>${serif(main.x - 2, 124, Math.min(46, Math.floor(main.w / [...loud].length / 0.54)), loud, c.ink, `font-weight="700" letter-spacing="-0.8"`)}${about.map((text, i) => serif(main.x, 150 + i * 19, 15, text, c.muted, `font-style="italic"`))}`;
+
+	// As high as the story leaves room for.
+	const tall = Math.min(60, 317 - body - (each - 1) * 16.5 - 14);
+	const step = main.w / Math.max(1, months.length);
+	const figure = html`${months.map(({ label, count }, i) => {
+		const high = count > 0 ? Math.max(2, (count / most) * tall) : 0;
+		return html`<rect x="${(main.x + i * step).toFixed(1)}" y="${(317 - high).toFixed(1)}" width="${(step - 3).toFixed(1)}" height="${high.toFixed(1)}" fill="${i === top ? c.red : c.ink}"/>${serif(Number((main.x + i * step + (step - 3) / 2).toFixed(1)), 333, 12, label[0], c.muted, `text-anchor="middle"`)}`;
+	})}${line(main.x, 317, main.w - 3, c.ink)}`;
+
+	const side = { x: 610, w: right - 610 };
+	const rank = number(year.rank);
+	const big = Math.min(124, Math.floor((side.w - 40) / rank.length / 0.54));
+	const best = bestOf(badges, badges.length);
+	const apart = Math.min(27, (side.w - 20) / Math.max(1, best.length - 1));
+	const near = `No. ${number(user.country_rank ?? 0)}`;
+	const among = `of ${number(user.country_tracked)} in ${place}`;
+	const [value, note] = place && user.country_rank ? [near, near.length * 12.5 + among.length * 6.5 + 8 < side.w ? among : `in ${clip(place, 16)}`] : [number(counts.filter(Boolean).length), "active days in the year"];
+	const numbers = html`${line(590, 72, 1)}<rect x="590" y="72" width="1" height="262" fill="${c.rule}"/>${serif(side.x, 92, 19, "No.", c.red, `font-style="italic"`)}${serif(side.x + 34, 162, big, rank, c.ink, `font-weight="700" letter-spacing="-3"`)}${serif(side.x, 190, 15, html`of ${number(user.tracked)} worldwide${year.count > 0 && html`<tspan fill="${c.muted}">, ${shareOf(year.rank, user.tracked).toLowerCase()}</tspan>`}`)}${line(side.x, 206, side.w)}${serif(side.x, 237, 26, html`${value}<tspan font-size="14" font-weight="400" dx="8" fill="${c.muted}">${note}</tspan>`, c.ink, `font-weight="700"`)}${line(side.x, 254, side.w)}${serif(side.x, 280, 15, best.length ? plural(best.length, "achievement") : "No achievements yet", best.length ? c.ink : c.muted)}${best.map((badge, i) => sign(ICONS[badge.icon] ?? ICONS.star!, side.x + i * apart, 300, 0.83, (METALS[badge.metal] ?? METALS.bronze!)[theme === "dark" ? 0 : 1]))}`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .serif { font-family: ${SERIF}; }`)}</style><rect width="${width}" height="${height}" fill="${c.paper}"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="${c.rule}"/>${masthead}${portrait}${headline}${article}${figure}${numbers}</svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -891,6 +958,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === NEUBRUTALISM.id) return neubrutalismCard(user, theme);
 	if (user && id === BLOCKS.id) return blocksCard(user, theme);
 	if (user && id === BENTO.id) return bentoCard(user, theme);
+	if (user && id === MAGAZINE.id) return magazineCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
