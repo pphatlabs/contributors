@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, CYBERPUNK, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, countryName, CYBERPUNK, DESK, levelsOf, levelText, longestStreak, medalOf, monthsOf, NEON, number, PERIODS, plural, PROJECTS, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -443,6 +443,84 @@ async function tactileCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .mono text { font-family: ${MONO}; }`)}</style><defs><linearGradient id="body" x1="0" y1="0" x2="0.4" y2="1"><stop stop-color="${c.top}"/><stop offset="1" stop-color="${c.low}"/></linearGradient><linearGradient id="cap" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="${c.lit}"/><stop offset="1" stop-color="${c.low}"/></linearGradient><linearGradient id="dish" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="${c.low}"/><stop offset="1" stop-color="${c.top}"/></linearGradient><linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c.shade}" stop-opacity="${c.dark}"/><stop offset="1" stop-color="${c.lit}"/></linearGradient><linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity="${c.bright}"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${c.dark}"/></linearGradient><filter id="up" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow in="SourceGraphic" dx="3" dy="5" stdDeviation="4" flood-color="${c.shade}" flood-opacity="${c.dark}" result="low"/><feDropShadow in="SourceGraphic" dx="-2" dy="-2" stdDeviation="2.5" flood-color="#ffffff" flood-opacity="${c.bright}" result="high"/><feMerge><feMergeNode in="low"/><feMergeNode in="high"/></feMerge></filter><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="30" fill="url(#body)"/><rect x="1.5" y="1.5" width="${width - 3}" height="${height - 3}" rx="28.5" fill="none" stroke="url(#rim)" stroke-width="3"/>${person}${screen}${dials}${slots}<g filter="url(#up)">${caps}</g>${grips}${keys}<g transform="translate(${right - 118} 306)">${sign(ICONS.code!, 0, 0, 0.75, orange)}<text x="24" y="14" font-size="13" font-weight="600" fill="${c.text}">TopContributor</text></g></svg>`);
 }
 
+const SERIF = `Georgia, "Times New Roman", "Noto Serif", serif`;
+const HAND = `"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive`;
+
+/** The big card as things on a desk: a photo, a name plate, a note, a gauge and a counter. The light comes from above. */
+async function deskCard(user: UserDetail, theme: Theme): Promise<string> {
+	const c = theme === "dark"
+		? { wood: ["#5b3a24", "#3a2314"], grain: "0.07 0.03 0.01", gap: "#160b05", burnt: "#e2c7a0", leather: ["#33211a", "#1d120d"] }
+		: { wood: ["#e3bd88", "#c99a60"], grain: "0.42 0.24 0.09", gap: "#7d5227", burnt: "#4d2d12", leather: ["#8a4b2c", "#64321a"] };
+	const { width, height } = DESK.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const photo = await photoOf(user.avatar_url);
+	const screw = (x: number, y: number, turn: number) => html`<circle cx="${x}" cy="${y}" r="4.5" fill="url(#steel)" stroke="#4a3a14" stroke-width="0.8"/><path d="M${x - 3} ${y}h6" transform="rotate(${turn} ${x} ${y})" stroke="#3c2f10" stroke-width="1.4"/>`;
+
+	const planks = html`<rect width="${width}" height="${height}" fill="url(#wood)"/><rect width="${width}" height="${height}" filter="url(#grain)"/>${[120, 240].map((y) => html`<rect y="${y - 1}" width="${width}" height="2" fill="${c.gap}" fill-opacity="0.75"/><rect y="${y + 1}" width="${width}" height="1" fill="#ffffff" fill-opacity="0.16"/>`)}`;
+
+	const card = { x: 38, y: 34, w: 164, h: 200, pad: 12 };
+	const side = card.w - 2 * card.pad;
+	const polaroid = html`<g transform="rotate(-4 120 134)"><rect x="${card.x}" y="${card.y}" width="${card.w}" height="${card.h}" rx="3" fill="url(#paper)" filter="url(#drop)"/><rect x="${card.x + card.pad}" y="${card.y + card.pad}" width="${side}" height="${side}" fill="#2b2622"/>${
+		photo
+			? html`<image href="${photo}" x="${card.x + card.pad}" y="${card.y + card.pad}" width="${side}" height="${side}" preserveAspectRatio="xMidYMid slice"/>`
+			: html`<text class="serif" x="${card.x + card.w / 2}" y="${card.y + card.pad + side / 2 + 22}" font-size="64" text-anchor="middle" fill="#efe6d2">${[...name][0]?.toUpperCase() ?? "?"}</text>`
+	}<path d="M${card.x + card.pad} ${card.y + card.pad}h${side}l-${side} ${side * 0.8}z" fill="#ffffff" fill-opacity="0.1"/><rect x="${card.x + card.pad}" y="${card.y + card.pad}" width="${side}" height="${side}" fill="none" stroke="#000000" stroke-opacity="0.35"/><text class="hand" x="${card.x + card.w / 2}" y="${card.y + card.h - 16}" font-size="15" text-anchor="middle" fill="#2c3a6b">@${clip(user.login, 15)}</text>${crown && crownOn(card.x + card.w - 46, card.y + 46, 48, crown)}</g><ellipse cx="121" cy="43" rx="9" ry="4" fill="#000000" fill-opacity="0.35"/><circle cx="117" cy="36" r="8.5" fill="url(#pin)"/>`;
+
+	const plate = { x: 232, y: 34, w: 326, h: 72 };
+	const middle = plate.x + plate.w / 2;
+	const engraved = (y: number, size: number, text: string, extra = "") => html`<g text-anchor="middle" font-size="${size}" ${raw(extra)}><text class="serif" x="${middle}" y="${y + 1.2}" fill="#fff3c4" fill-opacity="0.85">${text}</text><text class="serif" x="${middle}" y="${y}" fill="#3d2b06">${text}</text></g>`;
+	const plaque = html`<rect x="${plate.x}" y="${plate.y}" width="${plate.w}" height="${plate.h}" rx="6" fill="url(#brass)" filter="url(#drop)"/><rect x="${plate.x + 5}" y="${plate.y + 5}" width="${plate.w - 10}" height="${plate.h - 10}" rx="3" fill="none" stroke="#6d5214" stroke-opacity="0.6"/>${screw(plate.x + 14, plate.y + 14, 30)}${screw(plate.x + plate.w - 14, plate.y + 14, -50)}${screw(plate.x + 14, plate.y + plate.h - 14, 80)}${screw(plate.x + plate.w - 14, plate.y + plate.h - 14, 10)}${engraved(place ? 67 : 78, [...name].length > 16 ? 20 : 25, clip(name, 24), 'font-weight="700"')}${place && engraved(89, 12.5, clip(place, 26).toUpperCase(), 'letter-spacing="2"')}`;
+
+	const note = { x: 236, y: 124, w: 318, h: 128 };
+	const lines: [string, string][] = [
+		["Worldwide", `#${number(year.rank)} of ${number(user.tracked)}`],
+		place && user.country_rank ? [clip(place, 18), `#${number(user.country_rank)} of ${number(user.country_tracked)}`] : ["Followers", number(user.followers)],
+		["Past year", number(year.count)],
+		["Streak", plural(streak, "day")],
+	];
+	const paper = html`<g transform="rotate(1 ${middle} 188)"><rect x="${note.x}" y="${note.y}" width="${note.w}" height="${note.h}" fill="url(#paper)" filter="url(#drop)"/><path d="M${note.x + 30} ${note.y}v${note.h}" stroke="#d9534f" stroke-opacity="0.55"/>${lines.map(([label, value], i) => {
+		const y = note.y + 29 + i * 27;
+		return html`<rect x="${note.x}" y="${y + 6}" width="${note.w}" height="1" fill="#6f9ac4" fill-opacity="0.5"/><text class="type" x="${note.x + 42}" y="${y}" font-size="14.5" fill="#4b4539">${label}</text><text class="type" x="${note.x + note.w - 16}" y="${y}" font-size="16" font-weight="700" text-anchor="end" fill="#211d16">${value}</text>`;
+	})}</g>`;
+
+	const panel = { x: 586, y: 34, w: 238, h: 292 };
+	const dial = { x: panel.x + panel.w / 2, y: 131, r: 67 };
+	const weeks = weeksToNow(user.days);
+	const most = Math.max(0, ...weeks.map(({ count }) => count));
+	const now = weeks.at(-1)?.count ?? 0;
+	// From 0 on the left to the best week of the year on the right.
+	const turn = (share: number) => -120 + share * 240;
+	const point = (share: number, r: number) => {
+		const angle = ((turn(share) - 90) * Math.PI) / 180;
+		return `${(dial.x + r * Math.cos(angle)).toFixed(1)} ${(dial.y + r * Math.sin(angle)).toFixed(1)}`;
+	};
+	const gauge = html`<circle cx="${dial.x}" cy="${dial.y}" r="${dial.r + 8}" fill="url(#brass)" filter="url(#drop)"/><circle cx="${dial.x}" cy="${dial.y}" r="${dial.r}" fill="url(#face)" stroke="#3d2b06" stroke-opacity="0.7" stroke-width="1.5"/><path d="M${point(0.8, 53)}A53 53 0 0 1 ${point(1, 53)}" fill="none" stroke="#c8322b" stroke-width="7"/>${Array.from({ length: 21 }, (_, i) => html`<rect x="${dial.x - (i % 5 ? 0.6 : 1.2)}" y="${dial.y - 61}" width="${i % 5 ? 1.2 : 2.4}" height="${i % 5 ? 6 : 11}" fill="#2c2418" transform="rotate(${turn(i / 20)} ${dial.x} ${dial.y})"/>`)}<g text-anchor="middle"><text class="serif" x="${dial.x}" y="${dial.y - 22}" font-size="11.5" fill="#5b4f3a">Past 7 days</text><text class="serif" x="${dial.x}" y="${dial.y + 35}" font-size="21" font-weight="700" fill="#211a10">${number(now)}</text><text class="serif" x="${dial.x}" y="${dial.y + 54}" font-size="11" fill="#5b4f3a">${most > 0 ? `best ${number(most)}` : ""}</text></g><path d="M${dial.x - 3} ${dial.y + 12}L${dial.x} ${dial.y - 51}L${dial.x + 3} ${dial.y + 12}z" fill="#c8322b" transform="rotate(${turn(now / Math.max(1, most)).toFixed(1)} ${dial.x} ${dial.y})"/><circle cx="${dial.x}" cy="${dial.y}" r="7" fill="url(#steel)" stroke="#3d2b06" stroke-width="0.8"/><path d="M${dial.x - 60} ${dial.y - 14}a62 62 0 0 1 120 0q-60 -30 -120 0z" fill="#ffffff" fill-opacity="0.2"/>`;
+
+	const digits = [...String(total.count).padStart(6, "0")];
+	const wheel = 27;
+	const first = dial.x - (digits.length * wheel) / 2;
+	const counter = html`<rect x="${first - 7}" y="216" width="${digits.length * wheel + 14}" height="46" rx="5" fill="url(#brass)" filter="url(#drop)"/><rect x="${first - 1}" y="222" width="${digits.length * wheel + 2}" height="34" fill="#000000"/>${digits.map((digit, i) => html`<rect x="${first + i * wheel + 0.75}" y="222" width="${wheel - 1.5}" height="34" fill="url(#wheel)"/><text class="wheel" x="${first + (i + 0.5) * wheel}" y="247" font-size="23" font-weight="700" text-anchor="middle" fill="#f7f1e1">${digit}</text>`)}`;
+	const gold = html`<g text-anchor="middle"><text class="serif" x="${dial.x}" y="279" font-size="11.5" fill="#e6c878">Contributions in total</text></g><g transform="translate(${dial.x - 59} 289)">${sign(ICONS.code!, 0, 0, 0.75, "#e6c878")}<text x="24" y="14" font-size="13" font-weight="600" fill="#f3dfa9">TopContributor</text></g>`;
+	const leather = html`<rect x="${panel.x}" y="${panel.y}" width="${panel.w}" height="${panel.h}" rx="16" fill="url(#leather)" filter="url(#drop)"/><rect x="${panel.x}" y="${panel.y}" width="${panel.w}" height="${panel.h}" rx="16" filter="url(#hide)" clip-path="url(#panel)"/><rect x="${panel.x + 7}" y="${panel.y + 7}" width="${panel.w - 14}" height="${panel.h - 14}" rx="10" fill="none" stroke="#e9c890" stroke-opacity="0.75" stroke-width="1.6" stroke-dasharray="7 5" stroke-linecap="round"/>`;
+
+	const best = bestOf(badges, badges.length);
+	const coins = html`${best.map((badge, i) => {
+		const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
+		const x = 58 + i * 38;
+		return html`<radialGradient id="c${i}" cx="0.35" cy="0.28" r="0.85"><stop stop-color="${pale}"/><stop offset="0.5" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></radialGradient><g filter="url(#drop)"><circle cx="${x}" cy="300" r="17" fill="url(#c${i})"/></g><circle cx="${x}" cy="300" r="13.5" fill="none" stroke="${deep}" stroke-opacity="0.7" stroke-width="1.2" stroke-dasharray="1.6 1.6"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 7.2, 293.6, 0.6, "#ffffff")}${sign(ICONS[badge.icon] ?? ICONS.star!, x - 7.2, 292.8, 0.6, deep)}`;
+	})}${badges.length > 0 && html`<text class="serif" x="${58 + best.length * 38 - 10}" y="305" font-size="14" fill="${c.burnt}">${plural(badges.length, "achievement")}</text>`}`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	const noise = (id: string, frequency: string, color: string, slope: number, start: number) => {
+		const [r, g, b] = color.split(" ");
+		return html`<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${frequency}" numOctaves="3" seed="7"/><feColorMatrix values="0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} ${slope} 0 0 0 ${start}"/></filter>`;
+	};
+	const shade = (id: string, stops: [number, string][], x2 = 0, y2 = 1) => html`<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}">${stops.map(([offset, color]) => html`<stop offset="${offset}" stop-color="${color}"/>`)}</linearGradient>`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .serif { font-family: ${SERIF}; } .hand { font-family: ${HAND}; } .type { font-family: "Courier New", Courier, monospace; } .wheel { font-family: ${MONO}; }`)}</style><defs>${shade("wood", [[0, c.wood[0]!], [1, c.wood[1]!]])}${shade("leather", [[0, c.leather[0]!], [1, c.leather[1]!]])}${shade("brass", [[0, "#f6e3a1"], [0.3, "#d2a942"], [0.52, "#f3dc8f"], [0.75, "#b98a2b"], [1, "#8f661a"]], 0.5)}${shade("steel", [[0, "#fdfaf0"], [1, "#8d8468"]], 1)}${shade("paper", [[0, "#fffdf5"], [1, "#efe6cf"]], 0.3)}${shade("wheel", [[0, "#050505"], [0.45, "#4a4742"], [1, "#050505"]])}<radialGradient id="face" cx="0.5" cy="0.4" r="0.7"><stop stop-color="#fffaf0"/><stop offset="1" stop-color="#d9caa4"/></radialGradient><radialGradient id="pin" cx="0.35" cy="0.3" r="0.8"><stop stop-color="#ffb3a8"/><stop offset="0.4" stop-color="#dd3a2b"/><stop offset="1" stop-color="#7e130b"/></radialGradient>${noise("grain", "0.006 0.16", c.grain, 2.6, -0.95)}${noise("hide", "0.55", "0 0 0", 1.5, -0.55)}<filter id="drop" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="1" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.45"/></filter><clipPath id="card"><rect width="${width}" height="${height}" rx="22"/></clipPath><clipPath id="panel"><rect x="${panel.x}" y="${panel.y}" width="${panel.w}" height="${panel.h}" rx="16"/></clipPath></defs><g clip-path="url(#card)">${planks}${leather}${gauge}${counter}${gold}${plaque}${paper}${polaroid}${coins}</g><rect x="0.75" y="0.75" width="${width - 1.5}" height="${height - 1.5}" rx="21.3" fill="none" stroke="${c.gap}" stroke-opacity="0.7" stroke-width="1.5"/></svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -516,6 +594,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === NEON.id) return neonCard(user);
 	if (user && id === CYBERPUNK.id) return cyberpunkCard(user, theme);
 	if (user && id === TACTILE.id) return tactileCard(user, theme);
+	if (user && id === DESK.id) return deskCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
