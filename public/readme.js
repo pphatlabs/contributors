@@ -334,7 +334,7 @@ export function readme(user) {
   show();
   keep(true);
   const right = h("div", { class: "sheet", tabindex: "0", role: "region", "aria-label": README_TABS.preview }, doc);
-  const views = VIEWS.map((one) => h("button", { type: "button", class: one, onclick: () => look(one) }, README_TABS[one]));
+  const views = VIEWS.map((one) => h("button", { type: "button", onclick: () => look(one) }, README_TABS[one]));
   // A card that is in the preview can be moved.
   doc.addEventListener("dragstart", (event) => {
     const id = /** @type {Element} */ (event.target).closest?.("[data-card]")?.getAttribute("data-card");
