@@ -202,7 +202,6 @@ app.get(FEED, async (c) => c.body(await feed(c.env.DB, originOf(c.req.url)), 200
 // Where people and feed readers also look.
 app.on("GET", ["/feed.xml", "/feed", "/rss"], (c) => c.redirect(FEED, 301));
 app.get("/llms.txt", async (c) => c.text(await llms(c.env.DB, originOf(c.req.url)), 200, { "Cache-Control": "public, max-age=3600" }));
-app.get("/favicon.ico", (c) => c.redirect("/icons/favicon.svg", 301));
 app.get("/robots.txt", (c) =>
 	c.text(
 		c.env.PREVIEW ? "User-agent: *\nAllow: /\n" : `User-agent: *\nAllow: /\n\nSitemap: ${originOf(c.req.url)}/sitemap.xml\n`,
