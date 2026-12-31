@@ -1489,9 +1489,9 @@ describe("badges for READMEs", () => {
 		expect(small.headers.get("Content-Security-Policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
 		expect(await small.text()).toContain("<title>1K contributions: 1,200 in total</title>");
 		expect(await text("/users/ann/cards/place.svg")).toBe("#1: In Cambodia");
-		// One has every period, and is as wide as two.
+		// One has every period. It is as wide as the others.
 		const wide = await (await send("/users/ann/cards/contribution-stats.svg?theme=light")).text();
-		expect(wide).toContain('width="484" height="200"');
+		expect(wide).toContain('width="390" height="212"');
 		expect(wide).toContain("<title>Contribution stats of @ann: 24h 12, rank 2; ");
 		expect(wide).toContain(">Top 100%</text>");
 		expect(await text("/users/nobody/cards/contribution-stats.svg")).toBe("@nobody: Not on the leaderboard yet");

@@ -150,8 +150,8 @@ describe("what the Worker and the browser share", () => {
 		expect(starts).toEqual([0, 2, 5, 9, 13]);
 		expect(nodes.map(isCardRow)).toEqual([false, false, true, false, false]);
 		expect(md(a)).toContain("<a class=mini href=/users/ann data-card=streak><img class=dark src=/users/ann/cards/streak.svg?theme=dark");
-		expect(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" })).toContain('width="484"');
-		expect(md(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" }))).toContain("width=484 height=200");
+		expect(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" })).toContain('width="390"');
+		expect(md(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" }))).toContain("width=390 height=212");
 		// Not from other sites, and not within a link.
 		expect(md(a.replaceAll("topcontributor.dev", "example.com"))).not.toContain("<img");
 		expect(md(`text ${a}`)).toContain("class=mini");

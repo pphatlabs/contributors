@@ -186,7 +186,7 @@ export function badgesOf(user) {
  * A number of someone's, as a card for their README.
  * @typedef {{ id: string, label: string, icon: "globe" | "pin" | "commit" | "joined" | "flame", name: string, note: string, wide?: boolean }} Stat
  */
-/** The one with every period, as wide as two others. */
+/** The one with every period. */
 export const ALL_PERIODS = "contribution-stats";
 /** Their ids are in addresses too, next to those of the badges. @param {UserDetail} user @returns {Stat[]} */
 export function statsOf(user) {
@@ -304,11 +304,14 @@ export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=
 export const CARD_SIZE = { width: 860, height: 368 };
 /** One badge or stat as a picture, drawn by src/readme.ts. @param {string} login @param {string} id @param {"dark" | "light"} theme */
 export const smallCardPath = (login, id, theme) => `${userPath(login)}/cards/${id}.svg?theme=${theme}`;
-export const SMALL_CARD = { width: 240, height: 96 };
-/** Two small ones and the space between them, in both directions. */
-export const WIDE_CARD = { width: 484, height: 200 };
+/**
+ * All as wide, so that they line up: two in a row on a computer, and one that fills the line on a phone. The last 8 pixels
+ * are empty, as a README has no other way to keep them apart.
+ */
+export const SMALL_CARD = { width: 390, height: 96 };
+export const TALL_CARD = { width: 390, height: 212 };
 /** @param {string} id */
-const sizeOf = (id) => (id === ALL_PERIODS ? WIDE_CARD : SMALL_CARD);
+const sizeOf = (id) => (id === ALL_PERIODS ? TALL_CARD : SMALL_CARD);
 /** Its code, on one line, so that lines in a row are cards in a row. Without its numbers, as the picture changes and this doesn't. @param {string} login @param {{ id: string, label: string }} card */
 export const smallCardCode = (login, { id, label }) =>
   `<a href="${HOME}${userPath(login)}"><picture><source media="(prefers-color-scheme: dark)" srcset="${HOME}${smallCardPath(login, id, "dark")}"><img alt="${label} of @${login}" src="${HOME}${smallCardPath(login, id, "light")}" width="${sizeOf(id).width}"></picture></a>`;
