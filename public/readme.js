@@ -1,4 +1,4 @@
-import { badgeCard, h, icon } from "./dom.js";
+import { ask, badgeCard, h, icon } from "./dom.js";
 import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
 import { badgesOf, cardCode, isCardRow, markdownView, PROFILE_CARDS, profileCardPath, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
 
@@ -148,9 +148,9 @@ export function readme(user) {
     card.button.focus({ preventScroll: true });
   }
   /** Starts over from a template. What someone wrote themselves is only lost if they say so. @param {string} code @param {HTMLButtonElement} button */
-  function use(code, button) {
+  async function use(code, button) {
     const own = box.value.trim() && !templates.some((one) => one.code === box.value);
-    if (box.value === code || (own && !confirm("Use this template? Your edits will be lost."))) return;
+    if (box.value === code || (own && !(await ask("Use this template?", "Your edits will be lost.", "Use template")))) return;
     change(code, true);
     button.focus({ preventScroll: true });
   }
@@ -233,8 +233,8 @@ export function readme(user) {
     event.preventDefault();
     apply(edit);
   }
-  function startOver() {
-    if (!confirm("Reset the README? Your edits will be lost.")) return;
+  async function startOver() {
+    if (!(await ask("Reset the README?", "Your edits will be lost.", "Reset"))) return;
     box.value = written;
     box.setSelectionRange(0, 0);
     edited();
