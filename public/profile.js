@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeCard, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { listPath, medalCount, missingUser, number, plural, README_BUTTON, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
+import { listPath, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -46,7 +46,12 @@ export const profile = (login, openAdd) => about(login, openAdd, profileOf);
 export const readmePage = (login, openAdd) => about(login, openAdd, (user) => ({
   ...readmePageView(user),
   nodes: [
-    h("nav", { class: "back", "aria-label": "Breadcrumb" }, h("a", { href: userPath(user.login) }, icon("left"), user.name ?? user.login)),
+    h("nav", { class: "back", "aria-label": "Breadcrumb" },
+      h("a", { href: "/" }, icon("left"), "Leaderboard"),
+      h("span", { class: "sep", "aria-hidden": "true" }, "/"),
+      h("a", { href: userPath(user.login) }, user.login),
+      h("span", { class: "sep", "aria-hidden": "true" }, "/"),
+      h("span", { "aria-current": "page" }, README_CRUMB)),
     readme(user),
   ],
 }));

@@ -1479,6 +1479,7 @@ describe("badges for READMEs", () => {
 		const page = await (await send("/users/ann/readme")).text();
 		expect(page).toContain("<h1>README for your profile</h1>");
 		expect(page).toContain("<title>README for ");
+		expect(page).toContain('<a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
 		// Cards for it are beside it: what they earned, if anything, and their numbers.
 		expect(await (await send("/users/bob/readme")).text()).toContain('<aside aria-label="Cards for your README"><h2>Achievements</h2><ul class="earned"><li class="');
 		expect(page).toContain('<aside aria-label="Cards for your README"><h2>Stats</h2><ul class="stats"><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');

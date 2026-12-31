@@ -364,6 +364,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .back { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin: -16px 0 12px; }
 .back a { display: inline-flex; align-items: center; gap: 7px; min-height: var(--target); color: var(--muted); font-size: 13px; }
 .back .sep { color: var(--faint); font-size: 13px; }
+.back [aria-current] { color: var(--text); font-size: 13px; }
 .back .flag { font-size: 14px; line-height: 1; }
 /* Who it is stays beside what they did, where there is room. */
 .profile { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }

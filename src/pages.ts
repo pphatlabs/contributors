@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_BUTTON, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { MarkdownNode } from "../public/shared.js";
@@ -401,7 +401,7 @@ export async function readmePage(db: D1Database, login: string, segment: string)
 		status: 200,
 		...readmePageView(user),
 		data: { path: `/users/${segment}`, json: user },
-		main: html`<nav class="back" aria-label="Breadcrumb"><a href="${userPath(user.login)}">${user.name ?? user.login}</a></nav>
+		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(user.login)}">${user.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${README_CRUMB}</span></nav>
 <div class="beside">${readme}<aside aria-label="Cards for your README">${badges.length > 0 && html`<h2>Achievements</h2>${achievements(badges)}`}<h2>Stats</h2><ul class="stats">${statsOf(user).map(({ name, note }) => html`<li><b>${name}</b><small>${note}</small></li>`)}</ul></aside></div>`,
 	};
 }
