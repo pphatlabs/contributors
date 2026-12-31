@@ -178,8 +178,8 @@ input::placeholder { color: var(--faint); opacity: 1; }
 }
 .pills { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgb(22 22 24 / 0.68); box-shadow: inset 0 1px 0 rgb(var(--ink) / 0.07), inset 0 0 0 1px rgb(var(--ink) / 0.07); }
 .pills :is(a, button) { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: calc(var(--target) - 4px); padding: 0 13px; border-radius: 999px; color: rgb(226 226 230 / 0.72); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color 150ms ease, color 150ms ease; }
-.pills :is([aria-current], [aria-pressed="true"]) { background: rgb(var(--ink) / 0.1); box-shadow: inset 0 1px 0 rgb(var(--ink) / 0.1), inset 0 0 0 1px rgb(var(--ink) / 0.05); color: var(--text); }
-.pills :is([aria-current], [aria-pressed="true"])::after { content: ""; position: absolute; right: 28%; bottom: 0; left: 28%; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); box-shadow: 0 0 8px rgb(85 207 255 / 0.55); }
+.pills :is([aria-current], [aria-pressed="true"], [aria-selected="true"]) { background: rgb(var(--ink) / 0.1); box-shadow: inset 0 1px 0 rgb(var(--ink) / 0.1), inset 0 0 0 1px rgb(var(--ink) / 0.05); color: var(--text); }
+.pills :is([aria-current], [aria-pressed="true"], [aria-selected="true"])::after { content: ""; position: absolute; right: 28%; bottom: 0; left: 28%; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); box-shadow: 0 0 8px rgb(85 207 255 / 0.55); }
 
 table { width: 100%; border-collapse: separate; border-spacing: 0; }
 th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; text-align: left; }
@@ -430,9 +430,9 @@ h1 + .claimed { width: 24px; height: 24px; }
 
 .history { margin-top: 24px; }
 .history .card-top:last-child { margin-bottom: 0; }
-.history .pills { width: fit-content; max-width: 100%; }
-.history .pills button { border: 0; background: none; font-family: inherit; cursor: pointer; }
-.history .pills [aria-pressed="true"] { background: rgb(var(--ink) / 0.1); }
+.card .pills { width: fit-content; max-width: 100%; }
+.card .pills button { border: 0; background: none; font-family: inherit; cursor: pointer; }
+.card .pills :is([aria-pressed="true"], [aria-selected="true"]) { background: rgb(var(--ink) / 0.1); }
 .ranks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 14px; margin-top: 24px; color: var(--faint); font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
 .scale { position: relative; min-width: 24px; }
 .scale span { position: absolute; right: 0; translate: 0 -50%; }
@@ -478,6 +478,8 @@ h1 + .claimed { width: 24px; height: 24px; }
 .readme { margin-top: 24px; }
 .readme > .note { margin-top: 4px; }
 .readme .label { margin: 18px 0 8px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
+.readme .pills { margin: 18px 0 12px; }
+.readme .pills button { padding: 0 13px; }
 /* The card, in the version for the page's theme. */
 .readme .preview { display: block; border-radius: 22px; }
 .readme .preview img { display: block; width: 100%; height: auto; border-radius: 22px; }
@@ -632,7 +634,7 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .badge { box-shadow: inset 0 0 0 1px var(--line); color: var(--faint); }
   .toolbar { box-shadow: var(--ring), 0 10px 28px rgb(0 0 0 / 0.08); }
   .pills { background: rgb(0 0 0 / 0.04); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.05); }
-  .pills :is([aria-current], [aria-pressed="true"]), .history .pills [aria-pressed="true"] { background: #ffffff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1), inset 0 0 0 1px rgb(0 0 0 / 0.05); }
+  .pills :is([aria-current], [aria-pressed="true"], [aria-selected="true"]), .card .pills :is([aria-pressed="true"], [aria-selected="true"]) { background: #ffffff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.1), inset 0 0 0 1px rgb(0 0 0 / 0.05); }
   .role.creator { border-color: #8250df; color: #8250df; }
   .role.contributor { border-color: #1a7f37; color: #1a7f37; }
   .avatar { background: var(--raised); }

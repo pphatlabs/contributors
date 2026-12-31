@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, bestRank, CARD_SIZE, cardSvgPath, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_TEXT, README_TITLE, readmeCode, readmeView, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, AWARDS, bestRank, CARD_SIZE, cardSvgPath, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_TABS, README_TEXT, README_TITLE, readmeCode, readmeView, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { Account, Period, Role, UserDetail } from "./api";
@@ -378,7 +378,7 @@ ${badges.length > 0 && html`<section class="card"><div class="card-top"><h2>Achi
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
 <section class="card words"><h2>${text.about.heading}</h2>${text.about.text.map((line) => html`<p>${line}</p>`)}</section>
 ${user.nearby.users.length > 0 && html`<section class="card near"><div class="card-top"><h2>${text.nearby}</h2><p class="note">Contributions in the past year</p></div><ul>${user.nearby.users.map((other) => html`<li><a href="${userPath(other.login)}">${avatar(other.avatar_url, 36)}<span><b>${other.name ?? other.login}</b><small>Rank ${number(other.rank)} · ${number(other.count)}</small></span></a></li>`)}</ul></section>`}
-<section class="card readme"><h2>${README_TITLE}</h2><p class="note">${README_TEXT}</p><p class="label">Preview</p>${readmePreview(user)}<p class="label">Code</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div></section>
+<section class="card readme"><h2>${README_TITLE}</h2><p class="note">${README_TEXT}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div><p class="label">${README_TABS.preview}</p>${readmePreview(user)}</section>
 <p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p></div></div>`,
 	};
 }

@@ -187,6 +187,8 @@ export const HOME = "https://topcontributor.dev";
 
 export const README_TITLE = "README for your profile";
 export const README_TEXT = "Copy this into your GitHub profile README and make it your own. The card updates by itself, follows GitHub’s light or dark mode, and links to this page.";
+/** The code to copy, and what it looks like. Tabs in the browser, one under the other without scripts. */
+export const README_TABS = { code: "README", preview: "Preview" };
 /** In place of a bio, for them to replace. */
 export const README_ABOUT = "Write a few lines about yourself here.";
 
