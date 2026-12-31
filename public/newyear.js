@@ -3,7 +3,7 @@ import { NEW_YEAR, timeLeft } from "./shared.js";
 
 /** The popup for the new year. app.js only loads this in the days around it. After that, this file and newyear.css can go. */
 
-/** What the visitor has closed: the "countdown", the "party" after midnight, or the dock too, so "all" of it. */
+/** What the visitor has closed: the "countdown", or the "party" after midnight. The first dock could be hidden too, which is "all" of it. */
 const KEY = "new-year";
 /** People are in the middle of something there. */
 const BUSY = /^\/(claim|subscribe|unsubscribe)/;
@@ -63,10 +63,8 @@ function dock() {
   const words = h("span");
   const [days, hours, minutes, seconds] = [h("span"), rolling(), rolling(), rolling()];
   const time = h("b", {}, days, hours.node, ":", minutes.node, ":", seconds.node);
-  const opens = h("button", { type: "button", class: "open", onclick: () => morph(bar, () => (leave(), show())) }, h("i", { "aria-hidden": "true" }, "2027"), words, time);
-  const bar = h("aside", { class: "dock", "aria-label": "New year" },
-    opens,
-    h("button", { type: "button", class: "away", "aria-label": "Hide the countdown", title: "Hide", onclick: () => (leave(), keep("all")) }, icon("close")));
+  const opens = h("button", { type: "button", class: "open", title: "Restore", onclick: () => morph(bar, () => (leave(), show())) }, h("i", { "aria-hidden": "true" }, "2027"), words, time, h("span", { class: "corner" }, icon("restore")));
+  const bar = h("aside", { class: "dock", "aria-label": "New year" }, opens);
   function leave() {
     clearTimeout(timer);
     removeEventListener("scroll", place);
@@ -266,7 +264,7 @@ function fireworks(canvas) {
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** @param {"countdown" | "party" | "all"} closed */
+/** @param {"countdown" | "party"} closed */
 function keep(closed) {
   try {
     localStorage.setItem(KEY, closed);
