@@ -37,9 +37,10 @@ const METALS: Record<string, [metal: string, deep: string, pale: string]> = {
 	rose: ["#ff8fb1", "#b3305f", "#ffe1ea"],
 	violet: ["#b69cff", "#6240c4", "#ece5ff"],
 };
-/** As in public/dom.js, which only runs in a browser. */
+/** As in public/dom.js, which only runs in a browser. This one has no line under it, for on a photo. */
+const CROWN = "M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z";
 const ICONS: Record<string, string> = {
-	crown: "M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294zM5 21h14",
+	crown: `${CROWN}M5 21h14`,
 	pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",
 	flame: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
 	commit: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 12h6M16 12h6",
@@ -52,6 +53,13 @@ const ICONS: Record<string, string> = {
 const hexagon = (x: number, y: number, w: number, h: number) =>
 	`${x + w / 2},${y} ${x + w},${y + h / 4} ${x + w},${y + (3 * h) / 4} ${x + w / 2},${y + h} ${x},${y + (3 * h) / 4} ${x},${y + h / 4}`;
 const clip = (text: string, most: number) => ([...text].length > most ? `${[...text].slice(0, most - 1).join("")}…` : text);
+
+/** The crown of the top 3, on a photo with its ring around it, as on the profile (see .ring in public/style.css). */
+function crownOn(x: number, y: number, radius: number, metal: string) {
+	const [fill, deep] = METALS[metal]!;
+	const edge = `#${[1, 3, 5].map((i) => Math.round(parseInt(deep.slice(i, i + 2), 16) * 0.45).toString(16).padStart(2, "0")).join("")}`;
+	return html`<path d="${CROWN}" transform="translate(${(x + radius * 0.69).toFixed(1)} ${(y - radius * 1.01).toFixed(1)}) rotate(24) scale(${((radius * 0.66) / 24).toFixed(2)}) translate(-12 -12)" fill="${fill}" stroke="${edge}" stroke-width="1.5" stroke-linejoin="round"/>`;
+}
 
 /** The photo, inside the picture. Without it, the first letter. */
 async function photoOf(url: string): Promise<string | null> {
@@ -145,7 +153,7 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 		photo
 			? html`<image href="${photo}" x="${PAD}" y="${PAD}" width="64" height="64" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`
 			: html`<circle cx="${PAD + 32}" cy="${PAD + 32}" r="32" fill="${t.tile}"/><text x="${PAD + 32}" y="${PAD + 41}" text-anchor="middle" font-size="26" font-weight="600" fill="${t.body}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
-	}<text x="${PAD + 84}" y="${PAD + 28}" font-size="24" font-weight="700" fill="${t.text}">${clip(name, 34)}</text><text x="${PAD + 84}" y="${PAD + 52}" font-size="14" fill="${t.muted}">${clip(handle, 60)}</text></g>`;
+	}${crown && crownOn(PAD + 32, PAD + 32, 36, crown)}<text x="${PAD + 84}" y="${PAD + 28}" font-size="24" font-weight="700" fill="${t.text}">${clip(name, 34)}</text><text x="${PAD + 84}" y="${PAD + 52}" font-size="14" fill="${t.muted}">${clip(handle, 60)}</text></g>`;
 
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${countryName(user.country!)}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
 	return String(await frame(html`${header}${tilesSvg}${calendar}${achievements}`, label));
@@ -220,7 +228,7 @@ async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 		photo
 			? html`<image href="${photo}" x="${middle - face.r}" y="${face.y - face.r}" width="${face.r * 2}" height="${face.r * 2}" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`
 			: html`<circle cx="${middle}" cy="${face.y}" r="${face.r}" fill="${t.tile}"/><text x="${middle}" y="${face.y + 12}" text-anchor="middle" font-size="34" font-weight="600" fill="${t.body}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
-	}<g text-anchor="middle"><text x="${middle}" y="${at.name}" font-size="20" font-weight="700" fill="${t.text}">${clip(name, 18)}</text><text x="${middle}" y="${at.login}" font-size="13.5" fill="${t.muted}">@${clip(user.login, 26)}</text>${place && html`<text x="${middle}" y="${at.place}" font-size="13.5" fill="${t.muted}">${clip(place, 26)}</text>`}${badges.length > 0 && html`<text x="${middle}" y="${at.count}" font-size="12.5" fill="${t.muted}">${plural(badges.length, "achievement")}</text>`}</g>${medals}<g transform="translate(${middle - 60} ${height - (two ? 34 : 38)})">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.muted}">TopContributor</text></g>`;
+	}${crown && crownOn(middle, face.y, face.r + 4.5, crown)}<g text-anchor="middle"><text x="${middle}" y="${at.name}" font-size="20" font-weight="700" fill="${t.text}">${clip(name, 18)}</text><text x="${middle}" y="${at.login}" font-size="13.5" fill="${t.muted}">@${clip(user.login, 26)}</text>${place && html`<text x="${middle}" y="${at.place}" font-size="13.5" fill="${t.muted}">${clip(place, 26)}</text>`}${badges.length > 0 && html`<text x="${middle}" y="${at.count}" font-size="12.5" fill="${t.muted}">${plural(badges.length, "achievement")}</text>`}</g>${medals}<g transform="translate(${middle - 60} ${height - (two ? 34 : 38)})">${sign(ICONS.code!, 0, 0, 0.75, t.accent)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.muted}">TopContributor</text></g>`;
 
 	const [left, right] = [side + 30, width - 30];
 	// A rank without contributions is the last one, which says nothing.

@@ -1503,6 +1503,8 @@ describe("badges for READMEs", () => {
 		expect(activity.headers.get("Content-Security-Policy")).toBe("default-src 'none'; img-src data:; style-src 'unsafe-inline'");
 		const graph = await activity.text();
 		expect(graph).toContain('width="860" height="320"');
+		// In the top 3 of a period, so both have a crown on the photo.
+		for (const card of [light, graph]) expect(card).toMatch(/<path d="M11\.562[^>]*rotate\(24\)[^>]* fill="#cfd8e6"/);
 		expect(graph).toContain("<title>ann on TopContributor: rank 2 of 2, #1 in Cambodia, 12 contributions in the past year");
 		expect(graph).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(await text("/users/nobody/cards/activity.svg")).toBe("@nobody: Not on the leaderboard yet");
