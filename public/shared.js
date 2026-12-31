@@ -307,7 +307,8 @@ export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=
 export const OVERVIEW = { id: "card", name: "Overview", note: "Calendar and achievements", alt: "ranks, contributions, streak and achievements", size: { width: 860, height: 368 } };
 export const ACTIVITY = { id: "activity", name: "Activity", note: "Your past year as a graph", alt: "ranks, streak and a graph of the past year", size: { width: 860, height: 320 } };
 export const PROJECTS = { id: "projects", name: "Projects", note: "Your top repositories", alt: "followers, rank, streak and top repositories", size: { width: 860, height: 340 } };
-export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS];
+export const NEON = { id: "neon", name: "Neon", note: "Glowing, and always dark", alt: "ranks, contributions, streak and achievements in neon", size: { width: 860, height: 360 } };
+export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON];
 /** @typedef {typeof OVERVIEW} ProfileCard */
 /** @param {string} login @param {ProfileCard} card @param {"dark" | "light"} theme */
 export const profileCardPath = (login, { id }, theme) => (id === OVERVIEW.id ? cardSvgPath(login, theme) : smallCardPath(login, id, theme));
@@ -501,7 +502,7 @@ export function markdownView(text, depth = 0, starts = []) {
 /** Under a line of text, it makes that a heading. */
 const UNDERLINE = /^ {0,3}(=+|-+) *$/;
 /** The address of a big card from this site. */
-const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects))\.svg/;
+const CARD = /https:\/\/topcontributor\.dev\/users\/([\w-]+)\/(?:card|cards\/(activity|projects|neon))\.svg/;
 
 /** Both versions, as GitHub has one for each mode. The page's theme shows one of them. @param {string} login @param {ProfileCard} card */
 const cardView = (login, card) =>
