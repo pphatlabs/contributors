@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PRODUCT, PROJECTS, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, GLASS, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -1119,6 +1119,80 @@ async function productCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="wall" cx="0.27" cy="0.35" r="0.85"><stop stop-color="${c.wall[0]}"/><stop offset="1" stop-color="${c.wall[1]}"/></radialGradient><filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter><clipPath id="card"><rect width="${width}" height="${height}" rx="24"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#wall)"/>${chart}${product}${person}${sheet}${coins}</g><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="23.5" fill="none" stroke="${c.line}"/></svg>`);
 }
 
+/** The big card as the display of a spaceship: the photo in the middle of a radar, a point for each period, and a panel in each corner. */
+async function radarCard(user: UserDetail, theme: Theme): Promise<string> {
+	const dark = theme === "dark";
+	const c = dark
+		? { bg: ["#07101f", "#010204"], line: "#19b5f1", text: "#ffffff", muted: "#9aa7b4", panel: "#10161f", veil: 0.82, grid: 0.07, star: "#ffffff", hot: "#ffb347" }
+		: { bg: ["#ffffff", "#dcebf5"], line: "#0878ab", text: "#0b2230", muted: "#4c6373", panel: "#ffffff", veil: 0.85, grid: 0.1, star: "#0878ab", hot: "#c65a00" };
+	const { width, height } = RADAR.size;
+	const { name, place, badges, crown, streak } = userView(user);
+	const of = (period: string) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+	const [year, total] = [of("1y"), of("total")];
+	const { counts } = user.days;
+	const photo = await photoOf(user.avatar_url);
+	const [cx, cy] = [width / 2, height / 2];
+	const f = (value: number) => value.toFixed(1);
+	const at = (angle: number, r: number) => [cx + r * Math.cos((angle * Math.PI) / 180), cy + r * Math.sin((angle * Math.PI) / 180)] as const;
+
+	// Always the same sky.
+	const stars = Array.from({ length: 34 }, (_, i) => html`<circle cx="${(i * 263 + 71) % width}" cy="${(i * 149 + 37) % height}" r="${[0.7, 1.1, 0.8][i % 3]}" fill="${c.star}" fill-opacity="${[0.5, 0.3, 0.7][i % 3]}"/>`);
+	const circle = (r: number, opacity: number, wide = 1, dash = "") => html`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${c.line}" stroke-opacity="${opacity}" stroke-width="${wide}" ${dash && raw(`stroke-dasharray="${dash}"`)}/>`;
+	const [ax, ay] = at(-62, 98);
+	const [bx, by] = at(-20, 98);
+	const rings = html`<circle cx="${cx}" cy="${cy}" r="98" fill="${c.line}" fill-opacity="0.05"/><path d="M${cx} ${cy}L${f(ax)} ${f(ay)}A98 98 0 0 1 ${f(bx)} ${f(by)}Z" fill="url(#sweep)"/>${circle(98, 0.75, 1.8)}${circle(124, 0.45, 1.5)}${circle(150, 0.25, 1.5)}${circle(111, 0.25, 1, "7 7")}${circle(137, 0.2, 1, "7 7")}${circle(176, 0.18, 1, "9 9")}`;
+
+	// The past 52 weeks around the photo, clockwise from the top.
+	const weeks = weeksToNow(user.days);
+	const busiest = Math.max(0, ...weeks.map(({ count }) => count));
+	const beams = weeks.map(({ count }, i) => {
+		const angle = -90 + ((i + 0.5) / weeks.length) * 360;
+		const [x1, y1] = at(angle, 57);
+		const [x2, y2] = at(angle, 58 + (count / Math.max(1, busiest)) * 33);
+		return html`<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}" stroke="${count > 0 && count === busiest ? c.hot : c.line}" stroke-opacity="${count > 0 ? 0.95 : 0.35}" stroke-width="3.4"/>`;
+	});
+	const core = html`<circle cx="${cx}" cy="${cy}" r="52" fill="${c.panel}"/>${
+		photo
+			? html`<image href="${photo}" x="${cx - 48}" y="${cy - 48}" width="96" height="96" clip-path="url(#face)" preserveAspectRatio="xMidYMid slice"/>`
+			: html`<text x="${cx}" y="${cy + 17}" text-anchor="middle" font-size="48" font-weight="700" fill="${c.line}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
+	}${circle(50, 1, 2.5)}${crown && crownOn(cx, cy, 52, crown)}`;
+
+	// The farther from the middle, the more contributions, on a scale where each step is a few times the one before.
+	const scale = Math.log1p(Math.max(1, total.count));
+	const points = ([["24h", 163, "end"], ["7d", -146, "end"], ["1m", -88, "middle"], ["1y", -24, "start"], ["total", 72, "middle"]] as const).map(([period, angle, anchor]) => {
+		const { count } = of(period);
+		const [x, y] = at(angle, 104 + (Math.log1p(count) / scale) * 46);
+		const [fromX, fromY] = at(angle, 98);
+		const tx = x + (anchor === "end" ? -13 : anchor === "start" ? 13 : 0);
+		const ty = y + (anchor !== "middle" ? -3 : angle < 0 ? -27 : 22);
+		return html`<path d="M${f(fromX)} ${f(fromY)}L${f(x)} ${f(y)}" stroke="${c.line}" stroke-opacity="0.7" stroke-width="1.5"/><circle cx="${f(x)}" cy="${f(y)}" r="9" fill="${c.line}" fill-opacity="0.25"/><circle cx="${f(x)}" cy="${f(y)}" r="5" fill="${c.line}"/><g class="over" text-anchor="${anchor}"><text x="${f(tx)}" y="${f(ty)}" font-size="11.5" font-weight="600" fill="${c.line}">${period === "1y" ? "Past year" : PERIODS[period]}</text><text x="${f(tx)}" y="${f(ty + 16)}" font-size="16" font-weight="700" fill="${c.text}">${number(count)}</text></g>`;
+	});
+
+	const box = { w: 206, h: 100 };
+	const bracket = (x: number, y: number, w: number, h: number, long: number, opacity: number) =>
+		html`<path d="M${x} ${y + long}V${y}H${x + long}M${x + w - long} ${y}H${x + w}V${y + long}M${x + w} ${y + h - long}V${y + h}H${x + w - long}M${x + long} ${y + h}H${x}V${y + h - long}" fill="none" stroke="${c.line}" stroke-opacity="${opacity}" stroke-width="1.8"/>`;
+	const panel = (x: number, y: number, title: string, inside: unknown) => html`<rect x="${x}" y="${y}" width="${box.w}" height="${box.h}" rx="6" fill="${c.panel}" fill-opacity="${c.veil}"/>${bracket(x - 5, y - 5, box.w + 10, box.h + 10, 11, 0.8)}<text x="${x + 14}" y="${y + 22}" font-size="13" font-weight="700" letter-spacing="0.6" fill="${c.line}">${title}</text><rect x="${x}" y="${y + 32}" width="${box.w}" height="1" fill="${c.line}" fill-opacity="0.4"/>${inside}`;
+	const small = (x: number, y: number, text: string, color = c.muted, anchor = "start") => html`<text x="${x}" y="${y}" font-size="11.5" font-weight="500" text-anchor="${anchor}" fill="${color}">${text}</text>`;
+	const [left, right, top, low] = [30, width - 30 - box.w, 30, height - 30 - box.h];
+
+	const about = linesOf(user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`, 31, 2);
+	const who = panel(left, top, clip(name, 20), html`${small(left + 14, top + 51, clip(place ? `@${user.login} · ${place}` : `@${user.login}`, 29))}${about.map((line, i) => small(left + 14, top + 71 + i * 16, line, c.text))}`);
+	const rank = `#${number(year.rank)}`;
+	const standing = panel(right, top, "WORLD RANK", html`<text x="${right + 13}" y="${top + 69}" font-size="${Math.min(36, Math.floor(98 / rank.length / 0.6))}" font-weight="800" fill="${c.text}" ${dark && raw(`filter="url(#glow)"`)}>${rank}</text>${small(right + 120, top + 51, `of ${number(user.tracked)}`)}${year.count > 0 && html`<text x="${right + 120}" y="${top + 69}" font-size="15" font-weight="700" fill="${c.line}">${shareOf(year.rank, user.tracked)}</text>`}${small(right + 14, top + 89, place && user.country_rank ? `#${number(user.country_rank)} in ${clip(place, 20)}` : `${plural(counts.filter(Boolean).length, "active day")} in a year`, c.text)}`);
+	const rows: [string, string][] = [["Current streak", plural(streak, "day")], ["Best of the year", plural(longestStreak(counts), "day")], ["Followers", number(user.followers)]];
+	const activity = panel(left, low, "ACTIVITY", rows.map(([label, value], i) => html`${small(left + 14, low + 51 + i * 18.5, label)}<text x="${left + box.w - 14}" y="${low + 51 + i * 18.5}" font-size="14" font-weight="700" text-anchor="end" fill="${i ? c.text : c.line}">${value}</text>`));
+	const best = bestOf(badges, badges.length);
+	const apart = Math.min(22, (box.w - 28 - 16) / Math.max(1, best.length - 1));
+	const months = monthsOf(user.days).slice(-12);
+	const most = Math.max(0, ...months.map(({ count }) => count));
+	const month = months.findLast(({ count }) => count === most);
+	const medals = panel(right, low, best.length ? plural(best.length, "achievement").toUpperCase() : "ACHIEVEMENTS", html`${best.length ? best.map((badge, i) => sign(ICONS[badge.icon] ?? ICONS.star!, Number(f(right + 14 + i * apart)), low + 43, 0.67, (METALS[badge.metal] ?? METALS.bronze!)[dark ? 0 : 1])) : small(right + 14, low + 56, "None yet")}<text class="mono" x="${right + 14}" y="${low + 86}" font-size="11" fill="${c.line}">${month && most > 0 ? `> ${month.name.slice(0, 3)}: ${number(most)}, the most` : "> Waiting for a signal"}</text>`);
+	const brand = html`<g transform="translate(${cx - 59} 8)">${sign(ICONS.code!, 0, 0, 0.7, c.line)}<text x="23" y="13" font-size="12.5" font-weight="600" fill="${c.text}">TopContributor</text></g>`;
+
+	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .mono { font-family: ${MONO}; } .over text { paint-order: stroke; stroke: ${c.bg[0]}; stroke-width: 4px; stroke-linejoin: round; }`)}</style><defs><radialGradient id="space" cx="0.5" cy="0.5" r="0.7"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></radialGradient><linearGradient id="sweep" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.line}" stop-opacity="0"/><stop offset="1" stop-color="${c.line}" stop-opacity="0.45"/></linearGradient><pattern id="grid" width="43" height="43" patternUnits="userSpaceOnUse"><path d="M43 0H0V43" fill="none" stroke="${c.line}" stroke-opacity="${c.grid}"/></pattern><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="face"><circle cx="${cx}" cy="${cy}" r="48"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="14"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#space)"/><rect width="${width}" height="${height}" fill="url(#grid)"/>${stars}${bracket(12, 12, width - 24, height - 24, 22, 0.6)}<g ${dark && raw(`filter="url(#glow)"`)}>${rings}${beams}</g>${core}${points}${who}${standing}${activity}${medals}${brand}</g></svg>`);
+}
+
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
 async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
@@ -1201,6 +1275,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === RETRO.id) return retroCard(user, theme);
 	if (user && id === CHAOS.id) return chaosCard(user, theme);
 	if (user && id === PRODUCT.id) return productCard(user, theme);
+	if (user && id === RADAR.id) return radarCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
 	const badge = user && badgesOf(user).find((one) => one.id === id);
