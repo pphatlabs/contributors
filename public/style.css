@@ -593,7 +593,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 }
 /* A page of its own, about as wide as a README on GitHub. */
 .readme, .back:has(+ .readme) { width: 100%; max-width: 900px; margin-inline: auto; }
-.readme > .note:not(.limits) { max-width: 640px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 22px; text-wrap: pretty; }
+.intro p { max-width: 640px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 22px; text-wrap: pretty; }
 .readme .label { margin: 18px 0 8px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
 /* The card, in the version for the page's theme. */
 .readme .preview { display: block; border-radius: 22px; }
@@ -628,7 +628,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .readme pre { flex: 1 1 320px; min-width: 0; padding: 8px 0; border-radius: 8px; }
 .readme code { color: var(--body); font: 12.5px/20px ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* The editor, after GitHub's: one box, with the tabs and tools in its head. */
-.editor { position: relative; --title: #79c0ff; --sign: #ffa657; --tag: #7ee787; --value: #a5d6ff; margin-top: 22px; overflow: clip; border: 1px solid rgb(var(--ink) / 0.14); border-radius: 16px; background: rgb(0 0 0 / 0.28); transition: border-color 150ms ease; }
+.editor { position: relative; --title: #79c0ff; --sign: #ffa657; --tag: #7ee787; --value: #a5d6ff; overflow: clip; border: 1px solid rgb(var(--ink) / 0.14); border-radius: 16px; background: rgb(0 0 0 / 0.28); transition: border-color 150ms ease; }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* Copy stays within reach on the way down a long README. */
 .editor .head { position: sticky; z-index: 2; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid rgb(var(--ink) / 0.1); background: var(--card); }
@@ -701,20 +701,23 @@ h1 + .claimed { width: 24px; height: 24px; }
   body:has(.studio) > footer { display: none; }
   main:has(> .studio) { display: flex; flex-direction: column; min-height: 0; max-width: none; margin: 0; }
   .back:has(+ .studio) { flex: none; margin: 0 0 8px; padding: 0 4px; }
-  /* The cards, the README and the templates. The page puts the README first, as on phones. */
-  .studio { flex: 1; grid-template: minmax(0, 1fr) / 260px minmax(0, 1fr) 104px; gap: 20px; align-items: stretch; min-height: 0; }
-  .studio > * { grid-row: 1; }
+  /* The title across, then the cards, the README and the templates. The page puts the README first, as on phones. */
+  .studio { flex: 1; grid-template: auto minmax(0, 1fr) / 260px minmax(0, 1fr) 104px; gap: 14px 20px; align-items: stretch; min-height: 0; }
+  .studio > * { grid-row: 2; }
+  .studio > .intro { grid-area: 1 / 1 / auto / -1; display: flex; align-items: baseline; gap: 14px; padding: 0 4px; }
+  .intro h1 { flex: none; font-size: 22px; line-height: 30px; }
+  .intro p { max-width: none; margin: 0; font-size: 13px; line-height: 20px; }
   .studio > aside { grid-column: 1; }
   .studio > .readme { grid-column: 2; }
   .studio > .starters { grid-column: 3; overflow-y: auto; scrollbar-width: thin; }
   .starters button { position: relative; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px; }
   .starters button > .icon { position: absolute; top: 12px; right: 12px; }
   .starters small { display: none; }
+  /* As high as the bar of the editor. */
+  .starters h2 { margin: 0; line-height: 49px; }
   .studio .readme { display: flex; flex-direction: column; min-height: 0; max-width: none; overflow: auto; }
   .studio .readme:has(.editor) { overflow: visible; }
-  .studio h1 { flex: none; padding: 0 4px; font-size: 22px; line-height: 30px; }
-  .studio .readme > .note:not(.limits) { flex: none; max-width: none; margin: 0; padding: 0 4px; font-size: 13px; line-height: 20px; }
-  .studio .editor { display: flex; flex: 1; flex-direction: column; min-height: 0; margin-top: 12px; }
+  .studio .editor { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   .studio :is(.head, .foot) { flex: none; }
   .panes { display: grid; flex: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: 0; }
   .panes > * { min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.24) transparent; }
