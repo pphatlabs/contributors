@@ -522,6 +522,21 @@ h1 + .claimed { width: 24px; height: 24px; }
 .stats li { padding: 12px 10px 12px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .stats b { display: block; color: var(--text); font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
 .stats small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+.templates { display: grid; gap: 10px; }
+.templates button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 14px 10px 10px; border: 0; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease; }
+.templates button:focus-visible { outline-offset: -2px; }
+.templates [aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.templates span { flex: 1; min-width: 0; }
+.templates b { display: block; color: var(--text); font-size: 14px; line-height: 19px; }
+.templates small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+.templates .icon { width: 16px; height: 16px; color: var(--accent); }
+.templates [aria-pressed="false"] .icon { visibility: hidden; }
+/* A README, seen from far away. */
+.sketch { display: flex; flex: none; flex-direction: column; gap: 4px; width: 44px; height: 52px; padding: 6px; border-radius: 8px; background: rgb(var(--ink) / 0.06); overflow: hidden; }
+.sketch i { flex: none; height: 3px; border-radius: 2px; background: rgb(var(--ink) / 0.22); }
+.sketch .title { width: 60%; height: 4px; background: rgb(var(--ink) / 0.55); }
+.sketch .big { height: 13px; border-radius: 3px; background: var(--accent); opacity: 0.75; }
+.sketch .pair { height: 8px; background: linear-gradient(90deg, var(--accent) calc(50% - 1px), transparent 0 calc(50% + 1px), var(--accent) 0); opacity: 0.75; }
 .add { position: absolute; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgb(var(--ink) / 0.08); cursor: pointer; }
 .earned .add { bottom: 5px; }
 .stats .add { top: 8px; }
@@ -545,6 +560,7 @@ h1 + .claimed { width: 24px; height: 24px; }
   .beside { grid-template-columns: minmax(0, 1fr); }
   .beside aside { position: static; max-height: none; overflow: visible; }
   .stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .templates { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
   .beside .earned { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
 }
 /* A page of its own, about as wide as a README on GitHub. */
@@ -640,7 +656,7 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .btn.primary:hover { background: var(--strong-hover); }
   .btn.danger:hover { background: rgb(255 154 144 / 0.22); }
   .settings summary:hover { color: var(--text); }
-  .beside summary:hover { background: var(--raised); }
+  .beside summary:hover, .templates button:hover { background: var(--raised); }
   .badge:hover { background: var(--raised); }
   .format button:hover { background: rgb(var(--ink) / 0.1); }
   .format button:hover .icon, .editor .btn:hover .icon { color: var(--text); transform: none; }

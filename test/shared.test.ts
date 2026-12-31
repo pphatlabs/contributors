@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgesOf, bestRank, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, rankNote, readmeCode, safeLink, smallCardCode, timeLeft, userView } from "../public/shared.js";
+import { badgesOf, bestRank, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, rankNote, README_TEMPLATES, readmeCode, safeLink, smallCardCode, timeLeft, userView } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -134,6 +134,21 @@ describe("what the Worker and the browser share", () => {
 		expect(partial).toContain("- At least **1,500** contributions");
 		expect(partial).not.toContain("Best year");
 		expect(bare).toMatch(/## Contact\n\n\[GitHub\]\(https:\/\/github\.com\/bob\)$/);
+
+		// The other templates, from the same details.
+		const from = (user: object, id: (typeof README_TEMPLATES)[number]["id"]) => readmeCode({ ...base, ...user } as unknown as Parameters<typeof readmeCode>[0], id);
+		const contact = "## Contact\n\n[GitHub](https://github.com/ann) · ";
+		expect(from(ann, "full")).toBe(codeOf(ann));
+		expect(from(ann, "simple")).toContain(`# Hi, I’m Ann Lee\n\nBuilds compilers.\n\n- Based in Phnom Penh\n- On GitHub since February 2020\n- Languages: Rust\n\n${contact}`);
+		const idsOf = (code: string) => [...code.matchAll(/src="[^"]*\/cards\/([\w-]+)\.svg/g)].map(([, id]) => id);
+		expect(idsOf(from(ann, "stats"))).toEqual(["rank", "place", "year", "total", "current-streak", "contribution-stats"]);
+		expect(from(ann, "stats")).toContain(contact);
+		expect(idsOf(from(ann, "showcase"))).toEqual(["contributions"]);
+		expect(from(ann, "showcase")).toContain("/card.svg?theme=dark");
+		// Nothing earned and no repositories: no empty sections.
+		expect(from({ login: "bob", name: null, bio: null, website: null, top_repos: [], socials: [] }, "showcase").match(/^#.*/gm)).toEqual(["# Hi, I’m bob", "## Contact"]);
+		// No two are the same, so that the page can tell which one is in use.
+		for (const user of [ann, { login: "bob", name: null, bio: null, website: null, top_repos: [], socials: [] }]) expect(new Set(README_TEMPLATES.map(({ id }) => from(user, id))).size).toBe(README_TEMPLATES.length);
 	});
 
 	// As the Worker and the browser draw it, without the escaping.

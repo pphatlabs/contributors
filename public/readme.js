@@ -1,6 +1,6 @@
 import { badgeCard, h, icon } from "./dom.js";
 import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
-import { badgesOf, isCardRow, markdownView, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
+import { badgesOf, isCardRow, markdownView, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -48,12 +48,22 @@ export function readme(user) {
   const badges = badgesOf(user).map((badge) => ({ badge, card: cardOf(badge) }));
   const stats = statsOf(user).map((stat) => ({ stat, card: cardOf(stat) }));
   const cards = [...badges, ...stats].map(({ card }) => card);
+  const templates = README_TEMPLATES.map(({ id, name, note, sketch }) => {
+    const code = readmeCode(user, id);
+    const button = h("button", { type: "button", onclick: () => use(code, button) },
+      h("i", { class: "sketch", "aria-hidden": "true" }, sketch.map((part) => h("i", { class: part }))),
+      h("span", {}, h("b", {}, name), h("small", {}, note)),
+      icon("check"));
+    return { code, button };
+  });
   /** @param {Card} card */
   const drags = (card) => ({ draggable: "true", ondragstart: (/** @type {DragEvent} */ event) => drag(event, card), ondragend: stop });
   // Only the first is open at first. The counts say what is in the README without opening them.
   const groups = [
     { name: "Achievements", sign: icon("award"), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
     { name: "Stats", sign: icon("bars"), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },
+    // They replace the README instead of going into it.
+    { name: "Templates", sign: icon("layout"), cards: [], count: h("small", {}, String(templates.length)), list: h("ul", { class: "templates" }, templates.map(({ button }) => h("li", {}, button))) },
   ];
 
   /** @param {DragEvent} event @param {Card} card */
@@ -122,17 +132,26 @@ export function readme(user) {
     }
     card.button.focus({ preventScroll: true });
   }
-  /** @param {string} next */
-  function change(next) {
+  /** Starts over from a template. What someone wrote themselves is only lost if they say so. @param {string} code @param {HTMLButtonElement} button */
+  function use(code, button) {
+    const own = box.value.trim() && !templates.some((one) => one.code === box.value);
+    if (box.value === code || (own && !confirm("Use this template? Your edits will be lost."))) return;
+    change(code, true);
+    button.focus({ preventScroll: true });
+  }
+  /** @param {string} next @param {boolean} [top] Puts the cursor at the start, not after what changed. */
+  function change(next, top = false) {
     if (next === box.value) return;
-    if (front === EDIT) return apply(changeTo(box.value, next));
+    if (front === EDIT) return apply({ ...changeTo(box.value, next), ...(top && { start: 0, end: 0 }) });
     box.value = next;
     edited();
   }
 
   function show() {
     for (const { code, button } of cards) button.setAttribute("aria-pressed", String(box.value.includes(code)));
+    for (const { code, button } of templates) button.setAttribute("aria-pressed", String(box.value === code));
     for (const { cards, count } of groups) {
+      if (!cards.length) continue;
       const added = cards.filter(({ code }) => box.value.includes(code)).length;
       count.textContent = added ? `${added} of ${cards.length}` : String(cards.length);
     }
@@ -251,7 +270,7 @@ export function readme(user) {
       h("p", { class: "note" }, README_TEXT),
       editor),
     h("aside", { "aria-label": "Cards for your README" },
-      groups.filter((group) => group.cards.length > 0).map(({ name, sign, count, list }, i) => h("details", { open: i === 0 }, h("summary", {}, sign, h("h2", {}, name), count), list))));
+      groups.filter(({ list }) => list.childElementCount > 0).map(({ name, sign, count, list }, i) => h("details", { open: i === 0 }, h("summary", {}, sign, h("h2", {}, name), count), list))));
 }
 
 /**
