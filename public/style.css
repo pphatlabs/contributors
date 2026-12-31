@@ -270,9 +270,9 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .faq .subtitle { margin-bottom: 20px; color: var(--muted); font-size: 16px; line-height: 24px; }
 .faq .card { padding: 0 24px; }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 16px 0; border-radius: 8px; list-style: none; cursor: pointer; }
-:is(.faq, .settings) summary::-webkit-details-marker { display: none; }
-:is(.faq, .settings) summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--faint); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 150ms ease; }
-:is(.faq, .settings) [open] summary::after { margin-top: 4px; transform: rotate(-135deg); }
+:is(.faq, .settings, .beside) summary::-webkit-details-marker { display: none; }
+:is(.faq, .settings, .beside) summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 0; border: solid var(--faint); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform 150ms ease; }
+:is(.faq, .settings, .beside) [open] summary::after { margin-top: 4px; transform: rotate(-135deg); }
 .faq h2 { line-height: 22px; }
 .faq details p { max-width: 64ch; margin-bottom: 12px; color: var(--muted); }
 .faq details p:last-child { margin-bottom: 20px; }
@@ -499,8 +499,12 @@ h1 + .claimed { width: 24px; height: 24px; }
 .beside { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 28px; align-items: start; }
 /* It scrolls by itself, so that any card can be dragged to any place in the README, and ends on the screen before the page has scrolled, too. */
 .beside aside { position: sticky; top: 24px; max-height: calc(100dvh - 124px); overflow-y: auto; scrollbar-width: thin; }
-.beside h2 { margin: 18px 0 8px; }
-.beside aside > .note { font-size: 12.5px; line-height: 18px; }
+.beside details + details { margin-top: 10px; }
+.beside summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); list-style: none; cursor: pointer; }
+.beside summary:focus-visible { outline-offset: -2px; }
+.beside summary .icon { width: 18px; height: 18px; color: var(--accent); }
+.beside summary small { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.beside details ul { margin-top: 10px; }
 /* Lying down: the medal, and the words beside it. */
 .beside .earned { grid-template-columns: minmax(0, 1fr); }
 .beside aside li { position: relative; }
@@ -636,6 +640,7 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .btn.primary:hover { background: var(--strong-hover); }
   .btn.danger:hover { background: rgb(255 154 144 / 0.22); }
   .settings summary:hover { color: var(--text); }
+  .beside summary:hover { background: var(--raised); }
   .badge:hover { background: var(--raised); }
   .format button:hover { background: rgb(var(--ink) / 0.1); }
   .format button:hover .icon, .editor .btn:hover .icon { color: var(--text); transform: none; }

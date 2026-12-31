@@ -1481,8 +1481,9 @@ describe("badges for READMEs", () => {
 		expect(page).toContain("<title>README for ");
 		expect(page).toContain('<a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
 		// Cards for it are beside it: what they earned, if anything, and their numbers.
-		expect(await (await send("/users/bob/readme")).text()).toContain('<aside aria-label="Cards for your README"><h2>Achievements</h2><ul class="earned"><li class="');
-		expect(page).toContain('<aside aria-label="Cards for your README"><h2>Stats</h2><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
+		expect(await (await send("/users/bob/readme")).text()).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
+		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
+		expect(page).toContain('<aside aria-label="Cards for your README"><details open><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
 		// Each has a picture of its own.
 		const small = await send("/users/bob/cards/contributions.svg?theme=light");
 		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");

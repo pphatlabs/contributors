@@ -395,14 +395,14 @@ export async function readmePage(db: D1Database, login: string, segment: string)
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
-	const badges = badgesOf(user);
+	const [badges, stats] = [badgesOf(user), statsOf(user)];
 	const readme = html`<section class="readme"><h1>${README_TITLE}</h1><p class="note">${README_TEXT}</p><p class="label">${README_TABS.preview}</p><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div><p class="note limits">${README_LIMITS}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div></section>`;
 	return {
 		status: 200,
 		...readmePageView(user),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(user.login)}">${user.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${README_CRUMB}</span></nav>
-<div class="beside">${readme}<aside aria-label="Cards for your README">${badges.length > 0 && html`<h2>Achievements</h2>${achievements(badges)}`}<h2>Stats</h2><ul class="stats">${statsOf(user).map(({ name, note, wide }) => html`<li${wide ? raw(' class="wide"') : ""}><b>${name}</b><small>${note}</small></li>`)}</ul></aside></div>`,
+<div class="beside">${readme}<aside aria-label="Cards for your README">${badges.length > 0 && html`<details open><summary><h2>Achievements</h2><small>${badges.length}</small></summary>${achievements(badges)}</details>`}<details${badges.length > 0 ? "" : raw(" open")}><summary><h2>Stats</h2><small>${stats.length}</small></summary><ul class="stats">${stats.map(({ name, note, wide }) => html`<li${wide ? raw(' class="wide"') : ""}><b>${name}</b><small>${note}</small></li>`)}</ul></details></aside></div>`,
 	};
 }
 
