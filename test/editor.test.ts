@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colorText, enterText, formatText } from "../public/editor.js";
+import { changeTo, colorText, enterText, formatText, withCard, withoutCard } from "../public/editor.js";
 
 /** A text with its selection between "[[" and "]]", or its cursor at "|". */
 const read = (marked: string): [string, number, number] => {
@@ -72,5 +72,38 @@ describe("the README editor", () => {
 			[["value", "```"]],
 			[["quiet", "<!-- f -->"], ["", "g"]],
 		]);
+	});
+});
+
+describe("cards in the README", () => {
+	const text = "# Hi\n\nAbout\n\n- one\n- two";
+
+	it("puts a card between two parts, with empty lines around it", () => {
+		expect(withCard(text, "<A>", 2)).toBe("# Hi\n\n<A>\n\nAbout\n\n- one\n- two");
+		expect(withCard(text, "<A>", 0)).toBe(`<A>\n\n${text}`);
+		expect(withCard(text, "<A>", 6)).toBe(`${text}\n\n<A>`);
+		expect(withCard("", "<A>", 0)).toBe("<A>");
+	});
+
+	it("puts cards in a row, and moves one that is there already", () => {
+		const one = withCard(text, "<A>", 2);
+		const two = withCard(one, "<B>", 3, true);
+		expect(two).toBe("# Hi\n\n<A>\n<B>\n\nAbout\n\n- one\n- two");
+		expect(withCard(two, "<A>", 4, true)).toBe("# Hi\n\n<B>\n<A>\n\nAbout\n\n- one\n- two");
+		expect(withCard(two, "<A>", 10)).toBe("# Hi\n\n<B>\n\nAbout\n\n- one\n- two\n\n<A>");
+		expect(withCard(one, "<A>", 3, true)).toBe(one);
+	});
+
+	it("takes a card out again, and leaves the rest as it was", () => {
+		for (const line of [0, 2, 4, 6]) expect(withoutCard(withCard(text, "<A>", line), "<A>").trim()).toBe(text);
+		expect(withoutCard("a <A> b\n\n\nc", "<A>")).toBe("a  b\n\n\nc");
+	});
+
+	it("changes only what differs", () => {
+		for (const [from, to] of [[text, withCard(text, "<A>", 2)], ["aa", "aaa"], ["aaa", "aa"], ["", "a"], ["a", "a"]] as const) {
+			const edit = changeTo(from, to);
+			expect(from.slice(0, edit.from) + edit.insert + from.slice(edit.to)).toBe(to);
+		}
+		expect(changeTo("one two", "one new two")).toMatchObject({ from: 4, to: 4, insert: "new " });
 	});
 });

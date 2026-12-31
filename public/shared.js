@@ -120,6 +120,8 @@ export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWA
 
 /**
  * @typedef {object} Badge
+ * @property {string} id For the address of its picture. READMEs have it, so it can't change.
+ * @property {string} label What it is about, whatever the numbers are.
  * @property {"heart" | "star" | "crown" | "pin" | "flame" | "commit" | "joined"} icon
  * @property {string} metal
  * @property {string} name
@@ -142,8 +144,10 @@ export function badgesOf(user) {
   const streak = longestStreak(user.days.counts);
   const active = Object.values(user.years).filter(Boolean).length;
   /** @type {Badge[]} */
-  const badges = /** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => ({ ...AWARDS[award], given: true }));
+  const badges = /** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => ({ ...AWARDS[award], id: award, label: AWARDS[award].name, given: true }));
   /**
+   * @param {string} id
+   * @param {string} label
    * @param {Badge["icon"]} icon
    * @param {number} value
    * @param {number[]} steps For gold, silver and bronze. For a rank, the lower the better.
@@ -151,13 +155,13 @@ export function badgesOf(user) {
    * @param {string} note
    * @param {(step: number) => string} goal
    */
-  const add = (icon, value, steps, name, note, goal) => {
+  const add = (id, label, icon, value, steps, name, note, goal) => {
     const lower = steps[0] < steps[2];
     const at = steps.findIndex((step) => (lower ? value > 0 && value <= step : value >= step));
     if (at < 0) return;
     const next = steps[at - 1];
     badges.push({
-      icon, note,
+      id, label, icon, note,
       metal: MEDALS[at],
       name: name(steps[at]),
       ...(at > 0 && { next: { share: lower ? next / value : value / next, text: `${["Gold", "Silver"][at - 1]}: ${goal(next)}` } }),
@@ -167,15 +171,33 @@ export function badgesOf(user) {
   const ranked = (/** @type {number} */ rank) => (year.count > 0 ? rank : 0);
   for (const [period, name] of FINISHES) {
     const { count, best } = user.finishes[period];
-    if (best) add("crown", best, [1, 3, 10], () => `${name} top 10 ×${number(count)}`, `Best: rank ${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`));
+    if (best) add(`top-${period}`, `${name} top 10`, "crown", best, [1, 3, 10], () => `${name} top 10 ×${number(count)}`, `Best: rank ${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`));
   }
   // Being first of two says little.
   if (user.country && user.country_rank && user.country_tracked >= 5)
-    add("pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
-  add("flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
-  add("commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);
-  add("joined", active, [10, 5, 3], (step) => `${step} years active`, `${plural(active, "year")} so far`, (step) => `${step} years`);
+    add("country", `Rank in ${countryName(user.country)}`, "pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
+  add("streak", "Longest streak", "flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
+  add("contributions", "Contributions", "commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);
+  add("years", "Years active", "joined", active, [10, 5, 3], (step) => `${step} years active`, `${plural(active, "year")} so far`, (step) => `${step} years`);
   return badges;
+}
+
+/**
+ * A number of someone's, as a card for their README.
+ * @typedef {{ id: string, label: string, icon: "globe" | "pin" | "commit" | "joined" | "flame", name: string, note: string }} Stat
+ */
+/** Their ids are in addresses too, next to those of the badges. @param {UserDetail} user @returns {Stat[]} */
+export function statsOf(user) {
+  const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
+  const [year, total] = [of("1y"), of("total")];
+  const place = user.country && user.country_rank ? countryName(user.country) : "";
+  return [
+    { id: "rank", label: "Rank worldwide", icon: "globe", name: `#${number(year.rank)}`, note: `Of ${number(user.tracked)} worldwide` },
+    ...(place ? [/** @type {Stat} */ ({ id: "place", label: `Rank in ${place}`, icon: "pin", name: `#${number(user.country_rank ?? 0)}`, note: `In ${place}` })] : []),
+    { id: "year", label: "Contributions in the past year", icon: "joined", name: number(year.count), note: "Past year" },
+    { id: "total", label: "Contributions in total", icon: "commit", name: number(total.count), note: "In total" },
+    { id: "current-streak", label: "Current streak", icon: "flame", name: plural(currentStreak(user.days.counts), "day"), note: "Current streak" },
+  ];
 }
 
 /** The line at the foot of a badge. @param {Badge} badge */
@@ -275,6 +297,13 @@ const mdLink = (label, url) => `[${label.replace(/[[\]]/g, "\\$&")}](${url.repla
 export const cardSvgPath = (login, theme) => `${userPath(login)}/card.svg?theme=${theme}`;
 /** The card's size, so that the page keeps its place while it loads. */
 export const CARD_SIZE = { width: 860, height: 368 };
+/** One badge or stat as a picture, drawn by src/readme.ts. @param {string} login @param {string} id @param {"dark" | "light"} theme */
+export const smallCardPath = (login, id, theme) => `${userPath(login)}/cards/${id}.svg?theme=${theme}`;
+export const SMALL_CARD = { width: 240, height: 96 };
+/** Its code, on one line, so that lines in a row are cards in a row. Without its numbers, as the picture changes and this doesn't. @param {string} login @param {{ id: string, label: string }} card */
+export const smallCardCode = (login, { id, label }) =>
+  `<a href="${HOME}${userPath(login)}"><picture><source media="(prefers-color-scheme: dark)" srcset="${HOME}${smallCardPath(login, id, "dark")}"><img alt="${label} of @${login}" src="${HOME}${smallCardPath(login, id, "light")}" width="${SMALL_CARD.width}"></picture></a>`;
+
 /**
  * What to paste into a GitHub profile README, in Markdown. GitHub picks the version of the card for its own mode.
  * @param {UserDetail} user
@@ -333,9 +362,11 @@ const heading = (level, text, depth) => node("p", { class: `h${Math.min(level, 3
 /**
  * The Markdown that people write in a README, as elements. It covers the common part of what GitHub does.
  * @param {string} text
+ * @param {number} [depth]
+ * @param {number[]} [starts] Gets the line that each of the elements starts on.
  * @returns {MarkdownNode[]}
  */
-export function markdownView(text, depth = 0) {
+export function markdownView(text, depth = 0, starts = []) {
   const lines = text.replace(/\r\n?/g, "\n").replace(/\t/g, "    ").split("\n");
   if (depth > DEEPEST) return [text];
   /** @type {MarkdownNode[]} */
@@ -347,7 +378,10 @@ export function markdownView(text, depth = 0) {
     while (i < lines.length && fits(lines[i])) i++;
     return lines.slice(from, i);
   };
+  let from = 0;
   while (i < lines.length) {
+    if (nodes.length > starts.length) starts.push(from);
+    from = i;
     const line = lines[i];
     if (!line.trim()) {
       i++;
@@ -386,6 +420,7 @@ export function markdownView(text, depth = 0) {
       nodes.push(under ? heading(under[0] === "=" ? 1 : 2, text, depth) : node("p", text === README_ABOUT ? { class: "missing" } : {}, inline(text, depth)));
     }
   }
+  if (nodes.length > starts.length) starts.push(from);
   return nodes;
 
   function list() {
@@ -431,12 +466,22 @@ const cardView = (login) =>
   node("a", { class: "preview", href: userPath(login), "aria-label": `Card of @${login}` }, /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) =>
     node("img", { class: theme, src: cardSvgPath(login, theme), alt: `Card of @${login} in ${theme} mode`, ...CARD_SIZE, loading: "lazy" })));
 
+/** @param {string} login @param {string} id @returns {MarkdownNode} */
+const smallCardView = (login, id) =>
+  node("a", { class: "mini", href: userPath(login), "data-card": id }, /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) =>
+    node("img", { class: theme, src: smallCardPath(login, id, theme), alt: `Card of @${login}: ${id}`, ...SMALL_CARD, loading: "lazy" })));
+
+/** Whether there is nothing but small cards in it, so that another one can join them. @param {MarkdownNode} view */
+export const isCardRow = (view) =>
+  typeof view === "object" && view.tag === "p" && view.children.length > 0 && view.children.every((child) => (typeof child === "string" ? !child.trim() : child.props.class === "mini"));
+
 /** An image that isn't ours can't load here, as the page only allows its own. Its description stands in for it. @param {string} alt */
 const imageView = (alt) => node("span", { class: "image" }, [alt.trim() || "Image"]);
 
 /** Each kind of thing within a line, by name. */
 const INLINE = new RegExp(
   [
+    String.raw`<a [^<>]*>\s*<picture>\s*<source [^<>]*>\s*<img [^<>]*https://topcontributor\.dev/users/(?<login>[\w-]+)/cards/(?<card>[\w-]+)\.svg[^<>]*>\s*</picture>\s*</a>`,
     String.raw`\\(?<escaped>[!-/:-@[-\x60{-~])`,
     String.raw`(?<ticks>\x60+)(?<code>[^\x60]|[^\x60][\s\S]*?[^\x60])\k<ticks>(?!\x60)`,
     String.raw`!\[(?<alt>[^\]]*)\]\([^)]*\)`,
@@ -474,7 +519,8 @@ function inline(text, depth, linked = false) {
     end = match.index + match[0].length;
     const bold = is.bold ?? is.bold2;
     const em = is.em ?? is.em2;
-    if (is.escaped) nodes.push(is.escaped);
+    if (is.login && is.card) nodes.push(linked ? imageView(is.card) : smallCardView(is.login, is.card));
+    else if (is.escaped) nodes.push(is.escaped);
     else if (is.code) nodes.push(node("code", {}, [is.code.replace(/\n/g, " ").replace(/^ (.*\S.*) $/, "$1")]));
     else if (is.alt !== undefined) nodes.push(imageView(is.alt));
     else if (is.label && is.url) nodes.push(...link(is.url, inline(is.label, depth + 1, true)));

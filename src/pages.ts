@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_BUTTON, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, rankNote, README_BUTTON, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { MarkdownNode } from "../public/shared.js";
@@ -376,7 +376,7 @@ ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <p class="actions"><a class="btn primary" href="https://github.com/${user.login}" rel="noopener">GitHub</a>${website && html`<a class="btn" href="${website}" rel="noopener nofollow ugc">Website</a>`}</p>
 <ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><div class="own"><p class="mine">Is this you? <a href="/claim">${user.claimed ? "Manage your profile" : "Claim this profile"}</a></p><a class="btn outline generate" href="${readmePath(user.login)}">${README_BUTTON}</a></div></section>
 <div class="work"><dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
-${badges.length > 0 && html`<section class="card"><div class="card-top"><h2>Achievements</h2><p class="note">${medalCount(badges)}</p></div><ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}"><span class="trophy" aria-hidden="true"><i></i></span><b>${badge.name}</b><small>${badge.note}</small>${badge.next && html`<progress value="${badge.next.share}" max="1" aria-label="Progress to the next level"></progress>`}<small class="next">${levelText(badge)}</small></li>`)}</ul></section>`}
+${badges.length > 0 && html`<section class="card"><div class="card-top"><h2>Achievements</h2><p class="note">${medalCount(badges)}</p></div>${achievements(badges)}</section>`}
 <section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
 <section class="card words"><h2>${text.about.heading}</h2>${text.about.text.map((line) => html`<p>${line}</p>`)}</section>
@@ -385,19 +385,24 @@ ${user.nearby.users.length > 0 && html`<section class="card near"><div class="ca
 	};
 }
 
-/** The README for someone's GitHub profile, to copy. */
+const achievements = (badges: ReturnType<typeof userView>["badges"]) =>
+	html`<ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}"><span class="trophy" aria-hidden="true"><i></i></span><b>${badge.name}</b><small>${badge.note}</small>${badge.next && html`<progress value="${badge.next.share}" max="1" aria-label="Progress to the next level"></progress>`}<small class="next">${levelText(badge)}</small></li>`)}</ul>`;
+
+/** The README for someone's GitHub profile, to copy, with what they earned and their numbers beside it. */
 export async function readmePage(db: D1Database, login: string, segment: string): Promise<Page> {
 	const user = await getUser(db, login);
 	if (!user) {
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
+	const badges = badgesOf(user);
+	const readme = html`<section class="readme"><h1>${README_TITLE}</h1><p class="note">${README_TEXT}</p><p class="label">${README_TABS.preview}</p><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div><p class="note limits">${README_LIMITS}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div></section>`;
 	return {
 		status: 200,
 		...readmePageView(user),
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="${userPath(user.login)}">${user.name ?? user.login}</a></nav>
-<section class="readme"><h1>${README_TITLE}</h1><p class="note">${README_TEXT}</p><p class="label">${README_TABS.preview}</p><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div><p class="note limits">${README_LIMITS}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div></section>`,
+<div class="beside">${readme}<aside aria-label="Cards for your README">${badges.length > 0 && html`<h2>Achievements</h2>${achievements(badges)}`}<h2>Stats</h2><ul class="stats">${statsOf(user).map(({ name, note }) => html`<li><b>${name}</b><small>${note}</small></li>`)}</ul></aside></div>`,
 	};
 }
 

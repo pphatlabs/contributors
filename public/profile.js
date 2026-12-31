@@ -1,8 +1,8 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
+import { api, avatar, badgeCard, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { levelText, listPath, medalCount, missingUser, number, plural, README_BUTTON, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
+import { listPath, medalCount, missingUser, number, plural, README_BUTTON, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -101,13 +101,7 @@ function profileOf(user) {
           user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
           badges.length > 0 && h("section", { class: "card" },
             h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
-            h("ul", { class: "earned" }, badges.map((badge) =>
-              h("li", { class: badge.metal },
-                h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
-                h("b", {}, badge.name),
-                h("small", {}, badge.note),
-                badge.next && h("progress", { value: badge.next.share, max: 1, "aria-label": "Progress to the next level" }),
-                h("small", { class: "next" }, levelText(badge)))))),
+            h("ul", { class: "earned" }, badges.map((badge) => badgeCard(badge)))),
           h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
           rankChart(user.history),
           h("div", { class: "columns" },

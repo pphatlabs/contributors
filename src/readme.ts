@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { avatarUrl, countryName, levelsOf, longestStreak, number, plural, userView } from "../public/shared.js";
+import { avatarUrl, badgesOf, countryName, levelsOf, levelText, longestStreak, number, plural, SMALL_CARD, statsOf, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -46,6 +46,7 @@ const ICONS: Record<string, string> = {
 	joined: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",
 	heart: "M12 20.5S3 15 3 8.7A4.7 4.7 0 0 1 12 6.8 4.7 4.7 0 0 1 21 8.7C21 15 12 20.5 12 20.5",
 	star: "m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z",
+	globe: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20",
 	code: "m8 9-3 3 3 3M16 9l3 3-3 3M13.5 7l-3 10",
 };
 const hexagon = (x: number, y: number, w: number, h: number) =>
@@ -144,4 +145,24 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${countryName(user.country!)}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
 	return String(await frame(html`${header}${tilesSvg}${calendar}${achievements}`, label));
+}
+
+/** One achievement or number, for people to put where they like. An achievement that they no longer have says so, as a README would show a broken image otherwise. */
+export async function smallCard(db: D1Database, login: string, id: string, theme: Theme): Promise<string> {
+	const { width, height } = SMALL_CARD;
+	const user = await getUser(db, login);
+	const t = THEMES[theme];
+	const badge = user && badgesOf(user).find((one) => one.id === id);
+	const stat = user && statsOf(user).find((one) => one.id === id);
+	const [name, note] = badge || stat ? [(badge || stat)!.name, (badge || stat)!.note] : [`@${login}`, user ? "Not earned at the moment" : "Not on the leaderboard yet"];
+	const [metal, deep, pale] = badge ? (METALS[badge.metal] ?? METALS.bronze!) : [t.accent, t.accent, t.accent];
+	const sign = (path: string, x: number, y: number, scale: number, color: string) =>
+		html`<path d="${path}" transform="translate(${x} ${y}) scale(${scale})" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+	const x = 74;
+	const wide = width - x - 16;
+	const inside = badge
+		? html`<polygon points="${hexagon(16, 24, 43, 48)}" fill="url(#m)"/><polygon points="${hexagon(20, 28.5, 35, 39)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, 27.5, 38, 0.83, "#ffffff")}<text x="${x}" y="${badge.next ? 32 : 38}" font-size="14" font-weight="600" fill="${t.text}">${clip(name, 21)}</text><text x="${x}" y="${badge.next ? 49 : 55}" font-size="12" fill="${t.muted}">${clip(note, 25)}</text>${badge.next && html`<rect x="${x}" y="59" width="${wide}" height="4" rx="2" fill="${t.line}"/><rect x="${x}" y="59" width="${Math.max(4, Math.round(wide * badge.next.share))}" height="4" rx="2" fill="${theme === "light" ? deep : metal}"/>`}<text x="${x}" y="${badge.next ? 79 : 74}" font-size="11" fill="${badge.next ? t.muted : theme === "light" ? deep : metal}">${clip(levelText(badge), 27)}</text>`
+		: html`<circle cx="37.5" cy="48" r="21.5" fill="${t.accent}" fill-opacity="0.14"/>${sign((stat && ICONS[stat.icon]) || ICONS.code!, 27.5, 38, 0.83, t.accent)}<text x="${x}" y="${stat ? 48 : 44}" font-size="${stat ? 24 : 14}" font-weight="600" fill="${t.text}">${clip(name, stat ? 12 : 20)}</text><text x="${x}" y="${stat ? 68 : 62}" font-size="12" fill="${t.muted}">${clip(note, 27)}</text>`;
+	const label = `${name}: ${note}`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="glow" cx="0" cy="0.5" r="0.75"><stop stop-color="${metal}" stop-opacity="0.2"/><stop offset="1" stop-color="${metal}" stop-opacity="0"/></radialGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><rect width="${width}" height="${height}" rx="18" fill="${t.bg}"/><rect width="${width}" height="${height}" rx="18" fill="url(#glow)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="17.5" fill="none" stroke="${t.line}"/>${inside}</svg>`);
 }

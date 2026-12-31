@@ -1,4 +1,4 @@
-import { avatarUrl, claimedBy, flagOf, listPath, medalOf, number, PERIODS, ROLES } from "./shared.js";
+import { avatarUrl, claimedBy, flagOf, levelText, listPath, medalOf, number, PERIODS, ROLES } from "./shared.js";
 
 /**
  * @import { Role } from "../src/api"
@@ -110,6 +110,8 @@ const PATHS = {
   globe: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.3-4.3",
   close: "M18 6 6 18M6 6l12 12",
+  plus: "M12 5v14M5 12h14",
+  check: "m5 12.5 4.5 4.5L19 7.5",
   minimize: "M5 12h14",
   restore: "M4 9h11v11H4zM9 9V4h11v11h-5",
   left: "M19 12H5M12 19l-7-7 7-7",
@@ -144,6 +146,16 @@ export const roleBadge = (role) => role && h("span", { class: `role ${role}`, ti
 
 /** Beside the name of who claimed their profile. The label also shows on hover, see style.css. @param {{ login: string, claimed: boolean }} user */
 export const claimedMark = ({ login, claimed }) => claimed && h("span", { class: "claimed", role: "img", "aria-label": claimedBy(login) });
+
+/** An achievement. @param {import("./shared.js").Badge} badge @param {Props} [props] @param {Child[]} more */
+export const badgeCard = (badge, props = {}, ...more) =>
+  h("li", { class: badge.metal, ...props },
+    h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
+    h("b", {}, badge.name),
+    h("small", {}, badge.note),
+    badge.next && h("progress", { value: badge.next.share, max: 1, "aria-label": "Progress to the next level" }),
+    h("small", { class: "next" }, levelText(badge)),
+    ...more);
 
 /** Someone's count and rank in one period. @param {import("../src/api").UserDetail["periods"][number]} place @param {number} tracked */
 export const kpi = ({ period, count, rank }, tracked) =>

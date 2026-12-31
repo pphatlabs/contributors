@@ -494,6 +494,53 @@ h1 + .claimed { width: 24px; height: 24px; }
 .earned .next { margin-top: 7px; color: var(--faint); font-size: 11px; text-wrap: balance; }
 .earned small + .next { margin-top: auto; color: var(--metal); }
 .card:has(.earned) { margin-bottom: 24px; }
+/* The README, with cards to drag into it in a column to its right, and below it where there is no room. */
+.beside { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 28px; align-items: start; }
+/* It scrolls by itself, so that any card can be dragged to any place in the README. */
+.beside aside { position: sticky; top: 24px; max-height: calc(100dvh - 48px); overflow-y: auto; scrollbar-width: thin; }
+.beside h2 { margin: 18px 0 8px; }
+.beside aside > .note { font-size: 12.5px; line-height: 18px; }
+/* Lying down: the medal, and the words beside it. */
+.beside .earned { grid-template-columns: minmax(0, 1fr); }
+.beside aside li { position: relative; }
+.beside aside li[draggable] { cursor: grab; }
+.beside .earned li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: start; column-gap: 14px; min-height: 96px; padding: 10px 14px; background: radial-gradient(70% 120% at 0% 50%, color-mix(in srgb, var(--metal) 20%, transparent), transparent), var(--card); text-align: left; }
+.beside .earned li > :where(:not(.add)) { grid-column: 2; }
+.beside .earned .trophy { grid-area: 1 / 1 / span 4; align-self: center; margin: 0; }
+.beside .trophy i { width: 50px; height: 56px; }
+.beside .trophy i::before, .beside .trophy i::after { inset: 5px; }
+.beside .trophy .icon { width: 24px; height: 24px; }
+.beside .earned small:not(.next) { margin-bottom: 8px; }
+.beside .earned .next { margin-top: 5px; }
+.beside .earned small + .next { margin-top: 0; }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stats li { padding: 12px 10px 12px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.stats b { display: block; color: var(--text); font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.stats small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
+.add { position: absolute; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgb(var(--ink) / 0.08); cursor: pointer; }
+.earned .add { bottom: 5px; }
+.stats .add { top: 8px; }
+.stats li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.add .icon { grid-area: 1 / 1; width: 14px; height: 14px; color: var(--body); }
+.add[aria-pressed="true"] { background: var(--accent); }
+.add[aria-pressed="true"] .icon { color: var(--bg); }
+.add[aria-pressed="true"] .plus, .add[aria-pressed="false"] .check { display: none; }
+/* Easier to hit with a finger than it looks. */
+@media (pointer: coarse) { .add::after { content: ""; position: absolute; inset: -9px; } }
+/* Where a card that is dragged would go: a line between two parts, or around the row it would join. */
+.drop { position: absolute; z-index: 1; left: 12px; right: 12px; height: 3px; margin-top: -1.5px; border-radius: 3px; background: var(--accent); pointer-events: none; }
+.drop.row { margin: 0; border-radius: 18px; background: rgb(85 207 255 / 0.12); box-shadow: 0 0 0 2px var(--accent); }
+/* A small card in the README. */
+.readme .mini { display: inline-block; max-width: 100%; vertical-align: top; }
+.readme .mini img { display: block; max-width: 100%; height: auto; }
+.readme .mini .light, [data-theme="light"] .readme .mini .dark { display: none; }
+[data-theme="light"] .readme .mini .light { display: block; }
+@media (width < 960px) {
+  .beside { grid-template-columns: minmax(0, 1fr); }
+  .beside aside { position: static; max-height: none; overflow: visible; }
+  .stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  .beside .earned { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
+}
 /* A page of its own, about as wide as a README on GitHub. */
 .readme, .back:has(+ .readme) { width: 100%; max-width: 900px; margin-inline: auto; }
 .readme > .note:not(.limits) { max-width: 640px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 22px; text-wrap: pretty; }
@@ -531,7 +578,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .readme pre { flex: 1 1 320px; min-width: 0; padding: 8px 0; border-radius: 8px; }
 .readme code { color: var(--body); font: 12.5px/20px ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* The editor, after GitHub's: one box, with the tabs and tools in its head. */
-.editor { --title: #79c0ff; --sign: #ffa657; --tag: #7ee787; --value: #a5d6ff; margin-top: 22px; overflow: clip; border: 1px solid rgb(var(--ink) / 0.14); border-radius: 16px; background: rgb(0 0 0 / 0.28); transition: border-color 150ms ease; }
+.editor { position: relative; --title: #79c0ff; --sign: #ffa657; --tag: #7ee787; --value: #a5d6ff; margin-top: 22px; overflow: clip; border: 1px solid rgb(var(--ink) / 0.14); border-radius: 16px; background: rgb(0 0 0 / 0.28); transition: border-color 150ms ease; }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* Copy stays within reach on the way down a long README. */
 .editor .head { position: sticky; z-index: 2; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid rgb(var(--ink) / 0.1); background: var(--card); }

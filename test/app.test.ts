@@ -1479,6 +1479,18 @@ describe("badges for READMEs", () => {
 		const page = await (await send("/users/ann/readme")).text();
 		expect(page).toContain("<h1>README for your profile</h1>");
 		expect(page).toContain("<title>README for ");
+		// Cards for it are beside it: what they earned, if anything, and their numbers.
+		expect(await (await send("/users/bob/readme")).text()).toContain('<aside aria-label="Cards for your README"><h2>Achievements</h2><ul class="earned"><li class="');
+		expect(page).toContain('<aside aria-label="Cards for your README"><h2>Stats</h2><ul class="stats"><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
+		// Each has a picture of its own.
+		const small = await send("/users/bob/cards/contributions.svg?theme=light");
+		expect(small.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
+		expect(small.headers.get("Content-Security-Policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
+		expect(await small.text()).toContain("<title>1K contributions: 1,200 in total</title>");
+		expect(await text("/users/ann/cards/place.svg")).toBe("#1: In Cambodia");
+		// READMEs keep the address, so there is always a picture.
+		expect(await text("/users/ann/cards/contributions.svg")).toBe("@ann: Not earned at the moment");
+		expect(await text("/users/nobody/cards/rank.svg")).toBe("@nobody: Not on the leaderboard yet");
 		// Search engines list the profile instead.
 		expect(page).toMatch(/<meta name="robots" content="noindex/);
 		expect(page).not.toContain('rel="canonical"');

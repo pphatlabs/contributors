@@ -146,3 +146,44 @@ function split(text, parts, pieces, add) {
   }
   if (end < text.length) pieces.push(["", text.slice(end)]);
 }
+
+/** The text without a card, and without the empty line that would be left double. @param {string} text @param {string} card */
+export function withoutCard(text, card) {
+  /** @type {string[]} */
+  const kept = [];
+  let gone = false;
+  for (const line of text.split("\n")) {
+    const rest = line.replaceAll(card, "");
+    if (rest !== line && !rest.trim()) {
+      gone = true;
+      continue;
+    }
+    if (!(gone && !line.trim() && !kept.at(-1)?.trim())) kept.push(rest);
+    gone = false;
+  }
+  return kept.join("\n");
+}
+
+/**
+ * The text with a card before a line, as a block of its own, or right after the cards above it to stand in their row.
+ * If it was somewhere else, it moves.
+ * @param {string} text @param {string} card @param {number} line @param {boolean} [join]
+ */
+export function withCard(text, card, line, join = false) {
+  const lines = text.split("\n");
+  const before = withoutCard(lines.slice(0, line).join("\n"), card);
+  const after = withoutCard(lines.slice(line).join("\n"), card);
+  if (join) return [before, card, after].filter((part, i) => i === 1 || part).join("\n");
+  return [before.replace(/\s+$/, ""), card, after.replace(/^(?:[ \t]*\n)+/, "")].filter((part) => part.trim()).join("\n\n");
+}
+
+/** What to change to get from one text to the other, with the cursor after it. @param {string} text @param {string} next @returns {Edit} */
+export function changeTo(text, next) {
+  const most = Math.min(text.length, next.length);
+  let from = 0;
+  while (from < most && text[from] === next[from]) from++;
+  let same = 0;
+  while (same < most - from && text[text.length - 1 - same] === next[next.length - 1 - same]) same++;
+  const end = next.length - same;
+  return { from, to: text.length - same, insert: next.slice(from, end), start: end, end };
+}

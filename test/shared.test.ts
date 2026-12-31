@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgesOf, bestRank, currentStreak, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, rankNote, readmeCode, safeLink, timeLeft, userView } from "../public/shared.js";
+import { badgesOf, bestRank, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, monthsOf, NEW_YEAR, rankNote, readmeCode, safeLink, smallCardCode, timeLeft, userView } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -49,9 +49,9 @@ describe("what the Worker and the browser share", () => {
 			return badgesOf(user).find(({ name }) => name.startsWith("Weekly"));
 		};
 		// The rank now, 40, takes nothing away.
-		expect(weekly(3, 6)).toEqual({ icon: "crown", metal: "bronze", name: "Weekly top 10 ×3", note: "Best: rank 6", next: { share: 0.5, text: "Silver: top 3" } });
+		expect(weekly(3, 6)).toEqual({ id: "top-7d", label: "Weekly top 10", icon: "crown", metal: "bronze", name: "Weekly top 10 ×3", note: "Best: rank 6", next: { share: 0.5, text: "Silver: top 3" } });
 		expect(weekly(1, 2)).toMatchObject({ metal: "silver", name: "Weekly top 10 ×1", next: { share: 0.5, text: "Gold: number 1" } });
-		expect(weekly(1200, 1)).toEqual({ icon: "crown", metal: "gold", name: "Weekly top 10 ×1,200", note: "Best: rank 1" });
+		expect(weekly(1200, 1)).toEqual({ id: "top-7d", label: "Weekly top 10", icon: "crown", metal: "gold", name: "Weekly top 10 ×1,200", note: "Best: rank 1" });
 		// In the top 10, but the week isn't over.
 		expect(weekly(0, null, 4)).toBeUndefined();
 	});
@@ -141,6 +141,19 @@ describe("what the Worker and the browser share", () => {
 	const drawn = (nodes: Nodes): string =>
 		nodes.map((node) => (typeof node === "string" ? node : `<${node.tag}${Object.entries(node.props).map(([name, value]) => ` ${name}=${value}`).join("")}>${drawn(node.children)}</${node.tag}>`)).join("");
 	const md = (text: string) => drawn(markdownView(text));
+
+	it("draws the small cards of a README, and says which line each part starts on", () => {
+		const [a, b] = [smallCardCode("ann", { id: "streak", label: "Longest streak" }), smallCardCode("ann", { id: "rank", label: "Rank worldwide" })];
+		expect(a).not.toContain("\n");
+		const starts: number[] = [];
+		const nodes = markdownView(`# Hi\n\nText\nmore\n\n${a}\n${b}\n\n\n\`\`\`\n\nx\n\`\`\`\n- one`, 0, starts);
+		expect(starts).toEqual([0, 2, 5, 9, 13]);
+		expect(nodes.map(isCardRow)).toEqual([false, false, true, false, false]);
+		expect(md(a)).toContain("<a class=mini href=/users/ann data-card=streak><img class=dark src=/users/ann/cards/streak.svg?theme=dark");
+		// Not from other sites, and not within a link.
+		expect(md(a.replaceAll("topcontributor.dev", "example.com"))).not.toContain("<img");
+		expect(md(`text ${a}`)).toContain("class=mini");
+	});
 
 	it("draws the Markdown of a README", () => {
 		expect(md("# One #\n## Two\n#### Four\nTitle\n===")).toBe("<p class=h1>One</p><p class=h2>Two</p><p class=h3>Four</p><p class=h1>Title</p>");
