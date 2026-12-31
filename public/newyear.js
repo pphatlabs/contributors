@@ -1,9 +1,9 @@
-import { h, icon, s } from "./dom.js";
+import { h, icon } from "./dom.js";
 import { NEW_YEAR, timeLeft } from "./shared.js";
 
 /** The popup for the new year. app.js only loads this in the days around it. After that, this file and newyear.css can go. */
 
-/** What the visitor has closed: the "countdown", the "party" after midnight, or the dock too, so "all" of it. */
+/** What the visitor has closed: the "countdown", or the "party" after midnight. The first dock could be hidden too, which is "all" of it. */
 const KEY = "new-year";
 /** People are in the middle of something there. */
 const BUSY = /^\/(claim|subscribe|unsubscribe)/;
@@ -63,10 +63,8 @@ function dock() {
   const words = h("span");
   const [days, hours, minutes, seconds] = [h("span"), rolling(), rolling(), rolling()];
   const time = h("b", {}, days, hours.node, ":", minutes.node, ":", seconds.node);
-  const opens = h("button", { type: "button", class: "open", onclick: () => (leave(), show()) }, h("i", { "aria-hidden": "true" }, "2027"), words, time);
-  const bar = h("aside", { class: "dock", "aria-label": "New year" },
-    opens,
-    h("button", { type: "button", class: "away", "aria-label": "Hide the countdown", title: "Hide", onclick: () => (leave(), keep("all")) }, icon("close")));
+  const opens = h("button", { type: "button", class: "open", title: "Restore", onclick: () => morph(bar, () => (leave(), show())) }, h("i", { "aria-hidden": "true" }, "2027"), words, time, h("span", { class: "corner" }, icon("restore")));
+  const bar = h("aside", { class: "dock", "aria-label": "New year" }, opens);
   function leave() {
     clearTimeout(timer);
     removeEventListener("scroll", place);
@@ -100,6 +98,30 @@ function dock() {
   // First on the page, as it is for the eye.
   document.querySelector(".skip")?.after(bar);
   addEventListener("scroll", place, { passive: true });
+  return bar;
+}
+
+/**
+ * The popup shrinks to the dock, and grows out of it, where the browser can do that.
+ * @param {HTMLElement} from @param {() => HTMLElement} change Puts the other one in its place.
+ */
+function morph(from, change) {
+  if (still() || !document.startViewTransition) return void change();
+  /** @type {HTMLElement | undefined} */
+  let to;
+  const root = document.documentElement;
+  root.classList.toggle("docking", from.matches(".new-year"));
+  from.style.setProperty("view-transition-name", "new-year");
+  const run = document.startViewTransition(() => {
+    to = change();
+    from.style.removeProperty("view-transition-name");
+    // For good, or it would still come in by itself afterwards.
+    to.classList.add("morphed");
+    to.style.setProperty("view-transition-name", "new-year");
+  });
+  // Skipped, as in a hidden tab. The change is still made.
+  run.ready.catch(() => {});
+  run.finished.finally(() => to?.style.removeProperty("view-transition-name"));
 }
 
 function show() {
@@ -117,16 +139,18 @@ function show() {
   // The last digit rolls over at midnight.
   const year = h("p", { class: "year", role: "img", "aria-label": "2026 to 2027" }, "202", h("span", {}, h("i", {}, "6"), h("i", {}, "7")));
   const clock = h("div", { class: "clock", role: "timer", "aria-label": "Time left" }, tiles.map(({ tile }) => tile));
-  const button = h("button", { type: "button", class: "btn primary", onclick: () => (dialog.classList.contains("party") && !still() ? fire() : dialog.close()) }, "See you at midnight");
-  const dialog = h("dialog", { class: "new-year", "aria-labelledby": "new-year-title", onclick: outside, onclose: closed },
+  const button = h("button", { type: "button", class: "btn primary", onclick: () => (dialog.classList.contains("party") && !still() ? fire() : shrink()) }, "See you at midnight");
+  const dialog = h("dialog", { class: "new-year", "aria-labelledby": "new-year-title", onclick: outside, oncancel: (/** @type {Event} */ event) => (event.preventDefault(), shrink()), onclose: () => void closed() },
     canvas,
-    skyline(),
-    h("button", { type: "button", class: "close", "aria-label": "Close", onclick: () => dialog.close() }, icon("close")),
+    // Not a cross: it shrinks to the dock.
+    h("button", { type: "button", class: "close", "aria-label": "Minimize", title: "Minimize", onclick: shrink }, icon("minimize")),
     heading,
     year,
     clock,
     said,
     h("p", { class: "place" }, icon("pin"), h("span", {}, h("b", {}, NEW_YEAR.place), ` ${NEW_YEAR.coordinates}`), h("span", {}, "UTC+7")),
+    // By Gabriele Spalla, public domain: https://commons.wikimedia.org/wiki/File:DSC_1038_00001_-_Flickr_-_Gabriele_Spalla.jpg
+    h("img", { class: "temple", src: "/angkor-wat.webp", alt: "Angkor Wat at sunrise", width: "1000", height: "790" }),
     button);
 
   function tick() {
@@ -157,14 +181,21 @@ function show() {
   function outside(event) {
     if (event.target !== dialog) return;
     const box = dialog.getBoundingClientRect();
-    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) shrink();
   }
+  function shrink() {
+    morph(dialog, closed);
+  }
+  /** Also when the browser closes it by itself. @returns {HTMLElement} */
   function closed() {
+    const there = /** @type {HTMLElement | null} */ (document.querySelector(".dock"));
+    if (!dialog.isConnected && there) return there;
     clearTimeout(timer);
     stop();
     keep(dialog.classList.contains("party") ? "party" : "countdown");
+    dialog.close();
     dialog.remove();
-    dock();
+    return dock();
   }
 
   // For those elsewhere, when it is.
@@ -174,19 +205,7 @@ function show() {
   dialog.showModal();
   button.focus({ preventScroll: true });
   tick();
-}
-
-/** Angkor Wat at night: its five towers, over the galleries. */
-function skyline() {
-  /** @param {number} x @param {number} w @param {number} tall */
-  const tower = (x, w, tall) => {
-    const top = 90 - tall;
-    const neck = 90 - tall * 0.5;
-    return `M${x - w} 90V${neck}C${x - w} ${neck - tall * 0.25} ${x - w * 0.3} ${top + tall * 0.14} ${x} ${top}C${x + w * 0.3} ${top + tall * 0.14} ${x + w} ${neck - tall * 0.25} ${x + w} ${neck}V90Z`;
-  };
-  const wall = "M-60 90V80H70V74H110V68H290V74H330V80H460V90Z";
-  return s("svg", { class: "skyline", viewBox: "0 0 400 90", preserveAspectRatio: "xMidYMax slice", "aria-hidden": "true" },
-    s("path", { d: [wall, tower(200, 17, 82), tower(152, 13, 62), tower(248, 13, 62), tower(100, 11, 46), tower(300, 11, 46)].join("") }));
+  return dialog;
 }
 
 /** Rockets for a few seconds, over the whole window but behind the words. @param {HTMLCanvasElement} canvas @returns {() => void} Stops them. */
@@ -245,7 +264,7 @@ function fireworks(canvas) {
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** @param {"countdown" | "party" | "all"} closed */
+/** @param {"countdown" | "party"} closed */
 function keep(closed) {
   try {
     localStorage.setItem(KEY, closed);
