@@ -1,9 +1,9 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEXT, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
+	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
-import type { MarkdownNode } from "../public/shared.js";
+import type { MarkdownNode, ProfileCard } from "../public/shared.js";
 import type { Account, Period, Role, UserDetail } from "./api";
 import { everyone } from "./board";
 import { cardAlt, cardPath, HEIGHT, WIDTH } from "./card";
@@ -396,13 +396,20 @@ export async function readmePage(db: D1Database, login: string, segment: string)
 		return notFound(heading, title, text);
 	}
 	const [badges, stats] = [badgesOf(user), statsOf(user)];
-	const readme = html`<section class="readme"><p class="label">${README_TABS.preview}</p><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div><p class="note limits">${README_LIMITS}</p><p class="label">${README_TABS.code}</p><div class="code"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div></section>`;
+	// What needs the script is there from the start, so that nothing moves when the script draws it. Until then it can't be used.
+	const head = html`<div class="head wait" inert><div class="switch"><button type="button" aria-pressed="false">${README_TABS.edit}</button><button type="button" aria-pressed="true">${README_TABS.preview}</button></div><div class="tools"><button type="button" class="btn theme"><span class="sun">${icon("sun")}</span><span class="moon">${icon("moon")}</span></button><button type="button" class="btn primary">${icon("copy")}<span>Copy</span></button></div></div>`;
+	const readme = html`<section class="readme"><p class="label plain">${README_TABS.preview}</p><div class="editor">${head}<div class="panes"><div class="sheet"><div class="doc">${drawMarkdown(markdownView(readmeCode(user)))}</div></div></div><div class="foot"><i class="skeleton wait"></i><span class="limits">${README_LIMITS}</span></div></div><p class="label plain">${README_TABS.code}</p><div class="code plain"><pre tabindex="0" aria-label="Code for your README"><code>${readmeCode(user)}</code></pre></div></section>`;
+	const pictures = (card: ProfileCard) => (["dark", "light"] as const).map((theme) => html`<img class="${theme}" src="${profileCardPath(user.login, card, theme)}" alt="" width="${card.size.width}" height="${card.size.height}" loading="lazy">`);
+	const template = (name: string, note: string, sketch: unknown, pressed = false) => html`<li><button type="button" aria-pressed="${String(pressed)}">${sketch}<span><b>${name}</b><small>${note}</small></span>${icon("check")}</button></li>`;
+	const starters = html`<section class="starters wait" inert><h2>Templates</h2><ul class="templates">${README_TEMPLATES.map(({ name, note, sketch }, i) => template(name, note, html`<i class="sketch">${sketch.map((part) => html`<i class="${part}"></i>`)}</i>`, i === 0))}</ul><h3>Themes</h3><ul class="templates themes">${README_THEMES.map(({ card }) => template(card.name, card.note, html`<i class="sketch page"><i class="title"></i>${pictures(card)}<i></i><i class="short"></i></i>`))}</ul></section>`;
+	const tab = (sign: IconName, name: string, count: string | number, open = false) => html`<button type="button" role="tab" aria-selected="${String(open)}"><span class="tab"><span>${icon(sign)}<small${open ? raw(' class="some"') : ""}>${count}</small></span><b>${name}</b></span></button>`;
+	const tabs = html`<div class="tabs wait" inert>${tab("idcard", "Cards", `1/${PROFILE_CARDS.length}`, true)}${badges.length > 0 && tab("award", "Achievements", badges.length)}${tab("bars", "Stats", stats.length)}</div><div class="find wait" inert>${icon("search")}<input type="search" placeholder="Search cards" aria-label="Search cards"><kbd class="hint">/</kbd></div>`;
 	return {
 		status: 200,
 		...readmePageView(user),
 		data: { path: `/users/${segment}`, json: user },
-		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(user.login)}">${user.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${README_CRUMB}</span></nav>
-<div class="beside studio"><div class="studio-title"><h1>${README_TITLE}</h1><p>${README_TEXT}</p></div>${readme}<aside aria-label="Cards for your README"><details open><summary><h2>Profile cards</h2><small>${PROFILE_CARDS.length}</small></summary><ul class="whole">${PROFILE_CARDS.map((card) => html`<li>${(["dark", "light"] as const).map((theme) => html`<img class="${theme}" src="${profileCardPath(user.login, card, theme)}" alt="" width="${card.size.width}" height="${card.size.height}" loading="lazy">`)}<b>${card.name}</b><small>${card.note}</small></li>`)}</ul></details>${badges.length > 0 && html`<details><summary><h2>Achievements</h2><small>${badges.length}</small></summary>${achievements(badges)}</details>`}<details><summary><h2>Stats</h2><small>${stats.length}</small></summary><ul class="stats">${stats.map(({ name, note, wide }) => html`<li${wide ? raw(' class="wide"') : ""}><b>${name}</b><small>${note}</small></li>`)}</ul></details></aside></div>`,
+		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">${icon("left")}Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(user.login)}">${user.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${README_CRUMB}</span></nav>
+<div class="beside studio"><div class="studio-title"><h1>${README_TITLE}</h1><p>${README_TEXT}</p></div>${readme}${starters}<aside class="library" aria-label="Cards for your README">${tabs}<div class="shelf"><details open><summary><h2>Profile cards</h2><small>${PROFILE_CARDS.length}</small></summary><ul class="whole">${PROFILE_CARDS.map((card) => html`<li>${pictures(card)}<b>${card.name}</b><small>${card.note}</small></li>`)}</ul></details>${badges.length > 0 && html`<details><summary><h2>Achievements</h2><small>${badges.length}</small></summary>${achievements(badges)}</details>`}<details><summary><h2>Stats</h2><small>${stats.length}</small></summary><ul class="stats">${stats.map(({ name, note, wide }) => html`<li${wide ? raw(' class="wide"') : ""}><b>${name}</b><small>${note}</small></li>`)}</ul></details></div></aside></div>`,
 	};
 }
 
@@ -496,6 +503,10 @@ ${entries.map(({ path, at }) => html`<url><loc>${origin + path}</loc>${at && htm
 `);
 	return { xml, modified: modified || undefined };
 }
+
+type IconName = keyof typeof ICONS;
+/** Like icon in public/dom.js. */
+const icon = (name: IconName) => html`<svg class="icon ${name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 /** The README as GitHub draws it, from its own code. Its tags and attributes come from markdownView, so only the text needs escaping. */
 function drawMarkdown(nodes: MarkdownNode[]): unknown {
