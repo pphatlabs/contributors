@@ -2138,6 +2138,10 @@ describe("badges for READMEs", () => {
 		expect(cyber).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(cyber).not.toBe(await (await send("/users/ann/cards/cyberpunk.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/cyberpunk.svg")).text()).toContain(">IN TOTAL</text>");
+		// A beam scans the photo and a light runs along the signal. Without animation, neither shows.
+		expect(cyber.match(/class="(beam|run)"/g)).toHaveLength(2);
+		expect(cyber).toContain(".beam, .run { opacity: 0; }");
+		expect(cyber).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		// The tactile one has a slider for each month, and a second knob even without a country.
 		const tactile = await (await send("/users/ann/cards/tactile.svg?theme=light")).text();
 		expect(tactile).toContain('width="860" height="360"');
