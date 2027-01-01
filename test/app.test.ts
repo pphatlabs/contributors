@@ -2137,6 +2137,10 @@ describe("badges for READMEs", () => {
 		expect(desk).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(desk).not.toBe(await (await send("/users/bob/cards/desk.svg?theme=dark")).text());
 		expect(await (await send("/users/ann/cards/desk.svg")).text()).toContain(">Cambodia</text>");
+		// The needle trembles and a glint crosses the plate, which doesn't show without animation.
+		expect(desk).toContain('<g class="needle">');
+		expect(desk).toContain(".glint { opacity: 0; }");
+		expect(desk).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 	});
 
 	it("draws the designs from glass to retro", async () => {
