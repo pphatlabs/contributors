@@ -7,7 +7,7 @@ import { BANNED, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS } from "
 import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
-import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, SESSION_DAYS, sessionOf, setAward, signOut, startSignIn, unlinkEmail } from "./claims";
+import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, ownsClaimedProfile, SESSION_DAYS, sessionOf, setAward, setProfileBorder, signOut, startSignIn, unlinkEmail } from "./claims";
 import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
@@ -52,8 +52,12 @@ app.get("/api/users", async (c) => {
 });
 
 app.get("/api/users/:login", async (c) => {
-	const user = await getUser(c.env.DB, c.req.param("login"));
-	return user ? c.json(user) : c.json({ error: "This user isn't on the leaderboard." }, 404);
+	const login = c.req.param("login");
+	const user = await getUser(c.env.DB, login);
+	if (!user) return c.json({ error: "This user isn't on the leaderboard." }, 404);
+	const session = await signedIn(c);
+	if (session && await ownsClaimedProfile(c.env.DB, session, login)) return c.json({ ...user, profile_owner: true }, 200, { "Cache-Control": "private, no-store" });
+	return c.json(user);
 });
 
 app.post("/api/users", bodyLimit({ maxSize: 1024 }), async (c) => {
@@ -96,7 +100,13 @@ app.get("/api/country", (c) => {
 app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
 app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB, new URL(c.req.url).searchParams)));
-app.on("GET", ["/users/:login", "/users/:login/"], async (c) => send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
+app.on("GET", ["/users/:login", "/users/:login/"], async (c) => {
+	const login = c.req.param("login")!;
+	const session = await signedIn(c);
+	const owner = session ? await ownsClaimedProfile(c.env.DB, session, login) : false;
+	const url = new URL(c.req.url);
+	return send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, login, url.pathname.split("/")[2]!, owner, url.searchParams));
+});
 app.on("GET", ["/users/:login/readme", "/users/:login/readme/"], async (c) => send(c.env.ASSETS, c.req.url, await readmePage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
 // Without a picture of their own, the site's.
 app.get("/users/:login/preview.jpg", async (c) => {
@@ -215,6 +225,13 @@ app.post("/claim/:action", async (c) => {
 			const login = parseLogin(username);
 			if (!login || !isAward(award) || !(await setAward(DB, session, login, award, take === undefined))) return c.redirect("/claim?problem=nobody", 303);
 			return c.redirect(take === undefined ? "/claim?given" : "/claim?taken", 303);
+		}
+		case "border": {
+			const { border_year } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+			const year = border_year === "" ? null : typeof border_year === "string" ? border_year : undefined;
+			const profile = `/users/${encodeURIComponent(session.login)}`;
+			if (year === undefined || !(await setProfileBorder(DB, session, year))) return c.redirect(`${profile}?problem=border`, 303);
+			return c.redirect(`${profile}?border`, 303);
 		}
 		case "stop-weekly":
 			await unlinkEmail(DB, session);

@@ -92,6 +92,8 @@ export interface UserDetail extends Person {
 	/** The most stars first, at most 4. Empty until the profile refreshes after they were first stored. */
 	top_repos: Repo[];
 	socials: Social[];
+	/** Only set on the personal server-rendered profile bootstrap. */
+	profile_owner?: boolean;
 	joined_at: string;
 	refreshed_at: number;
 	tracked: number;
@@ -104,6 +106,8 @@ export interface UserDetail extends Person {
 	missing_years: number;
 	/** Badges that the creator of the site gave them. */
 	awards: Award[];
+	/** "default", an earned year, or null to follow the newest win automatically. */
+	border_year: string | null;
 	days: Days;
 	/** The most days in a row ever seen, also before the past year. */
 	best_streak: number;
