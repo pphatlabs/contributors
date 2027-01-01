@@ -1175,7 +1175,7 @@ export const PRIVACY_PAGE = {
   title: "Privacy Policy · TopContributor",
   description: "What TopContributor stores about people on the leaderboard and about subscribers to the weekly email, who else sees it, and how to have it deleted.",
   subtitle: "What we store, why, and how to have it deleted.",
-  updated: "2026-12-31",
+  updated: "2027-01-01",
 };
 
 /** Keep it true: if what the Worker stores or sends changes, change this and the date above. @type {{ heading: string, text: string[] }[]} */
@@ -1208,7 +1208,8 @@ export const PRIVACY = [
   {
     heading: "If you just visit",
     text: [
-      "There are no ads and no analytics scripts, and we set no cookies unless you claim your profile.",
+      "There are no ads, and we set no cookies unless you claim your profile.",
+      "We count visits with Cloudflare Web Analytics, from our host. It sets no cookies and doesn’t follow you across sites. For each page it records the address, the page you came from, your browser and the country your IP address belongs to, and how fast the page loaded. We see only totals.",
       "If you switch to the light or dark theme, your browser remembers the choice. It stays there and never reaches us.",
       "Your IP address is used for a moment to limit how often one visitor can send a form. Our host also keeps technical logs of requests for a short time, to find errors.",
       "Adding accounts can be switched off for some countries. For that, we look at the country that your IP address belongs to when you add someone or sign in, which we don’t store, and at the location on the GitHub profile that is added.",
