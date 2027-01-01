@@ -1160,11 +1160,11 @@ async function productCard(user: UserDetail, theme: Theme): Promise<string> {
 		photo
 			? html`<image href="${photo}" x="7" y="7" width="112" height="112" preserveAspectRatio="xMidYMid slice"/>`
 			: html`<rect x="7" y="7" width="112" height="112" fill="${amber[1]}"/><text x="63" y="86" text-anchor="middle" font-size="66" font-weight="800" fill="#ffffff">${[...name][0]?.toUpperCase() ?? "?"}</text>`
-	}<text x="8" y="142" font-size="13" font-weight="700" fill="#ffffff">${clip(user.login, 14)}</text></g>`;
+	}<text x="8" y="142" font-size="13" font-weight="700" fill="#ffffff">${clip(user.login, 14)}</text><g clip-path="url(#front)"><path class="sheen" d="M-60 0h34l-30 158h-34z" fill="#ffffff" fill-opacity="0.35"/></g></g>`;
 	const spine = html`<g transform="matrix(${f(across * 1000)}e-3 -.5 0 1 ${box.x} ${box.y - box.h})"><g transform="translate(0 146) rotate(-90)" fill="#ffffff"><text y="37" font-size="${Math.min(38, Math.floor(134 / rank.length / 0.6))}" font-weight="800" letter-spacing="-0.5">${rank}</text><text y="53" font-size="11.5" font-weight="600">worldwide</text></g></g>`;
 	// A few layers make the crown thick.
 	const top = { x: box.x + ((box.d - box.w) / 2) * across, y: box.y - box.h - ((box.w + box.d) / 2) * down };
-	const hat = crown && html`<ellipse cx="${f(top.x)}" cy="${f(top.y + 3)}" rx="24" ry="9" fill="#05070d" fill-opacity="0.3" filter="url(#soft)"/>${[8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => html`<path d="${CROWN}" transform="translate(${f(top.x - 25 + i * 0.7)} ${f(top.y - 52 + i * 0.5)}) scale(2.05)" fill="${METALS[crown]![i ? 1 : 0]}"/>`)}`;
+	const hat = crown && html`<ellipse cx="${f(top.x)}" cy="${f(top.y + 3)}" rx="24" ry="9" fill="#05070d" fill-opacity="0.3" filter="url(#soft)"/><g class="hat">${[8, 7, 6, 5, 4, 3, 2, 1, 0].map((i) => html`<path d="${CROWN}" transform="translate(${f(top.x - 25 + i * 0.7)} ${f(top.y - 52 + i * 0.5)}) scale(2.05)" fill="${METALS[crown]![i ? 1 : 0]}"/>`)}</g>`;
 	const product = html`${shadow(box.x + 8, box.y + 10, box.w + 8, box.d + 12)}${prism(box.x, box.y, box.w, box.d, box.h, ["#123f96", "#2f74ea", "#a9ccff"])}${front}${spine}${hat}`;
 
 	const months = monthsOf(user.days).slice(-12);
@@ -1176,7 +1176,7 @@ async function productCard(user: UserDetail, theme: Theme): Promise<string> {
 		const at = i * row.step + 5;
 		const [x, y] = [row.x + at * across - 7 * across, row.y - row.h - at * down - 7 * down];
 		const high = count > 0 ? Math.max(3, (count / most) * 104) : 0;
-		return { label, at, block: high > 0 && prism(x, y, 13, 12, high, i === best ? amber! : blue!) };
+		return { label, at, block: high > 0 && html`${prism(x, y, 13, 12, high, i === best ? amber! : blue!)}<g class="lit" style="animation-delay:${(1.6 + i * 0.14).toFixed(2)}s">${prism(x, y, 13, 12, high, ["#ffffff", "#ffffff", "#ffffff"])}</g>` };
 	});
 	// The ones at the back first.
 	const chart = html`${shadow(row.x + 6, row.y + 8, row.w + 6, long + 8)}${prism(row.x, row.y, row.w, long, row.h, c.slab)}<g transform="matrix(${f(across * 1000)}e-3 -.5 0 1 ${row.x} ${row.y - row.h})">${columns.map(({ label, at }) => html`<text x="${at + 6}" y="11.3" font-size="10.5" font-weight="600" text-anchor="middle" fill="${c.text}">${label[0]}</text>`)}</g>${columns.map(({ block }) => block).reverse()}`;
@@ -1200,11 +1200,20 @@ async function productCard(user: UserDetail, theme: Theme): Promise<string> {
 	const coins = html`${medals.map((badge, i) => {
 		const x = left + 13 + i * 31;
 		const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
-		return html`<path d="M${x - 13} 296v5a13 13 0 0 0 26 0v-5z" fill="${deep}"/><circle cx="${x}" cy="296" r="13" fill="${metal}"/><circle cx="${x}" cy="296" r="10.3" fill="none" stroke="${pale}" stroke-opacity="0.8"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 6.6, 289.4, 0.55, deep)}`;
+		return html`<g class="coin" style="animation-delay:${(3.8 + i * 0.16).toFixed(2)}s"><path d="M${x - 13} 296v5a13 13 0 0 0 26 0v-5z" fill="${deep}"/><circle cx="${x}" cy="296" r="13" fill="${metal}"/><circle cx="${x}" cy="296" r="10.3" fill="none" stroke="${pale}" stroke-opacity="0.8"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 6.6, 289.4, 0.55, deep)}</g>`;
 	})}<text x="${left}" y="336" font-size="12.5" fill="${c.muted}">${medals.length ? plural(medals.length, "achievement") : "No achievements yet"}</text>${sign(ICONS.code!, right - 118, 322.5, 0.75, c.accent)}<text x="${right}" y="336" font-size="13" font-weight="600" text-anchor="end" fill="${c.text}">TopContributor</text>`;
 
+	// As in an advertisement: light glides over the box, then over the columns, and the coins turn. The crown floats.
+	const motion = `.sheen, .lit { opacity: 0; } .coin { transform-box: fill-box; transform-origin: center; }
+.hat { animation: hat 4s ease-in-out infinite; } .sheen { animation: sheen 8s ease-in-out infinite; } .lit { animation: lit 8s ease-in-out infinite; } .coin { animation: coin 8s ease-in-out infinite; }
+@keyframes hat { 50% { transform: translateY(-7px); } }
+@keyframes sheen { 0% { opacity: 1; transform: translateX(0); } 20% { opacity: 1; transform: translateX(260px); } 21%, 100% { opacity: 0; transform: translateX(260px); } }
+@keyframes lit { 4% { opacity: 0.5; } 10% { opacity: 0; } }
+@keyframes coin { 5% { transform: scaleX(0.08); } 10% { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
+
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><radialGradient id="wall" cx="0.27" cy="0.35" r="0.85"><stop stop-color="${c.wall[0]}"/><stop offset="1" stop-color="${c.wall[1]}"/></radialGradient><filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter><clipPath id="card"><rect width="${width}" height="${height}" rx="24"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#wall)"/>${chart}${product}${person}${sheet}${coins}</g><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="23.5" fill="none" stroke="${c.line}"/></svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } ${motion}`)}</style><defs><radialGradient id="wall" cx="0.27" cy="0.35" r="0.85"><stop stop-color="${c.wall[0]}"/><stop offset="1" stop-color="${c.wall[1]}"/></radialGradient><filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="8"/></filter><clipPath id="front"><rect width="${box.w}" height="${box.h}"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="24"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#wall)"/>${chart}${product}${person}${sheet}${coins}</g><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="23.5" fill="none" stroke="${c.line}"/></svg>`);
 }
 
 /** The big card as the display of a spaceship: the photo in the middle of a radar, a point for each period, and a panel in each corner. It moves, but the first frame has all of it, for a viewer that shows no more. */
