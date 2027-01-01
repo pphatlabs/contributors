@@ -341,7 +341,7 @@ export async function userPage(db: D1Database, login: string, segment: string, p
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
-	const { name, place, title, description, path, website, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyBorderYears, borderFeedback, ...text } = userView(user, params);
+	const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyBorderYears, borderFeedback, ...text } = userView(user, params);
 	const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
 	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
 
@@ -407,9 +407,11 @@ export async function userPage(db: D1Database, login: string, segment: string, p
 <div class="name"><h1>${name}</h1>${claimedMark(user)}${roleBadge(user.role)}</div>
 <p class="handle">@${user.login}</p>
 ${user.bio && html`<p class="bio">${user.bio}</p>`}
-<p class="actions"><a class="btn primary" href="https://github.com/${user.login}" rel="noopener">GitHub</a>${website && html`<a class="btn" href="${website}" rel="noopener nofollow ugc">Website</a>`}</p>
-<ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><div class="own"><p class="mine">Is this you? <a href="${claimPath(user.login)}" rel="nofollow">${user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim}</a></p><a class="btn outline generate" href="${readmePath(user.login)}">${README_BUTTON}</a></div>
-${profileOwner && html`<section class="profile-border-settings"><div><h2>Profile border</h2><p class="note">${CLAIM_TEXT.border}</p></div>${borderFeedback && html`<p class="${borderFeedback.type}" role="${borderFeedback.type === "error" ? "alert" : "status"}">${borderFeedback.text}</p>`}<button type="button" class="btn outline" aria-haspopup="dialog">Edit border</button></section>`}</section>
+<p class="actions"><a class="btn outline visit" href="https://github.com/${user.login}" rel="noopener"><span class="swap">${icon("github")}</span><span class="label">GitHub</span></a>${website && html`<a class="btn outline visit" href="${website}" rel="noopener nofollow ugc"><span class="swap">${icon("link")}</span><span class="label">Website</span></a>`}</p>
+<p class="reach"><span>${text.followers}</span><span>${text.repos}</span></p>
+<div class="standing">${text.countryPlace && html`<a class="country-place" aria-label="${text.countryRank}" href="${listPath({ country: user.country })}"><b>${text.countryPlace.rank}</b><span>${text.countryPlace.of}</span><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span></a>`}<div class="active-days"><p><span>Active days</span><b>${text.activeDays}</b></p><progress value="${active}" max="${user.days.counts.length || 1}" aria-label="Active days"></progress></div></div>
+<ul class="facts">${user.company && html`<li>${icon("company")}${user.company}</li>`}${text.location && html`<li>${icon("pin")}${text.location}</li>`}<li>${icon("joined")}<span>Joined <time datetime="${user.joined_at}">${text.joined}</time></span></li></ul>
+<div class="own${profileOwner ? " owner" : ""}">${borderFeedback && profileOwner && html`<p class="${borderFeedback.type}" role="${borderFeedback.type === "error" ? "alert" : "status"}">${borderFeedback.text}</p>`}<a class="btn outline generate" href="${readmePath(user.login)}">${icon("repos")}${README_BUTTON}</a>${profileOwner ? html`<a class="btn outline" href="${claimPath(user.login)}" rel="nofollow">Manage</a><button type="button" class="btn outline" aria-haspopup="dialog">${CLAIM_TEXT.border}</button>` : html`<p class="mine">Is this you? <a href="${claimPath(user.login)}" rel="nofollow">${user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim}</a></p>`}</div></section>
 <div class="work"><dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
 ${badges.length > 0 && html`<section class="card"><div class="card-top"><h2>Achievements</h2><p class="note">${medalCount(badges)}</p></div>${profileAchievements(badges)}</section>`}
 <section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>

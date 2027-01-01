@@ -68,10 +68,7 @@ function profileOf(user, profileOwner) {
   const year = calendar(user.days);
   const facts = /** @type {[IconName, Child][]} */ ([
     user.company && ["company", user.company],
-    user.location && ["pin", user.location],
-    text.countryRank && ["globe", h("a", { href: listPath({ country: user.country }) }, text.countryRank)],
-    ["people", text.followers],
-    ["repos", text.repos],
+    text.location && ["pin", text.location],
     ["joined", h("span", {}, "Joined ", h("time", { datetime: user.joined_at }, text.joined))],
   ].filter(Boolean));
   const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
@@ -108,21 +105,27 @@ function profileOf(user, profileOwner) {
           h("p", { class: "actions" },
             h("a", { class: "btn outline visit", href: github, rel: "noopener" }, h("span", { class: "swap" }, icon("github")), h("span", { class: "label" }, "GitHub")),
             website && h("a", { class: "btn outline visit", href: website, rel: "noopener nofollow ugc" }, siteIcon(user.login), h("span", { class: "label" }, "Website"))),
-          h("ul", { class: "facts" },
-            facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
-            h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
-          h("div", { class: "own" },
-            h("p", { class: "mine" }, "Is this you? ", h("a", { href: claimPath(user.login), rel: "nofollow" }, user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim)),
-            h("a", { class: "btn outline generate", href: readmePath(user.login) }, icon("repos"), README_BUTTON)),
-          profileOwner && h("section", { class: "profile-border-settings" },
-            h("div", {}, h("h2", {}, "Profile border"), h("p", { class: "note" }, CLAIM_TEXT.border)),
-            borderFeedback && h("p", { class: borderFeedback.type, role: borderFeedback.type === "error" ? "alert" : "status" }, borderFeedback.text),
-            h("button", {
-              type: "button",
-              class: "btn outline",
-              "aria-haspopup": "dialog",
-              onclick: () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle),
-            }, "Edit border"))),
+          h("p", { class: "reach" }, h("span", {}, text.followers), h("span", {}, text.repos)),
+          h("div", { class: "standing" },
+            user.country && text.countryPlace && h("a", { class: "country-place", "aria-label": text.countryRank, href: listPath({ country: user.country }) }, h("b", {}, text.countryPlace.rank), h("span", {}, text.countryPlace.of), flag(user.country)),
+            h("div", { class: "active-days" },
+              h("p", {}, h("span", {}, "Active days"), h("b", {}, text.activeDays)),
+              h("progress", { value: active, max: user.days.counts.length || 1, "aria-label": "Active days" }))),
+          h("ul", { class: "facts" }, facts.map((fact) => h("li", {}, icon(fact[0]), fact[1]))),
+          h("div", { class: `own${profileOwner ? " owner" : ""}` },
+            borderFeedback && profileOwner && h("p", { class: borderFeedback.type, role: borderFeedback.type === "error" ? "alert" : "status" }, borderFeedback.text),
+            h("a", { class: "btn outline generate", href: readmePath(user.login) }, icon("repos"), README_BUTTON),
+            profileOwner
+              ? [
+                h("a", { class: "btn outline", href: claimPath(user.login), rel: "nofollow" }, "Manage"),
+                h("button", {
+                  type: "button",
+                  class: "btn outline",
+                  "aria-haspopup": "dialog",
+                  onclick: () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle),
+                }, CLAIM_TEXT.border),
+              ]
+              : h("p", { class: "mine" }, "Is this you? ", h("a", { href: claimPath(user.login), rel: "nofollow" }, user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim)))),
         h("div", { class: "work" },
           h("dl", { class: "kpis" },
             user.periods.map((place) => kpi(place, user.tracked)),

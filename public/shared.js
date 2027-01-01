@@ -1009,9 +1009,14 @@ export function userView(user, params = new URLSearchParams()) {
     nearby: `Ranked near ${name}${user.nearby.country ? ` in ${place}` : ""}`,
     /** Empty if we don't know the country. */
     countryRank: place && user.country_rank ? `Rank ${number(user.country_rank)} of ${number(user.country_tracked)} in ${place}` : "",
+    /** The same, with the rank to stand out. */
+    countryPlace: place && user.country_rank ? { rank: `#${number(user.country_rank)}`, of: `of ${number(user.country_tracked)} in ${place}` } : null,
+    /** As they wrote it, unless it's only the country, which the rank already names. */
+    location: user.country_rank && user.location?.trim() === place ? null : user.location,
     followers: plural(user.followers, "follower"),
     repos: plural(user.repos, "public repository", "public repositories"),
     joined: day(user.joined_at, { month: "short", year: "numeric" }),
+    activeDays: `${number(active)} of the last ${number(counts.length)}`,
     activity: `Active ${number(active)} of the last ${number(counts.length)} days (${Math.round((active / (counts.length || 1)) * 100)}%)`,
   };
 }
@@ -1297,10 +1302,10 @@ export const CLAIM_TEXT = {
   add: "Add me to the leaderboard",
   claim: "Claim this profile",
   manage: "Manage your profile",
+  border: "Edit border",
   weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
   award: "Only you see this. The badge shows first on their profile.",
-  border: "Use the default border, follow your newest country Yearly #1 win, or choose any year you’ve earned.",
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
