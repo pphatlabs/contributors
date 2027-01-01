@@ -1384,7 +1384,10 @@ describe("claiming a profile", () => {
 		expect(await awards()).toEqual([]);
 
 		const { cookie } = await signIn(creator);
-		expect(await (await send("/claim", { headers: { Cookie: cookie } })).text()).toContain("Give a badge");
+		const creatorPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
+		expect(creatorPage).toContain("Give a badge");
+		expect(creatorPage).toContain('<section class="badge-settings">');
+		expect(creatorPage).toContain('<button class="btn primary">Give</button>');
 		expect((await act("award", cookie, { username: "@BOB", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
 		expect((await act("award", cookie, { username: "bob", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
 		expect(await awards()).toEqual(["sponsor"]);
