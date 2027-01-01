@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import zones from "../public/new-year/zones.json";
-import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, isCardRow, levelText, listPath, longestStreak, markdownView, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
+import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, isCardRow, levelText, listPath, longestStreak, markdownView, medalCount, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -34,6 +34,20 @@ describe("what the Worker and the browser share", () => {
 		expect(badgesOf({ ...user, claimed: false }).some(({ id }) => id === "claimed")).toBe(false);
 	});
 
+	it("earns Project Contributor from GitHub's project contributors list", () => {
+		const user = { login: "ann", project_contributor: true, awards: [], periods: [], years: {}, best_streak: 0, country: null, country_places: [], finishes: NO_FINISHES } as unknown as Parameters<typeof badgesOf>[0];
+		const badge = badgesOf(user).find(({ id }) => id === "project-contributor")!;
+		expect(badge).toMatchObject({ label: "Project Contributor", icon: "commit", metal: "gold", note: "Code contributor" });
+		expect(badgeDetail(user, badge)).toEqual({
+			tier: "Project",
+			summary: "GitHub lists @ann as a contributor to TopContributor.",
+			unlocked: { lead: "Project contribution", note: "GitHub contributors for pphatlabs/contributors" },
+			history: [{ label: "Project Contributor", note: "Code contributor", done: true }],
+		});
+		expect(badgesOf({ ...user, project_contributor: false }).some(({ id }) => id === "project-contributor")).toBe(false);
+		expect(medalCount([badge, { id: "top-24h", metal: "gold" }])).toBe("1 gold");
+	});
+
 	it("gives badges for what the numbers reach", () => {
 		const user = (year: number, rank: number, streak: number, total: number, years: number, country_rank = 1, country_tracked = 5, awards: string[] = [], weeks = { count: 0, best: null as number | null }) =>
 			({
@@ -49,6 +63,7 @@ describe("what the Worker and the browser share", () => {
 		expect(names(9, 10, 364, 49_999, 9, 3)).toEqual(["bronze Current #3", "silver 100-day streak", "silver 10K contributions", "silver 5 years active"]);
 		expect(names(9, 11, 29, 999, 2, 4)).toEqual([]);
 		expect(names(0, 1, 0, 0, 0, 1, 5, ["early", "sponsor"])).toEqual(["rose Sponsor", "violet Early member"]);
+		expect(medalCount([{ id: "project-contributor", metal: "gold" }, { id: "top-24h", metal: "gold" }])).toBe("1 gold");
 		// The next metal, and how near it is. Nothing is above gold.
 		expect(badgesOf(user(9, 6, 365, 20_000, 0, 9)).map(({ next }) => next)).toEqual([undefined, { share: 0.4, text: "Gold: 50K" }]);
 		// First among too few people, or for doing nothing.
@@ -105,6 +120,7 @@ describe("what the Worker and the browser share", () => {
 	it("tells the story and timeline of each badge when clicked", () => {
 		const user = {
 			login: "pphatdev",
+			project_contributor: true,
 			awards: ["sponsor"],
 			tracked: 120,
 			country: "KH",
@@ -153,6 +169,12 @@ describe("what the Worker and the browser share", () => {
 		expect(byId.contributions?.unlocked).toEqual({ lead: "Silver unlocked", note: "15,087 in total · best year: 2026 (5,487)" });
 		expect(byId.years?.history.at(-1)).toEqual({ label: "Gold · 10 years active", note: "5 more years to unlock", done: false });
 		expect(byId.sponsor).toMatchObject({ tier: "Special", unlocked: { lead: "Special badge", note: "Awarded by TopContributor" } });
+		expect(byId["project-contributor"]).toEqual({
+			tier: "Project",
+			summary: "GitHub lists @pphatdev as a contributor to TopContributor.",
+			unlocked: { lead: "Project contribution", note: "GitHub contributors for pphatlabs/contributors" },
+			history: [{ label: "Project Contributor", note: "Code contributor", done: true }],
+		});
 	});
 
 	it("crowns the top 3 of any period, after the best rank", () => {

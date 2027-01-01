@@ -100,11 +100,11 @@ function timesChip(badge: { times?: number }, right: number, top: number, height
 	return html`<rect x="${x}" y="${top - height * 0.45}" width="${width}" height="${height}" rx="${height / 2}" fill="${pale}" stroke="${bg}" stroke-width="2"/><text x="${x + width / 2}" y="${top - height * 0.45 + height * 0.73}" font-size="${Math.round(height * 0.68)}" font-weight="700" text-anchor="middle" fill="${deep}">${text}</text>`;
 }
 
-/** The ones to show: what the creator gave first, then the best metals. */
+/** The ones to show: project and creator badges first, then the best metals. */
 function bestOf(badges: ReturnType<typeof badgesOf>, most = 5) {
 	const order = Object.keys(METALS);
-	const rankOf = (metal: string) => (metal === "rose" || metal === "violet" ? -1 : order.indexOf(metal));
-	return [...badges].sort((a, b) => rankOf(a.metal) - rankOf(b.metal)).slice(0, most);
+	const rankOf = (badge: (typeof badges)[number]) => (badge.id === "project-contributor" || badge.given || badge.metal === "rose" || badge.metal === "violet" ? -1 : order.indexOf(badge.metal));
+	return [...badges].sort((a, b) => rankOf(a) - rankOf(b)).slice(0, most);
 }
 
 export async function readmeCard(db: D1Database, login: string, theme: Theme): Promise<string> {

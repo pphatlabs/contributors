@@ -151,6 +151,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 	return {
 		login: row.login,
 		role: roleOf(row),
+		project_contributor: Boolean(row.contributor),
 		claimed: all.some((user) => user.github_id === row.github_id && user.claimed),
 		name: row.name,
 		avatar_url: row.avatar_url,

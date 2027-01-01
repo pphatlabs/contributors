@@ -163,6 +163,7 @@ export function badgesOf(user) {
   const active = Object.values(user.years).filter(Boolean).length;
   /** @type {Badge[]} */
   const badges = /** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => ({ ...AWARDS[award], id: award, label: AWARDS[award].name, given: true }));
+  if (user.project_contributor) badges.push({ id: "project-contributor", label: "Project Contributor", icon: "commit", metal: "gold", name: "Project Contributor", note: "Code contributor" });
   if (user.claimed) badges.push({ id: "claimed", label: "Claimed profile", icon: "star", metal: "violet", name: "Claimed profile", note: "Claimed with GitHub" });
   /**
    * @param {string} id
@@ -239,7 +240,7 @@ export function statsOf(user) {
 export const badgeTitle = ({ name, times }) => (times ? `${name} ×${number(times)}` : name);
 
 /** The line at the foot of a badge. @param {Badge} badge */
-export const levelText = ({ next, given, id }) => (next ? next.text : given ? "Special" : id === "claimed" ? "Claimed" : "Highest level");
+export const levelText = ({ next, given, id }) => (next ? next.text : given ? "Special" : id === "claimed" ? "Claimed" : id === "project-contributor" ? "Project contributor" : "Highest level");
 
 const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
 const ORDINAL = /** @type {Record<Intl.LDMLPluralRule, string>} */ ({ zero: "th", one: "st", two: "nd", few: "rd", many: "th", other: "th" });
@@ -263,6 +264,14 @@ export function badgeDetail(user, badge) {
       summary: `@${user.login} claimed this profile with GitHub.`,
       unlocked: { lead: "Profile claimed", note: "Claimed with GitHub" },
       history: [{ label: "Profile claimed", note: "Confirmed by signing in with GitHub", done: true }],
+    };
+  }
+  if (badge.id === "project-contributor") {
+    return {
+      tier: "Project",
+      summary: `GitHub lists @${user.login} as a contributor to TopContributor.`,
+      unlocked: { lead: "Project contribution", note: "GitHub contributors for pphatlabs/contributors" },
+      history: [{ label: "Project Contributor", note: badge.note, done: true }],
     };
   }
   if (badge.id.startsWith("top-")) {
@@ -378,9 +387,9 @@ export function badgeDetail(user, badge) {
   };
 }
 
-/** Such as "1 gold · 3 silver". @param {{ metal: string }[]} badges */
+/** Such as "1 gold · 3 silver". @param {{ id: string, metal: string, given?: boolean }[]} badges */
 export const medalCount = (badges) =>
-  MEDALS.map((metal) => [badges.filter((badge) => badge.metal === metal).length, metal]).filter(([count]) => count).map(([count, metal]) => `${count} ${metal}`).join(" · ");
+  MEDALS.map((metal) => [badges.filter((badge) => !badge.given && badge.id !== "project-contributor" && badge.metal === metal).length, metal]).filter(([count]) => count).map(([count, metal]) => `${count} ${metal}`).join(" · ");
 
 export const HOME = "https://topcontributor.dev";
 
@@ -1052,6 +1061,10 @@ export const FAQ = [
   {
     question: "What counts as a contribution?",
     answer: "Whatever GitHub counts on a profile’s contribution calendar, such as commits, pull requests, issues and code reviews. The numbers come straight from GitHub.",
+  },
+  {
+    question: "How do I earn the Project Contributor badge?",
+    answer: "Add your profile to the leaderboard. The badge is earned automatically when GitHub lists your account as a contributor to this repository. That list refreshes about once an hour, so it can take that long to appear. No one needs to award it manually.",
   },
   {
     question: "Why are my private contributions missing?",
