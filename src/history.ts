@@ -128,10 +128,15 @@ export async function finishesOf(db: D1Database, githubId: number): Promise<Fini
 	return { "24h": of("24h"), "7d": of("7d"), "1m": of("1m"), "1y": of("1y") };
 }
 
-/** The months and years a user ended in the top 3 of their country, oldest first. None if they can't be read: the page works without. */
-export async function placesOf(db: D1Database, githubId: number): Promise<CountryPlace[]> {
+/**
+ * The months and years a user ended in the top 3 of the country they are in now, oldest first. Those of a country
+ * they have left stay saved but aren't shown, so that changing the location on GitHub stops showing where they were.
+ * None if they can't be read: the page works without.
+ */
+export async function placesOf(db: D1Database, githubId: number, country: string | null): Promise<CountryPlace[]> {
+	if (!country) return [];
 	try {
-		const { results } = await db.prepare("SELECT period, country, rank FROM country_places WHERE github_id = ? ORDER BY period").bind(githubId).all<CountryPlace>();
+		const { results } = await db.prepare("SELECT period, country, rank FROM country_places WHERE github_id = ? AND country = ? ORDER BY period").bind(githubId, country).all<CountryPlace>();
 		return results;
 	} catch (error) {
 		console.error(JSON.stringify({ message: "country places not read", error: String(error) }));

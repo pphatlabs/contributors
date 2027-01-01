@@ -144,7 +144,7 @@ async function awardsOf(db: D1Database, id: number): Promise<Award[]> {
 export async function getUser(db: D1Database, login: string): Promise<UserDetail | null> {
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
-	const reading = Promise.all([ranksOf(db, row.github_id), finishesOf(db, row.github_id), placesOf(db, row.github_id), awardsOf(db, row.github_id)]);
+	const reading = Promise.all([ranksOf(db, row.github_id), finishesOf(db, row.github_id), placesOf(db, row.github_id, row.country), awardsOf(db, row.github_id)]);
 	const all = await everyoneWith(db, row.github_id);
 	const [history, finishes, country_places, awards] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
