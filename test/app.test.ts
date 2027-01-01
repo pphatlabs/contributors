@@ -2200,6 +2200,11 @@ describe("badges for READMEs", () => {
 		expect(chaos).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(chaos).not.toBe(await (await send("/users/ann/cards/chaos.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/chaos.svg")).text()).toContain(">Active days</text>");
+		// The tape runs on by one name of the site, so it has one more than fits. The stars turn around their middle.
+		expect(chaos).toContain('<g class="tape">');
+		expect(chaos.match(/>TopContributor<\/text>/g)).toHaveLength(7);
+		expect(chaos.match(/<polygon class="spin"/g)).toHaveLength(3);
+		expect(chaos).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 	});
 
 	it("draws the product design", async () => {
