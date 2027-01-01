@@ -94,6 +94,28 @@ export async function accountOf(env: Env, session: Session | null): Promise<Acco
 	return { available, user: { ...known, ...standing, listed: Boolean(row), creator: session.github_id === CREATOR, weekly: Boolean(weekly) } };
 }
 
+/** Whether this signed-in person owns the claimed profile at this address. */
+export async function ownsClaimedProfile(db: D1Database, { github_id }: Session, login: string): Promise<boolean> {
+	return Boolean(await db.prepare("SELECT 1 FROM users JOIN claims USING (github_id) WHERE users.github_id = ? AND users.login = ? COLLATE NOCASE").bind(github_id, login).first());
+}
+
+/** Saves the default profile border or a country Yearly #1 border the claimed user earned. */
+export async function setProfileBorder(db: D1Database, { github_id }: Session, borderYear: string | null): Promise<boolean> {
+	if (borderYear !== null && borderYear !== "default" && !/^\d{4}$/.test(borderYear)) return false;
+	const saved = await db.prepare(`UPDATE claims
+		SET border_year = ?
+		WHERE github_id = ?
+		AND (? IS NULL OR ? = 'default' OR EXISTS (
+			SELECT 1 FROM users
+			JOIN country_places ON country_places.github_id = users.github_id AND country_places.country = users.country
+			WHERE users.github_id = claims.github_id AND country_places.period = ? AND length(country_places.period) = 4 AND country_places.rank = 1
+		))
+		RETURNING github_id`)
+		.bind(borderYear, github_id, borderYear, borderYear, borderYear)
+		.first<{ github_id: number }>();
+	return Boolean(saved);
+}
+
 /** Takes someone off the leaderboard for good, with their history. They stay signed in, so that they can undo it. */
 export async function leave(db: D1Database, { github_id }: Session) {
 	await db.batch([

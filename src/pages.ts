@@ -334,13 +334,13 @@ ${countries.map(([code, count]) => `- [${countryName(code)}](${origin}/?country=
 	return { text, modified: modified || undefined };
 }
 
-export async function userPage(db: D1Database, login: string, segment: string): Promise<Page> {
+export async function userPage(db: D1Database, login: string, segment: string, profileOwner = false, params = new URLSearchParams()): Promise<Page> {
 	const user = await getUser(db, login);
 	if (!user) {
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
-	const { name, place, title, description, path, website, streak, years, months, badges, crown, ...text } = userView(user);
+	const { name, place, title, description, path, website, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyBorderYears, borderFeedback, ...text } = userView(user, params);
 	const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
 	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
 
@@ -353,6 +353,7 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 		image: { url: cardPath(user.login), card: "summary_large_image", alt: cardAlt(user), type: "image/jpeg", width: WIDTH, height: HEIGHT },
 		type: "profile",
 		profileUsername: user.login,
+		personal: profileOwner,
 		// Without GitHub's numbers, such as followers: Google only wants those of the site that the page is on.
 		about: (origin) => ({
 			"@context": "https://schema.org",
@@ -399,14 +400,15 @@ export async function userPage(db: D1Database, login: string, segment: string): 
 				},
 			],
 		}),
-		data: { path: `/users/${segment}`, json: user },
+		data: { path: `/users/${segment}`, json: { ...user, ...(profileOwner ? { profile_owner: true } : {}) } },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a>${place && html`<span class="sep" aria-hidden="true">/</span><a href="/?country=${user.country}"><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span> ${place}</a>`}</nav>
-<div class="profile"><section class="panel person${crown ? ` ${crown}` : ""}" aria-label="Profile">${crown ? html`<i class="ring">${photo}</i>` : photo}
+<div class="profile"><section class="panel person${crown ? ` ${crown}` : ""}${yearlyBorder ? " yearly-winner" : ""}" aria-label="Profile">${crown || yearlyBorder ? html`<i class="ring${yearlyBorder ? " yearly-winner" : ""}"${yearlyBorder ? raw(` data-year="${yearlyBorder}" data-style="${yearlyStyle}" title="Country Yearly #1 · ${yearlyBorder}"`) : ""}>${photo}<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.crown}"></path></svg></i>` : photo}
 <div class="name"><h1>${name}</h1>${claimedMark(user)}${roleBadge(user.role)}</div>
 <p class="handle">@${user.login}</p>
 ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <p class="actions"><a class="btn primary" href="https://github.com/${user.login}" rel="noopener">GitHub</a>${website && html`<a class="btn" href="${website}" rel="noopener nofollow ugc">Website</a>`}</p>
-<ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><div class="own"><p class="mine">Is this you? <a href="/claim">${user.claimed ? "Manage your profile" : "Claim this profile"}</a></p><a class="btn outline generate" href="${readmePath(user.login)}">${README_BUTTON}</a></div></section>
+<ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><div class="own"><p class="mine">Is this you? <a href="/claim">${user.claimed ? "Manage your profile" : "Claim this profile"}</a></p><a class="btn outline generate" href="${readmePath(user.login)}">${README_BUTTON}</a></div>
+${profileOwner && html`<section class="profile-border-settings"><div><h2>Profile border</h2><p class="note">${CLAIM_TEXT.border}</p></div>${borderFeedback && html`<p class="${borderFeedback.type}" role="${borderFeedback.type === "error" ? "alert" : "status"}">${borderFeedback.text}</p>`}<button type="button" class="btn outline" aria-haspopup="dialog">Edit border</button></section>`}</section>
 <div class="work"><dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
 ${badges.length > 0 && html`<section class="card"><div class="card-top"><h2>Achievements</h2><p class="note">${medalCount(badges)}</p></div>${profileAchievements(badges)}</section>`}
 <section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>
