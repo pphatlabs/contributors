@@ -906,13 +906,14 @@ async function retroCard(user: UserDetail, theme: Theme): Promise<string> {
 	const photo = await photoOf(user.avatar_url);
 	const left = 36;
 
-	const star = (x: number, y: number, r: number, color: string) => html`<path d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="${color}"/>`;
+	const star = (x: number, y: number, r: number, color: string) => html`<path class="star" style="animation-delay:-${((x + y) % 40) / 10}s" d="M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z" fill="${color}"/>`;
 	const stars = html`${star(560, 38, 15, red)}${star(520, 66, 7, c.ink)}${star(812, 44, 11, teal)}${star(832, 176, 8, c.ink)}${star(30, 30, 8, teal)}${star(196, 30, 6, orange)}${star(836, 318, 9, red)}`;
 
 	// The bands cross the card and turn down at its right.
 	const bands = [red, orange, mustard, teal].map((color, i) => {
 		const [y, r] = [216 + i * 9, 60 - i * 9];
-		return html`<path d="M0 ${y}H752A${r} ${r} 0 0 1 ${752 + r} 276V${height}" fill="none" stroke="${color}" stroke-width="9.4"/>`;
+		const band = `M0 ${y}H752A${r} ${r} 0 0 1 ${752 + r} 276V${height}`;
+		return html`<path d="${band}" fill="none" stroke="${color}" stroke-width="9.4"/><path class="run" style="animation-delay:${(i * 0.35).toFixed(2)}s" d="${band}" pathLength="100" fill="none" stroke="#fdf0d5" stroke-opacity="0.75" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 200" stroke-dashoffset="8"/>`;
 	});
 
 	const face = { x: 104, y: 112, r: 54 };
@@ -933,7 +934,13 @@ async function retroCard(user: UserDetail, theme: Theme): Promise<string> {
 
 	const sun = { x: 690, y: 116, r: 86 };
 	const rank = `#${number(year.rank)}`;
-	const world = html`<g transform="rotate(-14 ${sun.x} ${sun.y})"><ellipse cx="${sun.x}" cy="${sun.y}" rx="128" ry="30" fill="none" stroke="${c.ink}" stroke-width="2"/><circle cx="${sun.x + 126}" cy="${sun.y + 5}" r="10" fill="${teal}"/></g><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#sun)"/><g clip-path="url(#disc)">${[[160, 3], [171, 5], [184, 7]].map(([y, h]) => html`<rect x="600" y="${y}" width="180" height="${h}" fill="${c.sky}"/>`)}</g><g text-anchor="middle" fill="#2a2145"><text x="${sun.x}" y="72" font-size="11.5" font-weight="700" letter-spacing="1.5">WORLDWIDE</text><text class="wide" x="${sun.x}" y="124" font-size="${Math.min(56, Math.floor(150 / rank.length / 0.6))}" font-weight="800" font-style="italic" letter-spacing="-1">${rank}</text><text x="${sun.x}" y="147" font-size="12.5" font-weight="600">of ${number(user.tracked)}${year.count > 0 && ` · ${shareOf(year.rank, user.tracked)}`}</text></g>`;
+	// Once around the ellipse, from where the planet is at rest and back. Its far and near side both go behind the sun, as the line does.
+	const [turns, from] = [24, Math.atan2(5 / 30, 126 / 128)];
+	const orbit = Array.from({ length: turns + 1 }, (_, i) => {
+		const angle = from + (i / turns) * 2 * Math.PI;
+		return `${((i / turns) * 100).toFixed(2)}% { transform: translate(${(128 * (Math.cos(angle) - Math.cos(from))).toFixed(1)}px, ${(30 * (Math.sin(angle) - Math.sin(from))).toFixed(1)}px); }`;
+	}).join(" ");
+	const world = html`<g transform="rotate(-14 ${sun.x} ${sun.y})"><ellipse cx="${sun.x}" cy="${sun.y}" rx="128" ry="30" fill="none" stroke="${c.ink}" stroke-width="2"/><circle class="planet" cx="${sun.x + 126}" cy="${sun.y + 5}" r="10" fill="${teal}"/></g><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r}" fill="url(#sun)"/><g clip-path="url(#disc)">${[[160, 3], [171, 5], [184, 7]].map(([y, h]) => html`<rect x="600" y="${y}" width="180" height="${h}" fill="${c.sky}"/>`)}</g><g text-anchor="middle" fill="#2a2145"><text x="${sun.x}" y="72" font-size="11.5" font-weight="700" letter-spacing="1.5">WORLDWIDE</text><text class="wide" x="${sun.x}" y="124" font-size="${Math.min(56, Math.floor(150 / rank.length / 0.6))}" font-weight="800" font-style="italic" letter-spacing="-1">${rank}</text><text x="${sun.x}" y="147" font-size="12.5" font-weight="600">of ${number(user.tracked)}${year.count > 0 && ` · ${shareOf(year.rank, user.tracked)}`}</text></g>`;
 
 	const near = `#${number(user.country_rank ?? 0)}`;
 	const among = `${near} of ${number(user.country_tracked)}`;
@@ -950,7 +957,7 @@ async function retroCard(user: UserDetail, theme: Theme): Promise<string> {
 	const medals = html`${best.map((badge, i) => {
 		const x = left + 12 + i * 28;
 		const [metal, deep] = METALS[badge.metal] ?? METALS.bronze!;
-		return html`<circle cx="${x}" cy="333" r="12" fill="${metal}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 6.6, 326.4, 0.55, deep)}`;
+		return html`<g class="medal" style="animation-delay:${(3 + i * 0.14).toFixed(2)}s"><circle cx="${x}" cy="333" r="12" fill="${metal}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 6.6, 326.4, 0.55, deep)}</g>`;
 	})}<text x="${left + (best.length && best.length * 28 + 6)}" y="337.5" font-size="12.5" font-weight="600" fill="${c.muted}">${best.length ? plural(best.length, "achievement") : "No achievements yet"}</text>`;
 
 	// A tower for each month, with a ring around the highest.
@@ -960,12 +967,22 @@ async function retroCard(user: UserDetail, theme: Theme): Promise<string> {
 	const towers = months.map(({ label, count }, i) => {
 		const x = 534 + i * 19;
 		const y = 326 - (count / Math.max(1, most)) * 46;
-		return html`${count > 0 ? html`<path d="M${x - 3} 328L${x - 0.8} ${y.toFixed(1)}H${x + 0.8}L${x + 3} 328Z" fill="${c.ink}"/><circle cx="${x}" cy="${y.toFixed(1)}" r="5.5" fill="${i === top ? red : [orange, mustard, teal][i % 3]}"/>` : html`<circle cx="${x}" cy="325" r="2.5" fill="${c.soft}"/>`}${i === top && html`<ellipse cx="${x}" cy="${y.toFixed(1)}" rx="10.5" ry="3" fill="none" stroke="${c.ink}" stroke-width="1.6" transform="rotate(-14 ${x} ${y.toFixed(1)})"/>`}<text x="${x}" y="343" font-size="11" font-weight="600" text-anchor="middle" fill="${c.muted}">${label[0]}</text>`;
+		return html`${count > 0 ? html`<path d="M${x - 3} 328L${x - 0.8} ${y.toFixed(1)}H${x + 0.8}L${x + 3} 328Z" fill="${c.ink}"/><circle class="lamp" style="animation-delay:${(i * 0.3).toFixed(1)}s" cx="${x}" cy="${y.toFixed(1)}" r="5.5" fill="${i === top ? red : [orange, mustard, teal][i % 3]}"/>` : html`<circle cx="${x}" cy="325" r="2.5" fill="${c.soft}"/>`}${i === top && html`<ellipse cx="${x}" cy="${y.toFixed(1)}" rx="10.5" ry="3" fill="none" stroke="${c.ink}" stroke-width="1.6" transform="rotate(-14 ${x} ${y.toFixed(1)})"/>`}<text x="${x}" y="343" font-size="11" font-weight="600" text-anchor="middle" fill="${c.muted}">${label[0]}</text>`;
 	});
 	const city = html`<rect x="526" y="328" width="225" height="2" fill="${c.ink}"/>${towers}`;
 
+	// The planet circles the sun, lights run along the bands, the stars twinkle and the lamps on the towers blink.
+	const motion = `.run { opacity: 0; } .star, .lamp, .medal { transform-box: fill-box; transform-origin: center; }
+.planet { animation: orbit 12s linear infinite; } .run { animation: run 6s linear infinite; } .star { animation: star 4s ease-in-out infinite; } .lamp { animation: lamp 6s ease-in-out infinite; } .medal { animation: medal 6s ease-in-out infinite; }
+@keyframes orbit { ${orbit} }
+@keyframes run { 0% { opacity: 1; stroke-dashoffset: 8; } 45% { opacity: 1; stroke-dashoffset: -100; } 46%, 100% { opacity: 0; stroke-dashoffset: -100; } }
+@keyframes star { 50% { opacity: 0.35; transform: scale(0.65) rotate(45deg); } }
+@keyframes lamp { 4% { transform: scale(1.35); } 10% { transform: scale(1); } }
+@keyframes medal { 4% { transform: scale(1.16); } 9% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
+
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .wide { font-family: Futura, "Century Gothic", "Avenir Next", ${FONT}; }`)}</style><defs><linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${mustard}"/><stop offset="0.55" stop-color="${orange}"/><stop offset="1" stop-color="${red}"/></linearGradient><clipPath id="disc"><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r + 1}"/></clipPath><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="28"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="${c.sky}"/>${stars}${bands}${world}${porthole}${person}${pills}${medals}${city}</g></svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .wide { font-family: Futura, "Century Gothic", "Avenir Next", ${FONT}; } ${motion}`)}</style><defs><linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${mustard}"/><stop offset="0.55" stop-color="${orange}"/><stop offset="1" stop-color="${red}"/></linearGradient><clipPath id="disc"><circle cx="${sun.x}" cy="${sun.y}" r="${sun.r + 1}"/></clipPath><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="28"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="${c.sky}"/>${stars}${bands}${world}${porthole}${person}${pills}${medals}${city}</g></svg>`);
 }
 
 /** The big card as a pile of stickers: clashing colors, a name in cut-out letters, a tape across, and hardly a straight line. */

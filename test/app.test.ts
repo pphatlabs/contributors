@@ -2188,6 +2188,11 @@ describe("badges for READMEs", () => {
 		expect(retro).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(retro).not.toBe(await (await send("/users/ann/cards/retro.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/retro.svg")).text()).toContain(">In total</text>");
+		// The planet circles the sun, and ends where it began. A light runs along each band, which doesn't show without animation.
+		expect(retro).toMatch(/@keyframes orbit \{ 0\.00% \{ transform: translate\(0\.0px, 0\.0px\); \}.*100\.00% \{ transform: translate\(-?0\.0px, -?0\.0px\); \} \}/);
+		expect(retro.match(/class="run"/g)).toHaveLength(4);
+		expect(retro).toContain(".run { opacity: 0; }");
+		expect(retro).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 	});
 
 	it("draws the chaos design", async () => {
