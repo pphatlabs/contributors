@@ -77,6 +77,7 @@ function profileOf(user) {
     path,
     ready() {
       year.ready();
+      animateProfileCounts([...user.periods.map(({ count }) => count), streak]);
       if (location.hash.startsWith("#badge-")) {
         const chosen = badges.find(({ id }) => `#badge-${id}` === location.hash);
         if (chosen) openBadge(user, chosen);
@@ -133,6 +134,32 @@ function profileOf(user) {
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };
+}
+
+/** @param {number[]} targets */
+function animateProfileCounts(targets) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const values = [...document.querySelectorAll(".profile .kpi dd:not(.note)")];
+  values.forEach((element, index) => {
+    const target = targets[index];
+    const text = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
+    if (!Number.isFinite(target) || !text) return;
+    const match = /^([\d,]+)(.*)$/.exec(text.textContent ?? "");
+    if (!match) return;
+    const suffix = match[2];
+    const start = performance.now();
+    const duration = 900;
+    /** @param {number} now */
+    const update = (now) => {
+      if (!element.isConnected) return;
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - (1 - progress) ** 3;
+      text.textContent = `${number(Math.round(target * eased))}${suffix}`;
+      if (progress < 1) requestAnimationFrame(update);
+    };
+    text.textContent = `0${suffix}`;
+    requestAnimationFrame(update);
+  });
 }
 
 /** Opens an achievement with its summary and full timeline, like GitHub's. @param {UserDetail} user @param {import("./shared.js").Badge} badge */
