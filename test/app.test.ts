@@ -566,9 +566,10 @@ describe("rank history", () => {
 		await save("2027-03-01", 4); // A Monday and the 1st.
 		expect((await get("/api/users/ann")).finishes).toEqual({ "24h": { count: 5, best: 2 }, "7d": { count: 3, best: 2 }, "1m": { count: 2, best: 4 }, "1y": { count: 1, best: 5 } });
 		const profile = await (await send("/users/ann")).text();
-		expect(profile).toContain('<em class="times">×3</em></span><b>Weekly top 10<span class="sr">, 3 times</span></b><small>Best: rank 2</small>');
+		expect(profile).toContain('<button type="button" class="badge-open" aria-haspopup="dialog">');
+		expect(profile).toContain('<span class="badge-name"><b>Weekly top 10</b><em class="times"><span class="sr">, 3 times</span><span aria-hidden="true">×3</span></em></span><small>Leaderboard · #2</small>');
 		// Earned once, so no count.
-		expect(profile).toContain('<i></i></span><b>Yearly top 10</b>');
+		expect(profile).toContain('<span class="badge-name"><b>Yearly top 10</b></span>');
 		// The card has all of them, on two lines if there are more than 5.
 		const card = async () => (await send("/users/ann/cards/activity.svg")).text();
 		const linesOf = (svg: string) => [...svg.matchAll(/<polygon points="[\d.]+,([\d.]+) [^>]* fill="url/g)].map(([, y]) => y);
@@ -905,6 +906,8 @@ describe("pages", () => {
 		expect(text).toContain("https://example.com/users/{username}/readme");
 		expect(text).toContain("https://example.com/users/{username}/card.svg");
 		expect(text).toContain("https://example.com/users/{username}/cards/{id}.svg");
+		expect(text).toContain("`country-month`");
+		expect(text).toContain("`country-year`");
 		expect(text).toContain("https://example.com/users/{username}/badge.svg");
 		expect(text).toContain("https://example.com/users/{username}/preview.jpg");
 		expect(text).toContain("POST https://example.com/api/users");

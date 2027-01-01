@@ -115,11 +115,15 @@ export const roleBadge = (role) => role && h("span", { class: `role ${role}`, ti
 /** Beside the name of who claimed their profile. The label also shows on hover, see style.css. @param {{ login: string, claimed: boolean }} user */
 export const claimedMark = ({ login, claimed }) => claimed && h("span", { class: "claimed", role: "img", "aria-label": claimedBy(login) });
 
-/** An achievement. @param {import("./shared.js").Badge} badge @param {Props} [props] @param {Child[]} more */
+/** How often a badge was earned, as a pill beside its name. @param {number | undefined} times */
+export const badgeTimes = (times) =>
+  !!times && h("em", { class: "times" }, h("span", { class: "sr" }, `, ${number(times)} times`), h("span", { "aria-hidden": "true" }, `×${number(times)}`));
+
+/** An achievement in the README studio's shelf. @param {import("./shared.js").Badge} badge @param {Props} [props] @param {Child[]} more */
 export const badgeCard = (badge, props = {}, ...more) =>
   h("li", { class: badge.metal, ...props },
-    h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon)), !!badge.times && h("em", { class: "times" }, `×${number(badge.times)}`)),
-    h("b", {}, badge.name, !!badge.times && h("span", { class: "sr" }, `, ${number(badge.times)} times`)),
+    h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
+    h("span", { class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
     h("small", {}, badge.note),
     badge.next && h("progress", { value: badge.next.share, max: 1, "aria-label": "Progress to the next level" }),
     h("small", { class: "next" }, levelText(badge)),

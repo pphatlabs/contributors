@@ -476,24 +476,26 @@ h1 + .claimed { width: 24px; height: 24px; }
 .earned { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; list-style: none; }
 /* Narrower, the names no longer fit on one line. */
 @media (width < 1180px) { .earned { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.earned li { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 20px 12px 14px; border-radius: 18px; background: radial-gradient(90% 62% at 50% 0%, color-mix(in srgb, var(--metal) 20%, transparent), transparent), rgb(var(--ink) / 0.025); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 16%, transparent), inset 0 1px 0 color-mix(in srgb, var(--metal) 26%, transparent); text-align: center; }
+.earned li, .badge-open { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 20px 8px 16px; border-radius: 18px; background: radial-gradient(90% 62% at 50% 0%, color-mix(in srgb, var(--metal) 20%, transparent), transparent), rgb(var(--ink) / 0.025); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 16%, transparent), inset 0 1px 0 color-mix(in srgb, var(--metal) 26%, transparent); text-align: center; }
+.earned li:has(> .badge-open) { padding: 0; background: none; box-shadow: none; }
+.badge-open { width: 100%; height: 100%; border: 0; color: inherit; font: inherit; cursor: pointer; transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease; }
+.badge-open:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 0 1px var(--accent); }
 /* A medal with six corners: a bright rim, a darker face sunk into it, and the sign struck on that. */
-.trophy { margin-bottom: 14px; filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--metal) 34%, transparent)); }
+.trophy { position: relative; margin-bottom: 14px; filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--metal) 34%, transparent)); }
 .trophy i { position: relative; display: grid; place-items: center; width: 70px; height: 78px; background: linear-gradient(150deg, var(--pale), var(--metal) 38%, var(--deep) 88%); }
 .trophy i, .trophy i::before, .trophy i::after { clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 .trophy i::before { content: ""; position: absolute; inset: 6px; background: linear-gradient(330deg, color-mix(in srgb, var(--metal) 72%, var(--deep)), color-mix(in srgb, var(--deep) 72%, #000)); }
 .trophy i::after { content: ""; position: absolute; inset: 6px; background: linear-gradient(118deg, rgb(255 255 255 / 0.2) 42%, transparent 42.5%); }
-/* How often it was earned, on the medal's upper right corner. */
-.trophy { position: relative; }
-.trophy .times { position: absolute; top: -4px; right: -14px; min-width: 24px; padding: 0 7px; border-radius: 999px; background: linear-gradient(150deg, var(--pale), var(--metal)); box-shadow: 0 0 0 2px var(--card), 0 2px 6px rgb(0 0 0 / 0.35); color: color-mix(in srgb, var(--deep) 70%, #000); font-family: inherit; font-size: 12px; font-weight: 700; font-style: normal; line-height: 20px; font-variant-numeric: tabular-nums; text-align: center; }
-.beside .trophy .times { top: -6px; right: -12px; font-size: 11px; line-height: 18px; }
 .trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; color: #fff; filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / 0.45)); }
+/* The badge's name, with how often it was earned in a pill beside it. */
+.badge-name { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
+.times { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; padding: 0 7px; border-radius: 999px; background: linear-gradient(150deg, var(--pale), var(--metal)); color: color-mix(in srgb, var(--deep) 74%, #000); font-family: inherit; font-size: 11.5px; font-weight: 700; font-style: normal; line-height: 18px; font-variant-numeric: tabular-nums; }
 .earned b { color: var(--text); font-size: 14px; line-height: 19px; text-wrap: balance; }
-.earned small { margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 17px; }
-.earned progress { appearance: none; display: block; width: 100%; height: 4px; margin-top: auto; border: 0; border-radius: 4px; background: rgb(var(--ink) / 0.09); overflow: hidden; }
-.earned progress::-webkit-progress-bar { background: none; }
-.earned progress::-webkit-progress-value { border-radius: 4px; background: var(--metal); }
-.earned progress::-moz-progress-bar { border-radius: 4px; background: var(--metal); }
+.earned small { max-width: 100%; margin-top: 4px; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
+.earned progress, .badge-progress { appearance: none; display: block; width: 100%; height: 4px; margin-top: auto; border: 0; border-radius: 4px; background: rgb(var(--ink) / 0.09); overflow: hidden; }
+:is(.earned progress, .badge-progress)::-webkit-progress-bar { background: none; }
+:is(.earned progress, .badge-progress)::-webkit-progress-value { border-radius: 4px; background: var(--metal); }
+:is(.earned progress, .badge-progress)::-moz-progress-bar { border-radius: 4px; background: var(--metal); }
 /* The bars stand in one line, whatever is above them. */
 .earned small:has(+ progress), .earned small:has(+ .next) { margin-bottom: 14px; }
 .earned .next { margin-top: 7px; color: var(--faint); font-size: 11px; text-wrap: balance; }
@@ -527,6 +529,7 @@ h1 + .claimed { width: 24px; height: 24px; }
 .beside aside li { position: relative; }
 .beside aside li[draggable] { cursor: grab; }
 .beside .earned li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: start; column-gap: 14px; min-height: 96px; padding: 10px 14px; background: radial-gradient(70% 120% at 0% 50%, color-mix(in srgb, var(--metal) 20%, transparent), transparent), var(--card); text-align: left; }
+.beside .earned .badge-name { justify-content: flex-start; }
 .beside .earned li > :where(:not(.add)) { grid-column: 2; }
 .beside .earned .trophy { grid-area: 1 / 1 / span 4; align-self: center; margin: 0; }
 .beside .trophy i { width: 50px; height: 56px; }
@@ -777,6 +780,38 @@ dialog .actions { justify-content: flex-end; }
 .ask p { margin-bottom: 24px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .error { min-height: 22px; margin: 8px 0 16px; color: var(--bad); font-size: 13px; }
 dialog .error:empty { min-height: 0; margin: 0 0 20px; }
+/* An achievement when clicked: a banner in its metal, who earned it, and its timeline. */
+dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflow: clip; border-radius: 20px; }
+.badge-hero { position: relative; display: grid; place-items: center; padding: 30px 24px 28px; background: radial-gradient(85% 115% at 50% 12%, color-mix(in srgb, var(--pale) 30%, var(--metal)), color-mix(in srgb, var(--deep) 78%, #0d1017)); box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.12); }
+.badge-hero .trophy { margin: 0; filter: drop-shadow(0 12px 24px rgb(0 0 0 / 0.42)); }
+.badge-hero .trophy i { width: 104px; height: 116px; }
+.badge-hero .trophy i::before, .badge-hero .trophy i::after { inset: 8px; }
+.badge-hero .trophy .icon { width: 44px; height: 44px; }
+.badge-tier { position: absolute; top: 14px; left: 14px; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.34); backdrop-filter: blur(6px); color: #fff; font-size: 11.5px; font-weight: 600; line-height: 16px; }
+.badge-close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgb(0 0 0 / 0.34); backdrop-filter: blur(6px); color: #fff; cursor: pointer; transition: background-color 150ms ease; }
+.badge-close .icon { width: 16px; height: 16px; }
+.badge-body { max-height: min(60dvh, 440px); padding: 20px 24px 24px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.badge-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.badge-head h2 { margin: 0; justify-content: flex-start; font-size: 20px; font-weight: 600; line-height: 26px; }
+.badge-head .times { padding: 0 9px; font-size: 12.5px; line-height: 21px; }
+.badge-share { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: var(--muted); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.badge-share .icon { width: 17px; height: 17px; }
+.badge-share.copied { color: var(--accent); }
+.badge-about { margin-top: 6px; color: var(--body); font-size: 14px; line-height: 21px; }
+.badge-progress { height: 5px; margin-top: 14px; }
+.badge-history { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.badge-history h3 { margin-bottom: 14px; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 16px; }
+.badge-timeline { display: grid; gap: 12px; list-style: none; }
+.badge-timeline li { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 10px; color: var(--muted); font-size: 13px; line-height: 19px; }
+.badge-timeline li:not(:last-child)::before { content: ""; position: absolute; top: 19px; bottom: -13px; left: 9.5px; width: 1px; background: var(--line); }
+.badge-timeline .mark { position: relative; z-index: 1; display: grid; place-items: center; width: 20px; height: 19px; }
+.badge-timeline .mark .icon { width: 16px; height: 16px; color: var(--metal); }
+.badge-timeline .mark i { width: 8px; height: 8px; border-radius: 50%; background: var(--metal); box-shadow: 0 0 0 3px var(--card); }
+.badge-timeline .locked { color: var(--faint); }
+.badge-timeline .locked .mark i { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--faint), 0 0 0 3px var(--card); }
+.badge-timeline b { color: var(--body); font-weight: 500; }
+.badge-timeline .lead b { color: var(--metal); font-weight: 600; }
+.badge-timeline .locked b { color: var(--faint); }
 
 @media (hover: hover) {
   .btn:hover { background: rgb(var(--ink) / 0.12); }
@@ -817,6 +852,9 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .board tr:hover .crown { transform: none; }
   .board tr:hover .who b { color: var(--text); }
   .weeks .cell:hover { transform: scale(1.24); box-shadow: 0 0 0 1.5px var(--text), 0 4px 12px rgb(0 0 0 / 0.55); }
+  .badge-open:hover { transform: translateY(-2px); background-color: rgb(var(--ink) / 0.045); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 38%, transparent), inset 0 1px 0 color-mix(in srgb, var(--metal) 44%, transparent), 0 8px 20px rgb(0 0 0 / 0.22); }
+  .badge-close:hover { background: rgb(0 0 0 / 0.52); }
+  .badge-share:hover { background: rgb(var(--ink) / 0.08); color: var(--text); }
 }
 @media (width < 960px) {
   .podium::before { inset-inline: 0; }
@@ -918,7 +956,8 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
   .countries a[aria-current] { background: linear-gradient(135deg, #e1f3fc, #ecf1fa); box-shadow: inset 0 0 0 1px rgb(10 120 189 / 0.3); }
   .kpi.accent { background: linear-gradient(135deg, #e5f5fd, #f2f6fa); }
   /* The metals are too pale to read on white. */
-  .kpi .note a[class], .earned small + .next { color: var(--deep); }
+  .kpi .note a[class], .earned small + .next, .badge-timeline :is(.lead b, .mark .icon) { color: var(--deep); }
+  .badge-timeline .done .mark i { background: var(--deep); }
   .l1 { background: #c3e9fb; box-shadow: none; }
   .l2 { background: #79caf1; box-shadow: none; }
   .l3 { background: #2c9be0; box-shadow: none; }
@@ -939,6 +978,6 @@ dialog .error:empty { min-height: 0; margin: 0 0 20px; }
 /* No stronger than the rules they replace, so that the chosen period, the current step and hover still win. */
 :where([data-theme="light"]) .pills :is(a, button) { color: var(--muted); }
 :where([data-theme="light"]) .steps li::before { background: var(--raised); }
-/* Adding needs the scripts; the rest can be read without. */
-@media (scripting: none) { .slide, .theme { display: none; } }
+/* Adding and opening popups need the scripts; the rest can be read without. */
+@media (scripting: none) { .slide, .theme { display: none; } .badge-open { cursor: default; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
