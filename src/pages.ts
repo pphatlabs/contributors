@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	ALL_PERIODS, avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
+	ALL_PERIODS, avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimPath, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
 	userView, winnersPath, winnersView,
 } from "../public/shared.js";
 import type { MarkdownNode, ProfileCard } from "../public/shared.js";
@@ -228,10 +228,10 @@ export function privacyPage(): Page {
 	};
 }
 
-/** Claiming a profile, and then managing it. */
-export function claimPage(account: Account, params: URLSearchParams): Page {
-	const { title, heading, text, error, notice } = claimView(account, params);
-	const { user } = account;
+/** Claiming a profile, and then managing it. `path` is where the scripts ask for the account. */
+export function claimPage(account: Account, params: URLSearchParams, path = "/claim"): Page {
+	const { title, heading, text, error, notice, who, signIn } = claimView(account, params);
+	const { user, profile } = account;
 	const signOut = html`<form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form>`;
 	return {
 		status: 200,
@@ -239,12 +239,12 @@ export function claimPage(account: Account, params: URLSearchParams): Page {
 		description: SITE,
 		personal: true,
 		image: PREVIEW,
-		data: { path: "/claim", json: account },
-		main: html`<section class="hero mail claim">${user && html`<span class="letter face">${avatar(user.avatar_url, 96, { eager: true })}${claimedMark({ login: user.login, claimed: user.listed })}</span>`}<h1>${heading}</h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user
-			? html`${account.available && html`<a class="btn primary" href="/auth/github">Sign in with GitHub</a>`}<p class="note">We only learn who you are, and get no access to your code or email. See the <a href="${PRIVACY_PAGE.path}">privacy policy</a>.</p>`
+		data: { path, json: account },
+		main: html`${profile && html`<nav class="back" aria-label="Breadcrumb"><a href="/">${icon("left")}Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(profile.login)}">${profile.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${CLAIM_TEXT.crumb}</span></nav>`}<section class="hero mail claim">${who && html`<span class="letter face">${avatar(who.avatar_url, 96, { eager: true })}${claimedMark(who)}</span>`}<h1>${heading}</h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user || (profile && !profile.mine)
+			? html`${(signIn || user) && html`<div class="actions">${signIn && html`<a class="btn primary" href="${signIn.href}">${signIn.text}</a>`}${user && html`<a class="btn" href="/claim">${CLAIM_TEXT.manage}</a>`}</div>`}<p class="note">We only learn who you are, and get no access to your code or email. See the <a href="${PRIVACY_PAGE.path}">privacy policy</a>.</p>`
 			: user.listed
 				? html`<div class="actions"><a class="btn primary" href="${userPath(user.login)}">See your profile</a>${signOut}</div>${user.periods.length > 0 && html`<dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}</dl>`}<div class="card settings"><section><div><h2>Your rank by email${user.weekly && html` <span class="on">On</span>`}</h2><p>${user.weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly}</p></div>${user.weekly ? html`<form method="post" action="/claim/stop-weekly"><button class="btn">Turn off</button></form>` : html`<form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn">Get it</button></form>`}</section>${user.creator && html`<section class="badge-settings"><div><h2>Give a badge</h2><p>${CLAIM_TEXT.award}</p></div><form method="post" action="/claim/award"><input name="username" required maxlength="100" placeholder="GitHub username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="GitHub username"><select name="award" aria-label="Badge">${Object.entries(AWARDS).map(([award, { name }]) => html`<option value="${award}">${name}</option>`)}</select><button class="btn primary">Give</button><button class="btn danger" name="take" value="1">Take away</button></form></section>`}<details><summary>Leave the leaderboard</summary><p>${CLAIM_TEXT.leave}</p><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn danger">Remove me</button></form></details></div>`
-				: html`<div class="actions"><form method="post" action="/claim/add"><button class="btn primary">Add me to the leaderboard</button></form>${signOut}</div>`}</section>`,
+				: html`<div class="actions"><form method="post" action="/claim/add"><button class="btn primary">${profile ? CLAIM_TEXT.claim : CLAIM_TEXT.add}</button></form>${signOut}</div>`}</section>`,
 	};
 }
 
@@ -408,7 +408,7 @@ export async function userPage(db: D1Database, login: string, segment: string, p
 <p class="handle">@${user.login}</p>
 ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <p class="actions"><a class="btn primary" href="https://github.com/${user.login}" rel="noopener">GitHub</a>${website && html`<a class="btn" href="${website}" rel="noopener nofollow ugc">Website</a>`}</p>
-<ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><div class="own"><p class="mine">Is this you? <a href="/claim">${user.claimed ? "Manage your profile" : "Claim this profile"}</a></p><a class="btn outline generate" href="${readmePath(user.login)}">${README_BUTTON}</a></div>
+<ul class="facts">${user.company && html`<li>${user.company}</li>`}${user.location && html`<li>${user.location}</li>`}${text.countryRank && html`<li><a href="/?country=${user.country}">${text.countryRank}</a></li>`}<li>${text.followers}</li><li>${text.repos}</li><li>Joined <time datetime="${user.joined_at}">${text.joined}</time></li><li>${text.activity}</li></ul><div class="own"><p class="mine">Is this you? <a href="${claimPath(user.login)}" rel="nofollow">${user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim}</a></p><a class="btn outline generate" href="${readmePath(user.login)}">${README_BUTTON}</a></div>
 ${profileOwner && html`<section class="profile-border-settings"><div><h2>Profile border</h2><p class="note">${CLAIM_TEXT.border}</p></div>${borderFeedback && html`<p class="${borderFeedback.type}" role="${borderFeedback.type === "error" ? "alert" : "status"}">${borderFeedback.text}</p>`}<button type="button" class="btn outline" aria-haspopup="dialog">Edit border</button></section>`}</section>
 <div class="work"><dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
 ${badges.length > 0 && html`<section class="card"><div class="card-top"><h2>Achievements</h2><p class="note">${medalCount(badges)}</p></div>${profileAchievements(badges)}</section>`}

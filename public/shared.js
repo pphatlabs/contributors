@@ -60,6 +60,9 @@ export function avatarUrl(url, size) {
 
 /** @param {string} login */
 export const userPath = (login) => `/users/${encodeURIComponent(login)}`;
+/** Where someone claims this profile, and then manages it. Without a name, it's about whoever is signed in. @param {string} [login] @param {string} [problem] A key of CLAIM_PROBLEMS. */
+export const claimPath = (login, problem) =>
+  login ? `${userPath(login)}?claim${problem ? `&problem=${problem}` : ""}` : `/claim${problem ? `?problem=${problem}` : ""}`;
 /** The icon of their website, from src/icon.ts. @param {string} login */
 export const siteIconPath = (login) => `${userPath(login)}/website-icon`;
 /** @param {{ period?: Period, country?: string | null, q?: string, page?: number }} list */
@@ -1290,6 +1293,10 @@ const CLAIM_PROBLEMS = {
 
 /** What people can do with their profile. */
 export const CLAIM_TEXT = {
+  crumb: "Claim",
+  add: "Add me to the leaderboard",
+  claim: "Claim this profile",
+  manage: "Manage your profile",
   weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
   award: "Only you see this. The badge shows first on their profile.",
@@ -1297,15 +1304,39 @@ export const CLAIM_TEXT = {
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
-/** What the page at /claim says. @param {Account} account @param {URLSearchParams} params */
-export function claimView({ available, user }, params) {
+/**
+ * What the pages at /claim and at claimPath say. `who` is in the picture, and `signIn` is there for those who have to.
+ * @param {Account} account @param {URLSearchParams} params
+ */
+export function claimView({ available, user, profile }, params) {
   const problem = params.get("problem") ?? "";
-  const title = "Claim your profile";
-  const error = Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : !user && !available ? CLAIM_PROBLEMS.off : undefined;
-  if (!user) return { title, error, notice: undefined, heading: "Claim your profile", text: "Sign in with GitHub to claim your profile. If you aren’t on the leaderboard yet, signing in adds you." };
+  const signsIn = !user || (profile && !profile.mine);
+  const error = Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : signsIn && !available ? CLAIM_PROBLEMS.off : undefined;
+  const base = { error, notice: /** @type {string | undefined} */ (undefined), who: profile ?? (user && { ...user, claimed: user.listed }), signIn: /** @type {{ href: string, text: string } | undefined} */ (undefined) };
+  if (profile && !profile.mine) {
+    const { login, claimed } = profile;
+    const title = claimed ? `Manage @${login}` : `Claim @${login}`;
+    return {
+      ...base,
+      title,
+      heading: title,
+      text: user
+        ? `You’re signed in as @${user.login}. If @${login} is also yours, sign in with that account.`
+        : claimed
+          ? `This profile is claimed. If it’s yours, sign in to GitHub as @${login} to manage it.`
+          : `Is this you? Sign in to GitHub as @${login} to show that this profile is yours. With another account, you claim that one’s profile instead, and are added if you aren’t listed yet.`,
+      signIn: available ? { href: `/auth/github?login=${encodeURIComponent(login)}`, text: user ? "Use another account" : "Sign in with GitHub" } : undefined,
+    };
+  }
+  if (!user) {
+    const title = "Claim your profile";
+    return { ...base, title, heading: title, text: "Sign in with GitHub to claim your profile. If you aren’t on the leaderboard yet, signing in adds you.", signIn: available ? { href: "/auth/github", text: "Sign in with GitHub" } : undefined };
+  }
+  // Somebody else added them after they signed in.
+  if (!user.listed && profile) return { ...base, title: `Claim @${profile.login}`, heading: `Claim @${profile.login}`, text: "You’re signed in with this account, so you can claim the profile right away." };
   if (!user.listed)
-    return { title: "Profile not listed", error, notice: undefined, heading: "Profile not listed", text: params.has("removed") ? "Your profile and rank history were deleted. It can take up to an hour for every page to update. Only you can add your profile again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
-  return { title: "Your profile", error, notice: params.has("given") ? "Badge added." : params.has("taken") ? "Badge removed." : params.has("sent") ? "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day." : undefined, heading: "Your profile", text: `@${user.login} is claimed, and everyone can see that it’s yours.` };
+    return { ...base, title: "Profile not listed", heading: "Profile not listed", text: params.has("removed") ? "Your profile and rank history were deleted. It can take up to an hour for every page to update. Only you can add your profile again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
+  return { ...base, title: "Your profile", notice: params.has("given") ? "Badge added." : params.has("taken") ? "Badge removed." : params.has("sent") ? "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day." : undefined, heading: "Your profile", text: `@${user.login} is claimed, and everyone can see that it’s yours.` };
 }
 
 /** The lines of each icon, in a box of 24 by 24. */
