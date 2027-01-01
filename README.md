@@ -93,12 +93,13 @@ People subscribe at `/subscribe` or in the footer, and get the top 10 after they
 
 ## Claiming a profile
 
-People sign in with GitHub at `/claim` to show that a profile is theirs. They can then get their own rank in the weekly email, or take themselves off the leaderboard. `src/claims.ts` has the details.
+People sign in with GitHub to show that a profile is theirs. The link on a profile leads to `/users/:login?claim`, which is about that profile, and signing in leads back to it. `/claim` is about whoever is signed in, and is where the forms answer. They can then get their own rank in the weekly email, or take themselves off the leaderboard. `src/claims.ts` has the details.
 
 1. Make a GitHub OAuth app (Settings, Developer settings, OAuth Apps). Its callback URL is `https://topcontributor.dev/auth/github/callback`. Add `http://localhost:8787/auth/github/callback` as a second one for local work, or make another app for it.
 2. `pnpm wrangler secret put GITHUB_CLIENT_ID` and `pnpm wrangler secret put GITHUB_CLIENT_SECRET`. For local work, put them in `.dev.vars`. Without them, the page says that signing in isn't available.
 3. `pnpm migrate`, before the deploy: nobody can be added or refreshed without the new tables.
 
+- `/login` starts the sign-in too. For local work without an OAuth app, put `DEV_LOGIN=` and a username that is in your local database in `.dev.vars`: `http://localhost:8787/login` then signs you in as them. It only works on `localhost`.
 - It asks GitHub for no scope, uses the token once to read who signed in, and doesn't keep it.
 - Who leaves is deleted. Only their account number stays, in `removed`, so that nobody can add them again. They can come back by signing in.
 - To take someone off by hand, add their number to `removed` and delete them from `users`, `rank_history`, `country_places`, `claims` and `awards`.
@@ -127,6 +128,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 | --- | --- |
 | `GET /api/users?period=7d&country=KH&q=&page=1` | 25 users per page, and the list of countries. `period` is `24h`, `7d`, `1m`, `1y` or `total`. With `country`, ranks are within it |
 | `GET /api/claim` | Who is signed in, for the page at `/claim` |
+| `GET /api/users/:login/claim` | The same, and whether this profile is claimed and theirs, for `/users/:login?claim` |
 | `GET /api/users/:login` | Profile, count and rank in each period, daily counts for the past year, ranks on the last 90 saved days, who stands nearby |
 | `POST /api/users` with `{"username": "octocat"}` | `201` if added, `200` if already listed, `403` if they left the leaderboard or if they or the visitor are in a banned country. 10 lookups a minute per IP address |
 

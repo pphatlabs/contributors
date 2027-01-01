@@ -1,5 +1,5 @@
 import { api, h } from "./dom.js";
-import { claim } from "./claim.js";
+import { claim, claimProfile } from "./claim.js";
 import { faq } from "./faq.js";
 import { leaderboard } from "./leaderboard.js";
 import { mail, privacy } from "./mail.js";
@@ -19,18 +19,20 @@ let visit = 0;
 async function render() {
   const mine = ++visit;
   const { pathname } = location;
+  const params = new URLSearchParams(location.search);
   const user = pathname.match(/^\/users\/([^/]+)(\/readme)?\/?$/);
   main.setAttribute("aria-busy", "true");
   /** @type {Page} */
   let page;
   try {
-    if (user) page = await (user[2] ? readmePage : profile)(user[1], openAdd);
-    else if (pathname === "/") page = await leaderboard(new URLSearchParams(location.search), { go, openAdd });
+    if (user && !user[2] && params.has("claim")) page = await claimProfile(user[1], params, openAdd);
+    else if (user) page = await (user[2] ? readmePage : profile)(user[1], openAdd);
+    else if (pathname === "/") page = await leaderboard(params, { go, openAdd });
     else if (/^\/winners\/\d{4}\/?$/.test(pathname)) page = await winners(pathname.split("/")[2]);
     else if (pathname.replace(/\/$/, "") === FAQ_PAGE.path) page = faq();
-    else if (pathname === "/claim") page = await claim(new URLSearchParams(location.search));
+    else if (pathname === "/claim") page = await claim(params);
     else if (pathname.replace(/\/$/, "") === PRIVACY_PAGE.path) page = privacy();
-    else if (["/subscribe", "/subscribe/confirm", "/unsubscribe", "/claim/email"].includes(pathname)) page = mail(pathname, new URLSearchParams(location.search));
+    else if (["/subscribe", "/subscribe/confirm", "/unsubscribe", "/claim/email"].includes(pathname)) page = mail(pathname, params);
     else page = { title: "Page not found", description: SITE, nodes: [h("div", { class: "empty page" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Go to the leaderboard"))] };
   } catch (err) {
     page = { title: "Something went wrong", nodes: [h("div", { class: "empty page" }, h("p", {}, err.message), h("button", { type: "button", class: "btn", onclick: render }, "Try again"))] };

@@ -1334,13 +1334,13 @@ describe("banned countries", () => {
 describe("claiming a profile", () => {
 	const ann = { id: 1, login: "ann" };
 	const cookieIn = (response: Response, name: string) => response.headers.getSetCookie().find((cookie) => cookie.startsWith(`__Host-${name}=`));
-	const start = async () => {
-		const response = await send("/auth/github", { redirect: "manual" });
+	const start = async (query = "", Cookie = "") => {
+		const response = await send(`/auth/github${query}`, { redirect: "manual", headers: { Cookie } });
 		return { response, to: new URL(response.headers.get("Location")!), cookie: cookieIn(response, "signin")?.split(";")[0] ?? "" };
 	};
-	const signIn = async (who: { id: number; login: string }) => {
+	const signIn = async (who: { id: number; login: string }, query = "") => {
 		signsIn = who;
-		const { to, cookie } = await start();
+		const { to, cookie } = await start(query);
 		const response = await send(`/auth/github/callback?code=abc&state=${to.searchParams.get("state")}`, { redirect: "manual", headers: { Cookie: cookie } });
 		return { response, cookie: cookieIn(response, "session")!.split(";")[0]! };
 	};
@@ -1380,8 +1380,56 @@ describe("claiming a profile", () => {
 		expect(profile).toContain("Manage your profile");
 		expect(profile).toContain("<b>Claimed profile</b>");
 		const unclaimed = await (await send("/users/bob")).text();
-		expect(unclaimed).toContain('Is this you? <a href="/claim">Claim this profile</a>');
+		expect(unclaimed).toContain('Is this you? <a href="/users/bob?claim" rel="nofollow">Claim this profile</a>');
 		expect(unclaimed).not.toContain("<b>Claimed profile</b>");
+	});
+
+	it("claims a profile from its own page, and comes back to it", async () => {
+		const open = async (path: string, Cookie = "") => {
+			const response = await send(path, { headers: { Cookie } });
+			return { response, text: await response.text() };
+		};
+		const { response, text } = await open("/users/BOB?claim");
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Cache-Control")).toContain("no-store");
+		expect(text).toContain("<h1>Claim @bob</h1>");
+		expect(text).toContain('href="/auth/github?login=bob"');
+		expect(text).toContain('<meta name="robots" content="noindex');
+
+		const { to } = await start("?login=bob");
+		expect(to.searchParams.get("login")).toBe("bob");
+		expect(to.searchParams.has("prompt")).toBe(false);
+		const { response: back, cookie: bob } = await signIn({ id: 2, login: "bob" }, "?login=bob");
+		expect(back.headers.get("Location")).toBe("/users/bob?claim");
+		const mine = await open("/users/bob?claim", bob);
+		expect(mine.text).toContain("<h1>Your profile</h1>");
+		expect(mine.text).toContain("Leave the leaderboard");
+
+		// Someone else sees whose it is, and none of what the owner can do.
+		expect((await open("/users/bob?claim")).text).toContain("<h1>Manage @bob</h1>");
+		const { response: other, cookie } = await signIn(ann, "?login=bob");
+		expect(other.headers.get("Location")).toBe("/users/bob?claim");
+		const theirs = await open("/users/bob?claim", cookie);
+		expect(theirs.text).toContain("You’re signed in as @ann.");
+		expect(theirs.text).toContain("Use another account");
+		expect(theirs.text).not.toContain("Leave the leaderboard");
+		expect((await start("?login=bob", cookie)).to.searchParams.get("prompt")).toBe("select_account");
+		expect(await (await send("/api/users/bob/claim", { headers: { Cookie: cookie } })).json()).toMatchObject({ user: { login: "ann" }, profile: { login: "bob", claimed: true, mine: false } });
+
+		// Signed in, but not claimed: no need to sign in again.
+		await env.DB.prepare("DELETE FROM claims WHERE github_id = 1").run();
+		expect((await open("/users/ann?claim", cookie)).text).toContain('action="/claim/add"><button class="btn primary">Claim this profile</button>');
+	});
+
+	it("says what went wrong on the page where it started, and only leads back to this site", async () => {
+		const cancelled = await start("?login=bob");
+		const response = await send(`/auth/github/callback?error=access_denied&state=${cancelled.to.searchParams.get("state")}`, { redirect: "manual", headers: { Cookie: cancelled.cookie } });
+		expect(response.headers.get("Location")).toBe("/users/bob?claim&problem=signin");
+		expect(await (await send("/users/bob?claim&problem=signin")).text()).toContain("The sign-in didn’t work or was cancelled.");
+		const { response: odd } = await signIn(ann, `?login=${encodeURIComponent("//evil.example")}`);
+		expect(odd.headers.get("Location")).toBe("/claim");
+		expect((await send("/users/nobody?claim")).status).toBe(404);
+		expect((await send("/api/users/nobody/claim")).status).toBe(404);
 	});
 
 	it("lets a profile owner choose only their earned yearly country border on their profile", async () => {
@@ -1430,6 +1478,30 @@ describe("claiming a profile", () => {
 		expect(await (await send("/api/users/ann", { headers: { Cookie: cookie } })).json()).toMatchObject({ border_year: "default" });
 		expect((await act("border", cookie, { border_year: "" })).headers.get("Location")).toBe("/users/ann?border");
 		expect(await (await send("/users/ann")).text()).toContain('data-year="2024"');
+	});
+
+	it("signs in at /login without GitHub only on localhost, and only as DEV_LOGIN", async () => {
+		const login = (host: string) => exports.default.fetch(new Request(`${host}/login`, { redirect: "manual" }));
+		// Typed like this because .dev.vars may set it, and then it isn't optional.
+		const vars = env as { DEV_LOGIN?: string };
+		const before = vars.DEV_LOGIN;
+		vars.DEV_LOGIN = undefined;
+		expect((await login("http://localhost:8787")).headers.get("Location")).toBe("/auth/github");
+		vars.DEV_LOGIN = "ANN";
+		try {
+			const response = await login("http://localhost:8787");
+			expect(response.headers.get("Location")).toBe("/users/ann?claim");
+			expect((await account(cookieIn(response, "session")!.split(";")[0])).user.login).toBe("ann");
+			for (const host of ["https://example.com", "https://topcontributor.dev", "https://localhost.example.com"]) {
+				const refused = await login(host);
+				expect(refused.headers.get("Location")).toBe("/auth/github");
+				expect(cookieIn(refused, "session")).toBeUndefined();
+			}
+			vars.DEV_LOGIN = "nobody";
+			expect((await login("http://localhost:8787")).headers.get("Location")).toBe("/auth/github");
+		} finally {
+			vars.DEV_LOGIN = before;
+		}
 	});
 
 	it("keeps no secrets that would let someone in", async () => {

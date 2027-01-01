@@ -1,30 +1,44 @@
-import { api, avatar, claimedMark, h, kpi } from "./dom.js";
+import { api, avatar, claimedMark, h, icon, kpi } from "./dom.js";
+import { missing } from "./profile.js";
 import { AWARDS, CLAIM_TEXT, claimView, PRIVACY_PAGE, SITE, userPath } from "./shared.js";
 
 /**
  * @import { Account } from "../src/api"
- * @import { Child, Page } from "./dom.js"
+ * @import { Child, OpenAdd, Page } from "./dom.js"
  */
 
 /** @param {string} action @param {Child[]} children */
 const form = (action, ...children) => h("form", { method: "post", action: `/claim/${action}` }, children);
 
-/** Claiming a profile, and then managing it. @param {URLSearchParams} params @returns {Promise<Page>} */
-export async function claim(params) {
-  /** @type {Account} */
-  const account = await api("/claim");
-  const { title, heading, text, error, notice } = claimView(account, params);
-  const { user } = account;
+/** Claiming the profile of whoever is signed in, and then managing it. @param {URLSearchParams} params */
+export const claim = async (params) => draw(await api("/claim"), params);
+
+/** The same, from the link on a profile. @param {string} login As it is in the address. @param {URLSearchParams} params @param {OpenAdd} openAdd @returns {Promise<Page>} */
+export async function claimProfile(login, params, openAdd) {
+  try {
+    return draw(await api(`/users/${login}/claim`), params);
+  } catch (err) {
+    if (err.status !== 404) throw err;
+    return missing(login, openAdd);
+  }
+}
+
+/** @param {Account} account @param {URLSearchParams} params @returns {Page} */
+function draw(account, params) {
+  const { title, heading, text, error, notice, who, signIn } = claimView(account, params);
+  const { user, profile } = account;
   const signOut = () => form("sign-out", h("button", { class: "btn" }, "Sign out"));
 
   /** @returns {Child[]} */
   const choices = () => {
-    if (!user)
+    if (!user || (profile && !profile.mine))
       return [
-        account.available && h("a", { class: "btn primary", href: "/auth/github" }, "Sign in with GitHub"),
+        (signIn || user) && h("div", { class: "actions" },
+          signIn && h("a", { class: "btn primary", href: signIn.href }, signIn.text),
+          user && h("a", { class: "btn", href: "/claim" }, CLAIM_TEXT.manage)),
         h("p", { class: "note" }, "We only learn who you are, and get no access to your code or email. See the ", h("a", { href: PRIVACY_PAGE.path }, "privacy policy"), "."),
       ];
-    if (!user.listed) return [h("div", { class: "actions" }, form("add", h("button", { class: "btn primary" }, "Add me to the leaderboard")), signOut())];
+    if (!user.listed) return [h("div", { class: "actions" }, form("add", h("button", { class: "btn primary" }, profile ? CLAIM_TEXT.claim : CLAIM_TEXT.add)), signOut())];
     return [
       h("div", { class: "actions" }, h("a", { class: "btn primary", href: userPath(user.login) }, "See your profile"), signOut()),
       user.periods.length > 0 && h("dl", { class: "kpis" }, user.periods.map((place) => kpi(place, user.tracked))),
@@ -56,8 +70,14 @@ export async function claim(params) {
     title,
     description: SITE,
     nodes: [
+      profile && h("nav", { class: "back", "aria-label": "Breadcrumb" },
+        h("a", { href: "/" }, icon("left"), "Leaderboard"),
+        h("span", { class: "sep", "aria-hidden": "true" }, "/"),
+        h("a", { href: userPath(profile.login) }, profile.login),
+        h("span", { class: "sep", "aria-hidden": "true" }, "/"),
+        h("span", { "aria-current": "page" }, CLAIM_TEXT.crumb)),
       h("section", { class: "hero mail claim" },
-        user && h("span", { class: "letter face" }, avatar(user.avatar_url, 96, { eager: true }), claimedMark({ login: user.login, claimed: user.listed })),
+        who && h("span", { class: "letter face" }, avatar(who.avatar_url, 96, { eager: true }), claimedMark(who)),
         h("h1", {}, heading),
         h("p", { class: "subtitle" }, text),
         error && h("p", { class: "error", role: "alert" }, error),

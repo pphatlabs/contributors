@@ -143,7 +143,7 @@ export interface UserDetail extends Person {
 /** Why a subscription failed, as it stands in the address of the page that says so. */
 export type MailProblem = "email" | "busy" | "full" | "failed";
 
-/** `GET /api/claim`: who is signed in, for the page at /claim. */
+/** `GET /api/claim` and `GET /api/users/:login/claim`: who is signed in, for the pages that claim a profile. */
 export interface Account {
 	/** Whether signing in is set up. */
 	available: boolean;
@@ -161,4 +161,12 @@ export interface Account {
 		tracked: number;
 		periods: UserDetail["periods"];
 	} | null;
+	/** Whose profile the page is about, if it was opened from one. */
+	profile?: {
+		login: string;
+		avatar_url: string;
+		claimed: boolean;
+		/** Whether it belongs to who is signed in. */
+		mine: boolean;
+	};
 }

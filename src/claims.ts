@@ -20,14 +20,19 @@ const sha256 = async (text: string) => new Uint8Array(await crypto.subtle.digest
 
 const callback = (origin: string) => `${origin}/auth/github/callback`;
 
-/** Where to send someone to sign in, and what their browser has to bring back. Null if it isn't set up. */
-export async function startSignIn(env: Env, origin: string) {
+/**
+ * Where to send someone to sign in, and what their browser has to bring back. Null if it isn't set up.
+ * With a login, GitHub suggests that account. `choose` lets them pick another than the one they use at GitHub.
+ */
+export async function startSignIn(env: Env, origin: string, login: string | null, choose: boolean) {
 	if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return null;
 	const [state, verifier] = [random(), random()];
 	const challenge = btoa(String.fromCharCode(...(await sha256(verifier)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 	// No scope: GitHub then only tells us what everyone can see.
 	const query = new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, redirect_uri: callback(origin), state, code_challenge: challenge, code_challenge_method: "S256" });
-	return { url: `https://github.com/login/oauth/authorize?${query}`, cookie: `${state}.${verifier}` };
+	if (login) query.set("login", login);
+	if (choose) query.set("prompt", "select_account");
+	return { url: `https://github.com/login/oauth/authorize?${query}`, cookie: [state, verifier, ...(login ? [login] : [])].join(".") };
 }
 
 /** Who signed in. GitHub's token is used once, here, and kept nowhere. */
@@ -48,13 +53,29 @@ async function whoIs(env: Env, origin: string, code: string, verifier: string) {
 	return { id: id as number, login };
 }
 
+/** Gives back the cookie. Only its hash is stored. */
+async function openSession(db: D1Database, github_id: number, login: string) {
+	const token = random();
+	await db.prepare("INSERT INTO sessions (hash, github_id, login, expires_at) VALUES (?, ?, ?, ?)")
+		.bind(hex(await sha256(token)), github_id, login, Date.now() + SESSION_DAYS * DAY)
+		.run();
+	return token;
+}
+
+/**
+ * Signs in without GitHub, as the listed user that DEV_LOGIN in .dev.vars names. Null anywhere but on localhost,
+ * which no deployed Worker answers to, so setting DEV_LOGIN there by mistake lets nobody in.
+ */
+export async function devSignIn(env: Env, hostname: string) {
+	if (hostname !== "localhost" || !env.DEV_LOGIN) return null;
+	const user = await findUser(env.DB, env.DEV_LOGIN);
+	return user && { token: await openSession(env.DB, user.github_id, user.login), login: user.login };
+}
+
 /** Signs someone in and claims their profile, adding it if it isn't there yet and `mayAdd` is set. Gives back the cookie, and whether they weren't added for that reason. */
 export async function finishSignIn(env: Env, origin: string, code: string, verifier: string, mayAdd: boolean) {
 	const { id, login } = await whoIs(env, origin, code, verifier);
-	const token = random();
-	await env.DB.prepare("INSERT INTO sessions (hash, github_id, login, expires_at) VALUES (?, ?, ?, ?)")
-		.bind(hex(await sha256(token)), id, login, Date.now() + SESSION_DAYS * DAY)
-		.run();
+	const token = await openSession(env.DB, id, login);
 	try {
 		await claim(env, { github_id: id, login }, mayAdd);
 	} catch (error) {
@@ -92,6 +113,16 @@ export async function accountOf(env: Env, session: Session | null): Promise<Acco
 	const known = row ?? { login: session.login, name: null, avatar_url: `https://avatars.githubusercontent.com/u/${session.github_id}` };
 	const standing = row ? await standingOf(env.DB, session.github_id) : { tracked: 0, periods: [] };
 	return { available, user: { ...known, ...standing, listed: Boolean(row), creator: session.github_id === CREATOR, weekly: Boolean(weekly) } };
+}
+
+/** What the page that claims this profile shows. Null if nobody has that name. */
+export async function claimOf(env: Env, session: Session | null, login: string): Promise<Account | null> {
+	const row = await env.DB.prepare("SELECT u.github_id, u.login, u.avatar_url, c.github_id IS NOT NULL AS claimed FROM users u LEFT JOIN claims c USING (github_id) WHERE u.login = ? COLLATE NOCASE")
+		.bind(login)
+		.first<{ github_id: number; login: string; avatar_url: string; claimed: number }>();
+	if (!row) return null;
+	const profile = { login: row.login, avatar_url: row.avatar_url, claimed: !!row.claimed, mine: row.github_id === session?.github_id };
+	return { ...(await accountOf(env, session)), profile };
 }
 
 /** Whether this signed-in person owns the claimed profile at this address. */

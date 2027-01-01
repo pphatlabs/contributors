@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { badgeDetail, CLAIM_TEXT, countryName, listPath, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
+import { badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -23,20 +23,25 @@ async function about(login, openAdd, draw) {
     user = await api(`/users/${login}`);
   } catch (err) {
     if (err.status !== 404) throw err;
-    const name = decodeURIComponent(login);
-    const { title, heading, text } = missingUser(name);
-    return {
-      title,
-      description: SITE,
-      nodes: [h("div", { class: "empty page" },
-        h("i", { class: "sign", "aria-hidden": "true" }, icon("people")),
-        h("h1", {}, heading),
-        h("p", {}, text),
-        h("p", { class: "actions" }, h("button", { type: "button", class: "btn primary", onclick: () => openAdd(name) }, "Add this user"), h("a", { class: "btn", href: "/" }, "Back to the leaderboard"))),
-      ],
-    };
+    return missing(login, openAdd);
   }
   return draw(user);
+}
+
+/** Says that they aren't listed. @param {string} login As it is in the address. @param {OpenAdd} openAdd @returns {Page} */
+export function missing(login, openAdd) {
+  const name = decodeURIComponent(login);
+  const { title, heading, text } = missingUser(name);
+  return {
+    title,
+    description: SITE,
+    nodes: [h("div", { class: "empty page" },
+      h("i", { class: "sign", "aria-hidden": "true" }, icon("people")),
+      h("h1", {}, heading),
+      h("p", {}, text),
+      h("p", { class: "actions" }, h("button", { type: "button", class: "btn primary", onclick: () => openAdd(name) }, "Add this user"), h("a", { class: "btn", href: "/" }, "Back to the leaderboard"))),
+    ],
+  };
 }
 
 /** @param {string} login @param {OpenAdd} openAdd */
@@ -107,7 +112,7 @@ function profileOf(user, profileOwner) {
             facts.map((fact) => h("li", {}, icon(fact[0]), fact[1])),
             h("li", {}, active > 0 ? h("i", { class: "live-dot", "aria-hidden": "true" }) : icon("joined"), text.activity)),
           h("div", { class: "own" },
-            h("p", { class: "mine" }, "Is this you? ", h("a", { href: "/claim" }, user.claimed ? "Manage your profile" : "Claim this profile")),
+            h("p", { class: "mine" }, "Is this you? ", h("a", { href: claimPath(user.login), rel: "nofollow" }, user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim)),
             h("a", { class: "btn outline generate", href: readmePath(user.login) }, icon("repos"), README_BUTTON)),
           profileOwner && h("section", { class: "profile-border-settings" },
             h("div", {}, h("h2", {}, "Profile border"), h("p", { class: "note" }, CLAIM_TEXT.border)),

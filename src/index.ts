@@ -3,11 +3,11 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { BANNED, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS, winnersPath } from "../public/shared.js";
+import { BANNED, claimPath, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS, winnersPath } from "../public/shared.js";
 import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
-import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, ownsClaimedProfile, SESSION_DAYS, sessionOf, setAward, setProfileBorder, signOut, startSignIn, unlinkEmail } from "./claims";
+import { accountOf, claimOf, comeBack, devSignIn, finishSignIn, forgetSessions, leave, linkEmail, ownsClaimedProfile, SESSION_DAYS, sessionOf, setAward, setProfileBorder, signOut, startSignIn, unlinkEmail } from "./claims";
 import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
@@ -90,6 +90,11 @@ const signedIn = (c: Context<{ Bindings: Env }>) => sessionOf(c.env.DB, getCooki
 
 app.get("/api/claim", async (c) => c.json(await accountOf(c.env, await signedIn(c)), 200, { "Cache-Control": "private, no-store" }));
 
+app.get("/api/users/:login/claim", async (c) => {
+	const account = await claimOf(c.env, await signedIn(c), c.req.param("login"));
+	return account ? c.json(account, 200, { "Cache-Control": "private, no-store" }) : c.json({ error: "This user isn't on the leaderboard." }, 404);
+});
+
 // Where the visitor is, for public/newyear.js. Any country or territory, also those that nobody on the leaderboard can have. Cloudflare knows it from the IP address, and it isn't kept. This can go together with the popup.
 app.get("/api/country", (c) => {
 	const { country, timezone } = c.req.raw.cf ?? {};
@@ -108,9 +113,13 @@ app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB,
 app.on("GET", ["/users/:login", "/users/:login/"], async (c) => {
 	const login = c.req.param("login")!;
 	const session = await signedIn(c);
-	const owner = session ? await ownsClaimedProfile(c.env.DB, session, login) : false;
 	const url = new URL(c.req.url);
-	return send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, login, url.pathname.split("/")[2]!, owner, url.searchParams));
+	const segment = url.pathname.split("/")[2]!;
+	// If nobody has that name, the profile's page says so.
+	const account = url.searchParams.has("claim") ? await claimOf(c.env, session, login) : null;
+	if (account) return send(c.env.ASSETS, c.req.url, claimPage(account, url.searchParams, `/users/${segment}/claim`));
+	const owner = session ? await ownsClaimedProfile(c.env.DB, session, login) : false;
+	return send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, login, segment, owner, url.searchParams));
 });
 app.on("GET", ["/users/:login/readme", "/users/:login/readme/"], async (c) => send(c.env.ASSETS, c.req.url, await readmePage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
 // Without a picture of their own, the site's.
@@ -180,27 +189,36 @@ app.post("/unsubscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
 });
 
 app.get("/claim", async (c) => send(c.env.ASSETS, c.req.url, claimPage(await accountOf(c.env, await signedIn(c)), new URL(c.req.url).searchParams)));
+// On localhost, DEV_LOGIN stands in for GitHub. See devSignIn.
+app.on("GET", ["/login", "/login/"], async (c) => {
+	const dev = await devSignIn(c.env, new URL(c.req.url).hostname);
+	if (!dev) return c.redirect("/auth/github", 302);
+	setCookie(c, "session", dev.token, { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
+	return c.redirect(claimPath(dev.login), 303);
+});
 app.get("/auth/github", async (c) => {
-	const start = await startSignIn(c.env, originOf(c.req.url));
-	if (!start) return c.redirect("/claim?problem=off", 303);
+	// Whose profile they came from, and go back to.
+	const login = parseLogin(c.req.query("login"));
+	const start = await startSignIn(c.env, originOf(c.req.url), login, Boolean(await signedIn(c)));
+	if (!start) return c.redirect(claimPath(login ?? undefined, "off"), 303);
 	setCookie(c, "signin", start.cookie, { ...COOKIE, maxAge: 600 });
 	return c.redirect(start.url, 302);
 });
 app.get("/auth/github/callback", async (c) => {
-	const [state, verifier] = (getCookie(c, "signin", "host") ?? "").split(".");
+	const [state, verifier, login] = (getCookie(c, "signin", "host") ?? "").split(".");
 	deleteCookie(c, "signin", COOKIE);
 	const code = c.req.query("code");
 	// Without the cookie, someone else may have started this, to sign the visitor in as them.
-	if (!code || !state || !verifier || c.req.query("state") !== state) return c.redirect("/claim?problem=signin", 303);
+	if (!code || !state || !verifier || c.req.query("state") !== state) return c.redirect(claimPath(login, "signin"), 303);
 	try {
 		const signIn = await finishSignIn(c.env, originOf(c.req.url), code, verifier, !banned(c));
 		setCookie(c, "session", signIn.token, { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
-		if (signIn.banned) return c.redirect("/claim?problem=country", 303);
+		if (signIn.banned) return c.redirect(claimPath(login, "country"), 303);
 	} catch (error) {
 		console.error(JSON.stringify({ message: "sign-in failed", error: String(error) }));
-		return c.redirect("/claim?problem=signin", 303);
+		return c.redirect(claimPath(login, "signin"), 303);
 	}
-	return c.redirect("/claim", 303);
+	return c.redirect(claimPath(login), 303);
 });
 
 // Forms that change something for who is signed in, so other sites mustn't be able to send them.
