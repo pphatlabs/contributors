@@ -494,6 +494,20 @@ describe("rank history", () => {
 		// Only the 1st ends a month.
 		await runAt("2027-01-02T00:00:00Z");
 		expect(await places()).toHaveLength(6);
+
+		// Who moves away, or says nothing of where they are, no longer shows where they were.
+		const k13 = accounts.find(({ id }) => id === 13)!;
+		const shown = async () => ({ places: (await get("/api/users/k13")).country_places, page: (await (await send("/users/k13")).text()).includes("Cambodia ·") });
+		for (const location of ["Tokyo, Japan", ""]) {
+			k13.location = location;
+			await runAt("2027-01-03T00:00:00Z");
+			expect(await shown()).toEqual({ places: [], page: false });
+		}
+		// They stay saved, and show again when they are back.
+		k13.location = "Cambodia";
+		await runAt("2027-01-04T00:00:00Z");
+		expect(await shown()).toEqual({ places: [{ period: "2026", country: "KH", rank: 1 }, { period: "2026-12", country: "KH", rank: 3 }], page: true });
+		expect(await places()).toHaveLength(6);
 	});
 
 	it("keeps the longest streak, also once it is longer than the calendar", async () => {
