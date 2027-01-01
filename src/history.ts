@@ -1,4 +1,4 @@
-import type { Days, Finishes, RankDay } from "./api";
+import type { CountryPlace, Days, Finishes, RankDay } from "./api";
 
 /** Ties share a rank, as they do in the lists. ?2 holds [github_id, country, c_24h, c_7d, c_1m, c_1y, c_total] for each user. */
 const SAVE = `INSERT INTO rank_history (github_id, day, country, r_24h, r_7d, r_1m, r_1y, r_total, c_24h, c_7d, c_1m, c_1y, c_total)
@@ -25,13 +25,41 @@ function monthsBefore(day: string, months: number) {
  * starts the same date a week, month or year earlier, so on a Monday it is the week that ended, on the 1st the month,
  * and on 1 January the year. The leaderboard's own counts include today so far, so they can't be used.
  */
-function periodsBefore(days: Days, day: string, total: number) {
+export function periodsBefore(days: Days, day: string, total: number) {
 	const indexOf = (date: string) => Math.max(0, (Date.parse(date) - Date.parse(days.start)) / DAY);
 	const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 	const before = (from: string) => sum(days.counts.slice(indexOf(from), indexOf(day)));
 	// GitHub's total includes today so far.
-	return [before(dayOf(Date.parse(day) - DAY)), before(dayOf(Date.parse(day) - 7 * DAY)), before(monthsBefore(day, 1)), before(monthsBefore(day, 12)), total - sum(days.counts.slice(indexOf(day)))];
+	return [before(dayOf(Date.parse(day) - DAY)), before(dayOf(Date.parse(day) - 7 * DAY)), before(monthsBefore(day, 1)), before(monthsBefore(day, 12)), total - sum(days.counts.slice(indexOf(day)))] as const;
 }
+
+/** A country counts once this many people in it contributed in the period, as being first of two says little. */
+const PEOPLE = 5;
+
+/**
+ * Who ended `period` (2026-03 or 2026) in the top 3 of their country, from what each did in it. Ties share a rank.
+ * As [github_id, period, country, rank], for PLACES.
+ */
+function placesIn(period: string, people: { github_id: number; country: string | null; count: number }[]) {
+	const active = Map.groupBy(people.filter((one) => one.country && one.count > 0), (one) => one.country!);
+	return [...active].flatMap(([country, here]) =>
+		here.length < PEOPLE
+			? []
+			: here.flatMap((one) => {
+					const rank = 1 + here.filter((other) => other.count > one.count).length;
+					return rank <= 3 ? [[one.github_id, period, country, rank] as const] : [];
+				}),
+	);
+}
+
+/** Those of the month or year that ended, if `day` starts one. Its ranks count the whole of it, see periodsBefore. */
+export const placesBefore = (day: string, people: { github_id: number; country: string | null; month: number; year: number }[]) => [
+	...(day.endsWith("-01") ? placesIn(dayOf(Date.parse(day) - DAY).slice(0, 7), people.map((one) => ({ ...one, count: one.month }))) : []),
+	...(day.endsWith("-01-01") ? placesIn(String(Number(day.slice(0, 4)) - 1), people.map((one) => ({ ...one, count: one.year }))) : []),
+];
+
+/** Saved once: a later save or the backfill leaves what is there. */
+export const PLACES = "INSERT OR IGNORE INTO country_places (github_id, period, country, rank) SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3 FROM json_each(?)";
 
 /**
  * Saves where everyone stood when the UTC day before ended, unless that has been done today. Called every hour,
@@ -44,10 +72,12 @@ export async function saveRanks(db: D1Database, now: Date) {
 		if (await db.prepare("SELECT 1 FROM snapshots WHERE day = ?").bind(day).first()) return;
 		if (now.getUTCHours() < LATEST && (await db.prepare("SELECT 1 FROM users WHERE refreshed_at < ? LIMIT 1").bind(Date.parse(day)).first())) return;
 		const { results } = await db.prepare("SELECT github_id, country, days, c_total FROM users").all<{ github_id: number; country: string | null; days: string; c_total: number }>();
-		const rows = results.map((user) => [user.github_id, user.country, ...periodsBefore(JSON.parse(user.days), day, user.c_total)]);
-		// Both or neither, so a day is never half saved.
+		const rows = results.map((user) => [user.github_id, user.country, ...periodsBefore(JSON.parse(user.days), day, user.c_total)] as const);
+		const places = placesBefore(day, rows.map(([github_id, country, , , month, year]) => ({ github_id, country, month, year })));
+		// All or nothing, so a day is never half saved.
 		const [saved] = await db.batch([
 			db.prepare(SAVE).bind(day, JSON.stringify(rows)),
+			db.prepare(PLACES).bind(JSON.stringify(places)),
 			db.prepare("INSERT INTO snapshots (day, taken_at, tracked) VALUES (?, ?, ?)").bind(day, now.getTime(), rows.length),
 		]);
 		console.log(JSON.stringify({ message: "ranks saved", day, rows_written: saved!.meta.rows_written }));
@@ -96,4 +126,15 @@ export async function finishesOf(db: D1Database, githubId: number): Promise<Fini
 	}
 	const of = (period: keyof Finishes) => ({ count: row?.[`n_${period}`] ?? 0, best: row?.[`b_${period}`] ?? null });
 	return { "24h": of("24h"), "7d": of("7d"), "1m": of("1m"), "1y": of("1y") };
+}
+
+/** The months and years a user ended in the top 3 of their country, oldest first. None if they can't be read: the page works without. */
+export async function placesOf(db: D1Database, githubId: number): Promise<CountryPlace[]> {
+	try {
+		const { results } = await db.prepare("SELECT period, country, rank FROM country_places WHERE github_id = ? ORDER BY period").bind(githubId).all<CountryPlace>();
+		return results;
+	} catch (error) {
+		console.error(JSON.stringify({ message: "country places not read", error: String(error) }));
+		return [];
+	}
 }

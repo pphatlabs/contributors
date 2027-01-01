@@ -3,7 +3,7 @@ import { currentStreak, isAward, longestStreak } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf, isBanned } from "./country";
 import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
-import { finishesOf, ranksOf } from "./history";
+import { finishesOf, placesOf, ranksOf } from "./history";
 
 /** Where each period's count is kept. */
 const COLUMN_OF = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", total: "c_total" } as const satisfies Record<Period, keyof Entry>;
@@ -144,9 +144,9 @@ async function awardsOf(db: D1Database, id: number): Promise<Award[]> {
 export async function getUser(db: D1Database, login: string): Promise<UserDetail | null> {
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
-	const reading = Promise.all([ranksOf(db, row.github_id), finishesOf(db, row.github_id), awardsOf(db, row.github_id)]);
+	const reading = Promise.all([ranksOf(db, row.github_id), finishesOf(db, row.github_id), placesOf(db, row.github_id), awardsOf(db, row.github_id)]);
 	const all = await everyoneWith(db, row.github_id);
-	const [history, finishes, awards] = await reading;
+	const [history, finishes, country_places, awards] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
 	return {
 		login: row.login,
@@ -178,6 +178,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		awards,
 		history,
 		finishes,
+		country_places,
 		nearby: nearbyOf(all, row.github_id, row.country),
 	};
 }
@@ -270,7 +271,7 @@ export async function refreshUsers(env: Env, contributors: boolean) {
 			// They left while this was reading them. Nothing to keep.
 			if (error instanceof Removed) return;
 			if (error instanceof NotFound) {
-				await env.DB.batch(["users", "rank_history", "claims", "awards"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
+				await env.DB.batch(["users", "rank_history", "country_places", "claims", "awards"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
 				await env.CARDS?.delete(String(row.github_id));
 				tally.removed++;
 				console.log(JSON.stringify({ message: "removed: the account no longer exists", login: row.login }));

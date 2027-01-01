@@ -176,6 +176,20 @@ export function badgesOf(user) {
   // Being first of two says little, and neither do people who don't contribute.
   if (user.country && user.country_rank && user.country_active >= 5)
     add("country", `Rank in ${countryName(user.country)}`, "pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
+  // The months and years that ended with them in the top 3 of their country, with the best rank and when it was.
+  for (const monthly of [true, false]) {
+    const ended = user.country_places.filter(({ period }) => (period.length === 7) === monthly);
+    if (!ended.length) continue;
+    const best = Math.min(...ended.map(({ rank }) => rank));
+    const at = ended.filter(({ rank }) => rank === best);
+    const place = countryName(/** @type {typeof at[number]} */ (at.at(-1)).country);
+    // Such as "Mar, May 2026 · Jan 2027".
+    const when = monthly
+      ? [...Map.groupBy(at, ({ period }) => period.slice(0, 4))].map(([year, months]) => `${months.map(({ period }) => new Date(`${period}-01T00:00:00Z`).toLocaleString("en", { month: "short", timeZone: "UTC" })).join(", ")} ${year}`).join(" · ")
+      : at.map(({ period }) => period).join(", ");
+    if (monthly) add("country-month", `Monthly rank in ${place}`, "pin", best, [1, 2, 3], (step) => `Monthly #${step} ×${at.length}`, `${place} · ${when}`, (step) => `#${step}`);
+    else add("country-year", `Yearly rank in ${place}`, "pin", best, [1, 2, 3], (step) => (at.length === 1 ? `Yearly #${step} · ${when}` : `Yearly #${step} ×${at.length}`), at.length === 1 ? `In ${place}` : `${place} · ${when}`, (step) => `#${step}`);
+  }
   add("streak", "Longest streak", "flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
   add("contributions", "Contributions", "commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);
   add("years", "Years active", "joined", active, [10, 5, 3], (step) => `${step} years active`, `${plural(active, "year")} so far`, (step) => `${step} years`);
