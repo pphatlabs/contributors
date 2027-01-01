@@ -2247,6 +2247,12 @@ describe("badges for READMEs", () => {
 		const diagram = await (await send("/users/ann/cards/diagram.svg?theme=light")).text();
 		expect(diagram).toContain('width="860" height="360"');
 		expect(diagram).toContain(">makes</text>");
+		expect(diagram).toContain('<g class="cursor">');
+		// Something runs along every arrow that leads somewhere, and around its box. She has no streak and no achievements. Without animation, none of it shows.
+		expect(diagram.match(/class="pulse"/g)).toHaveLength(4);
+		expect(diagram.match(/class="busy"/g)).toHaveLength(4);
+		expect(diagram).toContain(".pulse, .busy, .click { opacity: 0; }");
+		expect(diagram).toMatch(/prefers-reduced-motion: reduce\) \{ \.pulse, \.busy, \.bar, \.medal, \.cursor, \.press, \.click \{ animation: none; \} \}/);
 		expect(diagram).toContain(">Worldwide</text>");
 		expect(diagram).toContain(">Cambodia</text>");
 		expect(diagram).not.toMatch(/NaN|undefined|Infinity|false/);

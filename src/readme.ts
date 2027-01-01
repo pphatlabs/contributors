@@ -1376,18 +1376,21 @@ async function diagramCard(user: UserDetail, theme: Theme): Promise<string> {
 	const middle = ({ y, h }: Box) => y + h / 2;
 
 	/** An arrow from the right of a box to the left of another, with round corners. It is dashed while there is nothing to lead to. */
-	const arrow = (from: Box, to: Box, color: string, solid: boolean) => {
+	const arrow = (from: Box, to: Box, color: string, solid: boolean, after: number) => {
 		const [x, y, end, at] = [from.x + from.w, middle(from), to.x, middle(to)];
 		const bend = (x + end) / 2;
 		const r = Math.min(10, Math.abs(at - y) / 2);
 		const turn = at < y ? -r : r;
 		const line = r < 1 ? `M${x} ${y}L${end - 3} ${at}` : `M${x} ${y}H${bend - r}Q${bend} ${y} ${bend} ${y + turn}V${at - turn}Q${bend} ${at} ${bend + r} ${at}H${end - 3}`;
-		return html`<path d="${line}" fill="none" stroke="${color}" stroke-width="2" ${raw(solid ? "" : `stroke-dasharray="4 5"`)}/><path d="M${end - 9} ${at - 5}L${end - 2} ${at}L${end - 9} ${at + 5}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+		return html`<path d="${line}" fill="none" stroke="${color}" stroke-width="2" ${raw(solid ? "" : `stroke-dasharray="4 5"`)}/><path d="M${end - 9} ${at - 5}L${end - 2} ${at}L${end - 9} ${at + 5}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${solid && html`<path class="pulse" style="animation-delay:${after}s" d="${line}" pathLength="100" fill="none" stroke="${color}" stroke-width="7.5" stroke-linecap="round"/>`}`;
 	};
+	/** A light that runs around a box while it works on what an arrow brought. */
+	const busy = ({ x, y, w, h }: Box, color: string, after: number) => html`<rect class="busy" style="animation-delay:${after}s" x="${x}" y="${y}" width="${w}" height="${h}" rx="12" pathLength="100" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round"/>`;
 	const port = (x: number, y: number, color: string) => html`<circle cx="${x}" cy="${y}" r="4.5" fill="${c.node}" stroke="${color}" stroke-width="2"/>`;
 	const word = (x: number, y: number, text: string, color: string) => html`<rect x="${x - 23}" y="${y - 10}" width="46" height="20" rx="10" fill="${c.bg}" stroke="${color}" stroke-width="1.5"/><text x="${x}" y="${y + 4}" font-size="11.5" font-weight="600" text-anchor="middle" fill="${color}">${text}</text>`;
 	const [active, earned] = [year.count > 0, badges.length > 0];
-	const edges = html`${arrow(person, past, c.green, active)}${arrow(person, all, c.green, total.count > 0)}${arrow(person, row, c.green, streak > 0)}${arrow(past, world, c.violet, active)}${arrow(past, near, c.violet, active)}${arrow(all, prizes, c.pink, earned)}${arrow(row, prizes, c.pink, earned)}`;
+	const edges = html`${arrow(person, past, c.green, active, 0)}${arrow(person, all, c.green, total.count > 0, 0)}${arrow(person, row, c.green, streak > 0, 0)}${arrow(past, world, c.violet, active, 2.4)}${arrow(past, near, c.violet, active, 2.4)}${arrow(all, prizes, c.pink, earned, 2.4)}${arrow(row, prizes, c.pink, earned, 2.4)}`;
+	const work = html`${active && html`${busy(past, c.green, 0.9)}${busy(world, c.violet, 3.3)}${busy(near, c.violet, 3.3)}`}${total.count > 0 && busy(all, c.green, 0.9)}${streak > 0 && busy(row, c.amber, 0.9)}${earned && busy(prizes, c.pink, 3.3)}`;
 	const ends = html`${port(person.x + person.w, middle(person), c.green)}${port(past.x + past.w, middle(past), c.violet)}${port(all.x + all.w, middle(all), c.pink)}${port(row.x + row.w, middle(row), c.pink)}${word(300, 136, "makes", c.green)}${word(580, 131, "ranks", c.violet)}${word(580, 247, "earns", c.pink)}`;
 
 	// The person is the selected box.
@@ -1402,7 +1405,9 @@ async function diagramCard(user: UserDetail, theme: Theme): Promise<string> {
 		const y = person.y + 134 + i * 32;
 		return html`<rect x="${person.x + 1}" y="${y}" width="${person.w - 2}" height="1" fill="${c.line}"/>${small(person.x + 16, y + 21, label)}<text x="${person.x + person.w - 16}" y="${y + 21}" font-size="13.5" font-weight="700" text-anchor="end" fill="${c.text}">${value}</text>`;
 	})}${handles.map(([x, y]) => html`<rect x="${x! - 4}" y="${y! - 4}" width="8" height="8" fill="${c.node}" stroke="${c.blue}" stroke-width="2"/>`)}`;
-	const cursor = html`<path d="M58 300l5 18 4.5-7 8-2z" fill="${c.blue}" stroke="${c.bg}" stroke-width="1.5" stroke-linejoin="round"/><rect x="76" y="313" width="${long.toFixed(1)}" height="24" rx="12" fill="${c.blue}"/><text x="${(76 + long / 2).toFixed(1)}" y="329.5" font-size="12.5" font-weight="600" text-anchor="middle" fill="${dark ? "#0c1220" : "#ffffff"}">${tag}</text>`;
+	// It clicks the box, which starts a round, then wanders in the free space below. Its name must not reach the next boxes.
+	const roam = Math.round(Math.max(0, Math.min(150, 320 - 76 - long)));
+	const cursor = html`<circle class="click" cx="64" cy="292" r="15" fill="none" stroke="${c.blue}" stroke-width="2.5"/><g class="cursor"><path class="press" d="M58 300l5 18 4.5-7 8-2z" fill="${c.blue}" stroke="${c.bg}" stroke-width="1.5" stroke-linejoin="round"/><rect x="76" y="313" width="${long.toFixed(1)}" height="24" rx="12" fill="${c.blue}"/><text x="${(76 + long / 2).toFixed(1)}" y="329.5" font-size="12.5" font-weight="600" text-anchor="middle" fill="${dark ? "#0c1220" : "#ffffff"}">${tag}</text></g>`;
 	const brand = html`${sign(ICONS.code!, 27, 24, 0.75, c.blue)}<text x="52" y="38" font-size="13.5" font-weight="700" fill="${c.text}">TopContributor</text>`;
 
 	const months = monthsOf(user.days).slice(-12);
@@ -1413,7 +1418,7 @@ async function diagramCard(user: UserDetail, theme: Theme): Promise<string> {
 	const chart = months.map(({ label, count }, i) => {
 		const x = past.x + 14 + i * step;
 		const high = count > 0 ? Math.max(4, (count / most) * 62) : 3;
-		return html`<rect x="${(x + 2.5).toFixed(1)}" y="${(base - high).toFixed(1)}" width="${(step - 5).toFixed(1)}" height="${high.toFixed(1)}" rx="${Math.min(3, high / 2)}" fill="${count > 0 ? c.green : c.soft}" fill-opacity="${count > 0 && i !== top ? 0.45 : 1}"/><text x="${(x + step / 2).toFixed(1)}" y="${base + 15}" font-size="11" font-weight="500" text-anchor="middle" fill="${c.muted}">${label[0]}</text>`;
+		return html`<rect ${count > 0 && i !== top ? raw(`class="bar" style="animation-delay:${(1 + i * 0.1).toFixed(1)}s" `) : ""}x="${(x + 2.5).toFixed(1)}" y="${(base - high).toFixed(1)}" width="${(step - 5).toFixed(1)}" height="${high.toFixed(1)}" rx="${Math.min(3, high / 2)}" fill="${count > 0 ? c.green : c.soft}" fill-opacity="${count > 0 && i !== top ? 0.45 : 1}"/><text x="${(x + step / 2).toFixed(1)}" y="${base + 15}" font-size="11" font-weight="500" text-anchor="middle" fill="${c.muted}">${label[0]}</text>`;
 	});
 	const made = html`${node(past, c.green, "commit", "Past year")}${large(past.x + past.w - 14, past.y + 31, number(year.count), 100, 21, "end")}${chart}`;
 	const sum = html`${node(all, c.green, "globe", "In total")}${large(all.x + 46, all.y + 54, number(total.count), 160, 21)}`;
@@ -1431,11 +1436,22 @@ async function diagramCard(user: UserDetail, theme: Theme): Promise<string> {
 	const medals = html`${node(prizes, c.pink, "star", "Achievements")}<text x="${prizes.x + prizes.w - 14}" y="${prizes.y + 29}" font-size="15" font-weight="700" text-anchor="end" fill="${c.text}">${number(best.length)}</text>${best.map((badge, i) => {
 		const [x, y] = [prizes.x + 14 + (i % perRow) * apart + apart / 2, prizes.y + (best.length > perRow ? 59 : 75) + Math.floor(i / perRow) * 35];
 		const [metal, deep] = METALS[badge.metal] ?? METALS.bronze!;
-		return html`<circle cx="${x.toFixed(1)}" cy="${y}" r="14" fill="${metal}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 7.2).toFixed(1)), y - 7.2, 0.6, deep)}`;
+		return html`<g class="medal" style="animation-delay:${(3.5 + i * 0.1).toFixed(1)}s"><circle cx="${x.toFixed(1)}" cy="${y}" r="14" fill="${metal}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 7.2).toFixed(1)), y - 7.2, 0.6, deep)}</g>`;
 	})}${!best.length && small(prizes.x + prizes.w / 2, prizes.y + 79, "The first one is still to come", c.muted, "middle")}`;
 
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.1" fill="${c.dot}"/></pattern><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="about"><rect x="${person.x + 8}" y="${person.y + 84}" width="${person.w - 16}" height="44"/></clipPath></defs><rect width="${width}" height="${height}" rx="20" fill="${c.bg}"/><rect width="${width}" height="${height}" rx="20" fill="url(#dots)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="19.5" fill="none" stroke="${c.line}"/>${edges}${brand}${who}${made}${sum}${flame}${first}${home}${medals}${ends}${cursor}</svg>`);
+	// One round takes 6 seconds: from the click to the boxes in the middle, which work, then on to the ranks and achievements. What moves lies on top of
+	// the card and can't be seen at rest, so a viewer without animation shows all of it.
+	const motion = `.pulse, .busy, .click { opacity: 0; } .pulse { stroke-dasharray: 11 200; } .busy { stroke-dasharray: 22 78; } .medal, .click { transform-box: fill-box; transform-origin: center; } .press { transform-origin: 58px 300px; }
+@keyframes pulse { 0% { opacity: 1; stroke-dashoffset: 0; } 16% { opacity: 1; stroke-dashoffset: -89; } 18%, 100% { opacity: 0; stroke-dashoffset: -89; } }
+@keyframes busy { 0%, 30%, 100% { opacity: 0; } 4%, 24% { opacity: 1; } 0% { stroke-dashoffset: 0; } 30%, 100% { stroke-dashoffset: -200; } }
+@keyframes bar { 5% { fill-opacity: 1; } 14% { fill-opacity: 0.45; } } @keyframes medal { 4% { transform: scale(1.18); } 9% { transform: scale(1); } }
+@keyframes cursor { 0%, 5%, 93%, 100% { transform: translate(6px, -8px); } 22%, 34% { transform: translate(${roam}px, 3px); } 52%, 64% { transform: translate(${Math.round(roam * 0.45)}px, 12px); } }
+@keyframes press { 0%, 100% { transform: scale(0.75); } 4%, 96% { transform: scale(1); } } @keyframes click { 0% { opacity: 1; transform: scale(0.2); } 9%, 100% { opacity: 0; transform: scale(1); } }
+.cursor { animation: cursor 6s ease-in-out infinite; } .press { animation: press 6s ease-out infinite; } .click { animation: click 6s ease-out infinite; }
+.pulse { animation: pulse 6s linear infinite; } .busy { animation: busy 6s linear infinite; } .bar { animation: bar 6s ease-out infinite; } .medal { animation: medal 6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pulse, .busy, .bar, .medal, .cursor, .press, .click { animation: none; } }`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } ${motion}`)}</style><defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.1" fill="${c.dot}"/></pattern><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="about"><rect x="${person.x + 8}" y="${person.y + 84}" width="${person.w - 16}" height="44"/></clipPath></defs><rect width="${width}" height="${height}" rx="20" fill="${c.bg}"/><rect width="${width}" height="${height}" rx="20" fill="url(#dots)"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="19.5" fill="none" stroke="${c.line}"/>${edges}${brand}${who}${made}${sum}${flame}${first}${home}${medals}${work}${ends}${cursor}</svg>`);
 }
 
 /** A smooth line through all points, to go on after an "M" or "L" to the first. */
