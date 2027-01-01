@@ -911,6 +911,7 @@ describe("pages", () => {
 		expect(page).toMatchObject({ status: 200, canonical: `https://example.com/winners/${YEAR}`, hidden: false });
 		expect(page.main).toContain(`<h1>${YEAR} winners <em>by country.</em></h1>`);
 		expect(page.main).toContain("<small>March</small>");
+		expect(page.main).toMatch(/<a class="note" href="\/\?country=([A-Z]{2})">[^<]+ leaderboard<\/a>/);
 		expect(page.main).toMatch(/Most months at #1<\/span><a href="\/users\/Ann">.*?×2<\/span><\/em><small>Mar, May<\/small>/);
 		expect(page.main).not.toContain("April");
 		expect(page.main).not.toContain("June");
