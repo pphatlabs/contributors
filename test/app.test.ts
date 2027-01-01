@@ -1347,6 +1347,54 @@ describe("claiming a profile", () => {
 		expect(unclaimed).not.toContain("<b>Claimed profile</b>");
 	});
 
+	it("lets a profile owner choose only their earned yearly country border on their profile", async () => {
+		await env.DB.prepare("UPDATE users SET country = 'KH' WHERE github_id IN (1, 2)").run();
+		await env.DB.prepare("DELETE FROM country_places WHERE github_id = 1").run();
+		await env.DB.batch([
+			env.DB.prepare("INSERT INTO country_places VALUES (1, '2023', 'KH', 1)"),
+			env.DB.prepare("INSERT INTO country_places VALUES (1, '2024', 'KH', 1)"),
+			env.DB.prepare("INSERT INTO country_places VALUES (1, '2025', 'KH', 2)"),
+			env.DB.prepare("INSERT INTO country_places VALUES (1, '2024-06', 'KH', 1)"),
+		]);
+		const { cookie } = await signIn(ann);
+		expect((await account(cookie)).user).not.toHaveProperty("border_years");
+		const ownerPage = await send("/users/ann", { headers: { Cookie: cookie } });
+		expect(ownerPage.headers.get("Cache-Control")).toContain("no-store");
+		const ownerHtml = await ownerPage.text();
+		expect(ownerHtml).toContain("Profile border");
+		expect(ownerHtml).toContain('aria-haspopup="dialog">Edit border</button>');
+		expect(ownerHtml).not.toContain('name="border_year"');
+		expect(await (await send("/users/ann")).text()).not.toContain("profile-border-settings");
+		const publicApiUser = await (await send("/api/users/ann")).json();
+		expect(publicApiUser).not.toHaveProperty("profile_owner");
+		const claimPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
+		expect(claimPage).not.toContain("Yearly #1 border");
+
+		expect((await act("border", cookie, { border_year: "2023" })).headers.get("Location")).toBe("/users/ann?border");
+		const ownerApi = await send("/api/users/ann", { headers: { Cookie: cookie } });
+		expect(ownerApi.headers.get("Cache-Control")).toContain("no-store");
+		expect(await ownerApi.json()).toMatchObject({ profile_owner: true });
+		expect(await (await send("/api/users/ann")).json()).toMatchObject({ border_year: "2023" });
+		const profile = await (await send("/users/ann", { headers: { Cookie: cookie } })).text();
+		expect(profile).toContain('class="ring yearly-winner" data-year="2023" data-style="7"');
+		expect(profile).toContain('aria-haspopup="dialog">Edit border</button>');
+		expect(profile).not.toContain('name="border_year"');
+		expect(profile).not.toContain('style="--yearly-hue:');
+
+		const { cookie: bob } = await signIn({ id: 2, login: "bob" });
+		expect(await (await send("/users/ann", { headers: { Cookie: bob } })).text()).not.toContain("profile-border-settings");
+		expect((await act("border", bob, { border_year: "2023" })).headers.get("Location")).toBe("/users/bob?problem=border");
+		expect((await act("border", bob, { border_year: "default" })).headers.get("Location")).toBe("/users/bob?border");
+		expect(await (await send("/api/users/bob", { headers: { Cookie: bob } })).json()).toMatchObject({ border_year: "default" });
+		expect(await (await send("/users/bob", { headers: { Cookie: bob } })).text()).toContain("Profile border");
+		expect((await act("border", cookie, { border_year: "2025" })).headers.get("Location")).toBe("/users/ann?problem=border");
+		expect(await (await send("/users/ann?problem=border", { headers: { Cookie: cookie } })).text()).toContain("That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.");
+		expect((await act("border", cookie, { border_year: "default" })).headers.get("Location")).toBe("/users/ann?border");
+		expect(await (await send("/api/users/ann", { headers: { Cookie: cookie } })).json()).toMatchObject({ border_year: "default" });
+		expect((await act("border", cookie, { border_year: "" })).headers.get("Location")).toBe("/users/ann?border");
+		expect(await (await send("/users/ann")).text()).toContain('data-year="2024"');
+	});
+
 	it("keeps no secrets that would let someone in", async () => {
 		const { cookie } = await signIn(ann);
 		const { results } = await env.DB.prepare("SELECT * FROM sessions").all();

@@ -191,6 +191,27 @@ describe("what the Worker and the browser share", () => {
 		expect(crown([0, 1])).toBeUndefined();
 	});
 
+	it("shows only an earned country Yearly #1 border and defaults to the newest win", () => {
+		const yearlyBorder = (border_year: string | null) => userView({
+			login: "ann", name: null, country: "KH", border_year, website: null, bio: null, awards: [], followers: 0, repos: 0, tracked: 9, missing_years: 0, joined_at: "2020-01-01T00:00:00Z",
+			years: {}, finishes: NO_FINISHES, days: { start: "2026-01-01", counts: [] }, best_streak: 0,
+			country_places: [
+				{ period: "2022", country: "US", rank: 1 },
+				{ period: "2023", country: "KH", rank: 1 },
+				{ period: "2024", country: "KH", rank: 1 },
+				{ period: "2025", country: "KH", rank: 2 },
+				{ period: "2024-06", country: "KH", rank: 1 },
+			],
+			nearby: { country: null, users: [] }, periods: [],
+		} as unknown as Parameters<typeof userView>[0]);
+		expect(yearlyBorder("2023").yearlyBorder).toBe("2023");
+		expect(yearlyBorder(null).yearlyBorder).toBe("2024");
+		expect(yearlyBorder("2025").yearlyBorder).toBe("2024");
+		expect(yearlyBorder("2022").yearlyBorder).toBe("2024");
+		expect(yearlyBorder(null).yearlyStyle).toBe(2024 % 12);
+		expect(yearlyBorder("default").yearlyBorder).toBeNull();
+	});
+
 	it("writes the README code: about me, the card in each of GitHub's modes, top repositories and contact links", () => {
 		const base = {
 			country: null, awards: [], followers: 1, repos: 12, tracked: 9, country_tracked: 0, country_rank: null, missing_years: 0, joined_at: "2020-02-01T00:00:00Z", refreshed_at: Date.UTC(2026, 11, 28),

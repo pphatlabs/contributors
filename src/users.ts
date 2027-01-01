@@ -144,10 +144,22 @@ async function awardsOf(db: D1Database, id: number): Promise<Award[]> {
 export async function getUser(db: D1Database, login: string): Promise<UserDetail | null> {
 	const row = await db.prepare(`SELECT * FROM users ${byLogin}`).bind(login).first<Row & { contributor: number }>();
 	if (!row) return null;
-	const reading = Promise.all([ranksOf(db, row.github_id), finishesOf(db, row.github_id), placesOf(db, row.github_id, row.country), awardsOf(db, row.github_id)]);
+	const reading = Promise.all([
+		ranksOf(db, row.github_id),
+		finishesOf(db, row.github_id),
+		placesOf(db, row.github_id, row.country),
+		awardsOf(db, row.github_id),
+		db.prepare("SELECT border_year FROM claims WHERE github_id = ?").bind(row.github_id).first<{ border_year: string | null }>(),
+	]);
 	const all = await everyoneWith(db, row.github_id);
-	const [history, finishes, country_places, awards] = await reading;
+	const [history, finishes, country_places, awards, profile] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
+	const selectedBorder = profile?.border_year;
+	const border_year = selectedBorder === "default"
+		? "default"
+		: selectedBorder && country_places.some(({ period, country, rank }) => period === selectedBorder && country === row.country && rank === 1 && /^\d{4}$/.test(period))
+			? selectedBorder
+			: null;
 	return {
 		login: row.login,
 		role: roleOf(row),
@@ -177,6 +189,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		// The profile may not have been refreshed since the column was added.
 		best_streak: Math.max(row.best_streak, longestStreak(JSON.parse(row.days).counts)),
 		awards,
+		border_year,
 		history,
 		finishes,
 		country_places,

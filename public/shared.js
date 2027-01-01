@@ -946,9 +946,17 @@ export function listView(list, q) {
 }
 
 /** What a user's page says, and where it is. @param {UserDetail} user */
-export function userView(user) {
+export function userView(user, params = new URLSearchParams()) {
   const name = user.name ?? user.login;
   const place = user.country ? countryName(user.country) : "";
+  const yearlyWins = user.country_places.filter(({ period, country, rank }) => country === user.country && rank === 1 && /^\d{4}$/.test(period));
+  const yearlyBorder = user.border_year === "default" ? null : yearlyWins.some(({ period }) => period === user.border_year) ? user.border_year : yearlyWins.at(-1)?.period ?? null;
+  const yearlyStyle = yearlyBorder === null ? null : Number(yearlyBorder) % 12;
+  const borderFeedback = params.has("border")
+    ? { type: "notice", text: "Profile border saved." }
+    : params.get("problem") === "border"
+      ? { type: "error", text: "That border isn’t unlocked. Earn a country Yearly #1 finish to choose it." }
+      : null;
   const { counts } = user.days;
   const active = counts.filter(Boolean).length;
   /** @param {Period} period */
@@ -982,6 +990,10 @@ export function userView(user) {
     badges: badgesOf(user),
     /** For who is in the top 3 of any period: the metal of their crown, after the best of those ranks. */
     crown: MEDALS.find((metal) => user.periods.some((place) => medalOf(place) === metal)),
+    yearlyBorder,
+    yearlyStyle,
+    yearlyBorderYears: yearlyWins.map(({ period }) => period),
+    borderFeedback,
     title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub Commits, Contributions & Rank`,
     description: `${name} made ${plural(year.count, "GitHub commit and contribution", "GitHub commits and contributions")} in the past year, rank ${number(year.rank)} of ${number(user.tracked)} top contributors${place && user.country_rank ? ` (#${number(user.country_rank)} in ${place})` : ""}, and ${number(total.count)} in total${first < 0 ? "" : ` since ${years[first][0]}`}.`,
     path: userPath(user.login),
@@ -1231,6 +1243,7 @@ export const CLAIM_TEXT = {
   weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
   award: "Only you see this. The badge shows first on their profile.",
+  border: "Use the default border, follow your newest country Yearly #1 win, or choose any year you’ve earned.",
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
