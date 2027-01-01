@@ -163,6 +163,7 @@ export function badgesOf(user) {
   const active = Object.values(user.years).filter(Boolean).length;
   /** @type {Badge[]} */
   const badges = /** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => ({ ...AWARDS[award], id: award, label: AWARDS[award].name, given: true }));
+  if (user.claimed) badges.push({ id: "claimed", label: "Claimed profile", icon: "star", metal: "violet", name: "Claimed profile", note: "Claimed with GitHub" });
   /**
    * @param {string} id
    * @param {string} label
@@ -238,7 +239,7 @@ export function statsOf(user) {
 export const badgeTitle = ({ name, times }) => (times ? `${name} ×${number(times)}` : name);
 
 /** The line at the foot of a badge. @param {Badge} badge */
-export const levelText = ({ next, given }) => (next ? next.text : given ? "Special" : "Highest level");
+export const levelText = ({ next, given, id }) => (next ? next.text : given ? "Special" : id === "claimed" ? "Claimed" : "Highest level");
 
 const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
 const ORDINAL = /** @type {Record<Intl.LDMLPluralRule, string>} */ ({ zero: "th", one: "st", two: "nd", few: "rd", many: "th", other: "th" });
@@ -256,6 +257,14 @@ const TIERS = /** @type {Record<string, string>} */ ({ gold: "Gold", silver: "Si
 export function badgeDetail(user, badge) {
   const tier = badge.given ? "Special" : (TIERS[badge.metal] ?? "Earned");
   const lead = badge.given ? "Special badge" : badge.next ? `${tier} unlocked` : "100% unlocked";
+  if (badge.id === "claimed") {
+    return {
+      tier: "Claimed",
+      summary: `@${user.login} claimed this profile with GitHub.`,
+      unlocked: { lead: "Profile claimed", note: "Claimed with GitHub" },
+      history: [{ label: "Profile claimed", note: "Confirmed by signing in with GitHub", done: true }],
+    };
+  }
   if (badge.id.startsWith("top-")) {
     const period = /** @type {keyof UserDetail["finishes"]} */ (badge.id.slice(4));
     const unit = { "24h": "UTC day", "7d": "week", "1m": "month", "1y": "year" }[period] ?? "period";

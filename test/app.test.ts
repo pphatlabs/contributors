@@ -1324,8 +1324,12 @@ describe("claiming a profile", () => {
 		expect((await get("/api/users/ann")).claimed).toBe(true);
 		expect((await get("/api/users")).users.map((user: any) => [user.login, user.claimed])).toEqual([["ann", true], ["bob", false]]);
 		expect((await (await send("/")).text()).match(/class="claimed".*?>/g)).toEqual(['class="claimed" role="img" aria-label="Claimed by the owner, @ann">']);
-		expect(await (await send("/users/ann")).text()).toContain("Manage your profile");
-		expect(await (await send("/users/bob")).text()).toContain('Is this you? <a href="/claim">Claim this profile</a>');
+		const profile = await (await send("/users/ann")).text();
+		expect(profile).toContain("Manage your profile");
+		expect(profile).toContain("<b>Claimed profile</b>");
+		const unclaimed = await (await send("/users/bob")).text();
+		expect(unclaimed).toContain('Is this you? <a href="/claim">Claim this profile</a>');
+		expect(unclaimed).not.toContain("<b>Claimed profile</b>");
 	});
 
 	it("keeps no secrets that would let someone in", async () => {
