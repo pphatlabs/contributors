@@ -2164,6 +2164,10 @@ describe("badges for READMEs", () => {
 		expect(mosaic).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(mosaic).not.toBe(await (await send("/users/ann/cards/blocks.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/blocks.svg")).text()).toContain(">Active days</text>");
+		// The three rings beat, and everything in the row below moves, shape or achievement.
+		expect(mosaic.match(/class="ring"/g)).toHaveLength(3);
+		expect(mosaic.match(/class="pop"/g)).toHaveLength(10);
+		expect(mosaic).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		// The bento one has a calendar of the past year, and the busiest day of the week.
 		const bento = await (await send("/users/ann/cards/bento.svg?theme=light")).text();
 		expect(bento).toContain('width="860" height="360"');

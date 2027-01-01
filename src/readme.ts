@@ -698,7 +698,7 @@ async function blocksCard(user: UserDetail, theme: Theme): Promise<string> {
 
 	const rank = `#${number(year.rank)}`;
 	// A rank without contributions is the last one, which says nothing.
-	const world = html`${block(560, 0, 300, 180, coral)}<g clip-path="url(#world)"><circle cx="860" cy="180" r="126" fill="${peach}"/><circle cx="860" cy="180" r="84" fill="${yellow}"/><circle cx="860" cy="180" r="42" fill="${white}"/></g><g fill="${ink}"><text x="584" y="36" font-size="14" font-weight="600">Worldwide</text><text x="580" y="122" font-size="${Math.min(92, Math.floor(420 / rank.length))}" font-weight="800" letter-spacing="-2">${rank}</text><text x="584" y="156" font-size="14" font-weight="600">of ${number(user.tracked)}${year.count > 0 && ` · ${shareOf(year.rank, user.tracked)}`}</text></g>`;
+	const world = html`${block(560, 0, 300, 180, coral)}<g clip-path="url(#world)">${[[126, peach], [84, yellow], [42, white]].map(([r, color], i) => html`<circle class="ring" style="animation-delay:${(0.5 - i * 0.25).toFixed(2)}s" cx="860" cy="180" r="${r}" fill="${color}"/>`)}</g><g fill="${ink}"><text x="584" y="36" font-size="14" font-weight="600">Worldwide</text><text x="580" y="122" font-size="${Math.min(92, Math.floor(420 / rank.length))}" font-weight="800" letter-spacing="-2">${rank}</text><text x="584" y="156" font-size="14" font-weight="600">of ${number(user.tracked)}${year.count > 0 && ` · ${shareOf(year.rank, user.tracked)}`}</text></g>`;
 
 	const facts = html`${fact(0, 210, blue, white, "Past year", number(year.count), `${number(total.count)} in total`)}${
 		place && user.country_rank
@@ -714,31 +714,41 @@ async function blocksCard(user: UserDetail, theme: Theme): Promise<string> {
 	const chart = html`${block(560, 180, 300, 110, violet)}${months.map(({ label, count }, i) => {
 		const x = 560 + i * wide;
 		const high = count > 0 ? Math.max(4, Math.round((count / most) * 72)) : 0;
-		return html`${high > 0 && html`<rect x="${x.toFixed(1)}" y="${268 - high}" width="${(wide + 0.2).toFixed(1)}" height="${high}" fill="${i === top ? yellow : i % 2 ? pink : "#ffb8e2"}"/>`}<text x="${(x + wide / 2).toFixed(1)}" y="283" font-size="11.5" font-weight="600" text-anchor="middle" fill="${white}">${label[0]}</text>`;
+		return html`${high > 0 && html`<rect class="bar" style="animation-delay:${(1.2 + i * 0.1).toFixed(1)}s" x="${x.toFixed(1)}" y="${268 - high}" width="${(wide + 0.2).toFixed(1)}" height="${high}" fill="${i === top ? yellow : i % 2 ? pink : "#ffb8e2"}"/>`}<text x="${(x + wide / 2).toFixed(1)}" y="283" font-size="11.5" font-weight="600" text-anchor="middle" fill="${white}">${label[0]}</text>`;
 	})}`;
 
 	// A block for each achievement, and shapes where there is none.
 	const best = bestOf(badges, badges.length);
 	const cells = Math.max(10, best.length);
 	const cell = 560 / cells;
+	/** A shape that gets smaller for a moment, one after another along the row. */
+	const pop = (i: number) => raw(` class="pop" style="animation-delay:${(2.8 + i * 0.16).toFixed(2)}s"`);
 	const shapes = [
-		(x: number, a: string, b: string) => html`${block(x, 290, cell, 70, a)}<path d="M${x} 360V${360 - cell}A${cell} ${cell} 0 0 1 ${x + cell} 360Z" fill="${b}"/>`,
-		(x: number, a: string, b: string) => html`${block(x, 290, cell, 70, a)}<circle cx="${x + cell / 2}" cy="325" r="${cell * 0.32}" fill="${b}"/>`,
-		(x: number, a: string, b: string) => html`${block(x, 290, cell, 70, a)}<path d="M${x} 290H${x + cell}L${x} 360Z" fill="${b}"/>`,
-		(x: number, a: string, b: string) => html`${block(x, 290, cell, 70, a)}<path d="M${x} 290H${x + cell}A${cell / 2} ${cell / 2} 0 0 1 ${x} 290ZM${x} 360H${x + cell}A${cell / 2} ${cell / 2} 0 0 0 ${x} 360Z" fill="${b}"/>`,
+		(x: number, a: string, b: string, i: number) => html`${block(x, 290, cell, 70, a)}<path${pop(i)} d="M${x} 360V${360 - cell}A${cell} ${cell} 0 0 1 ${x + cell} 360Z" fill="${b}"/>`,
+		(x: number, a: string, b: string, i: number) => html`${block(x, 290, cell, 70, a)}<circle${pop(i)} cx="${x + cell / 2}" cy="325" r="${cell * 0.32}" fill="${b}"/>`,
+		(x: number, a: string, b: string, i: number) => html`${block(x, 290, cell, 70, a)}<path${pop(i)} d="M${x} 290H${x + cell}L${x} 360Z" fill="${b}"/>`,
+		(x: number, a: string, b: string, i: number) => html`${block(x, 290, cell, 70, a)}<path${pop(i)} d="M${x} 290H${x + cell}A${cell / 2} ${cell / 2} 0 0 1 ${x} 290ZM${x} 360H${x + cell}A${cell / 2} ${cell / 2} 0 0 0 ${x} 360Z" fill="${b}"/>`,
 	];
 	const pairs = [[violet, pink], [coral, yellow], [blue, green], [pink, violet], [yellow, coral], [green, blue]] as const;
 	const row = Array.from({ length: cells }, (_, i) => {
 		const x = i * cell;
 		const badge = best[i];
 		const pair = pairs[i % pairs.length]!;
-		if (!badge) return shapes[i % shapes.length]!(x, ...pair);
-		return html`${block(x, 290, cell, 70, pair[0])}<circle cx="${x + cell / 2}" cy="325" r="${cell * 0.38}" fill="${(METALS[badge.metal] ?? METALS.bronze!)[0]}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x + cell / 2 - 10.8, 314.2, 0.9, ink)}`;
+		if (!badge) return shapes[i % shapes.length]!(x, ...pair, i);
+		return html`${block(x, 290, cell, 70, pair[0])}<g${pop(i)}><circle cx="${x + cell / 2}" cy="325" r="${cell * 0.38}" fill="${(METALS[badge.metal] ?? METALS.bronze!)[0]}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x + cell / 2 - 10.8, 314.2, 0.9, ink)}</g>`;
 	});
 	const foot = html`${row}${block(560, 290, 300, 70, c.name)}<text x="584" y="321" font-size="13" font-weight="600" fill="${c.text}">${best.length > 0 && `${plural(best.length, "achievement")} · `}${plural(user.followers, "follower")}</text>${sign(ICONS.code!, 582, 329, 0.75, theme === "dark" ? pink : violet)}<text x="607" y="342.5" font-size="13" font-weight="600" fill="${c.muted}">TopContributor</text>`;
 
+	// The rings beat from the middle out, the months move in a wave, and then the row below. The blocks stand still, so that no gap opens between two.
+	const motion = `.ring { transform-origin: 860px 180px; } .bar, .pop { transform-box: fill-box; transform-origin: center; } .bar { transform-origin: center bottom; }
+.ring { animation: ring 3.5s ease-in-out infinite; } .bar { animation: bar 7s ease-in-out infinite; } .pop { animation: pop 7s ease-in-out infinite; }
+@keyframes ring { 30% { transform: scale(1.1); } 60% { transform: scale(1); } }
+@keyframes bar { 5% { transform: scaleY(0.7); } 11% { transform: scaleY(1); } }
+@keyframes pop { 4% { transform: scale(0.72); } 9% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
+
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } g rect { shape-rendering: crispEdges; }`)}</style><defs><clipPath id="card"><rect width="${width}" height="${height}" rx="20"/></clipPath><clipPath id="world"><rect x="560" width="300" height="180"/></clipPath></defs><g clip-path="url(#card)">${portrait}${person}${world}${facts}${chart}${foot}</g></svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } g rect { shape-rendering: crispEdges; } ${motion}`)}</style><defs><clipPath id="card"><rect width="${width}" height="${height}" rx="20"/></clipPath><clipPath id="world"><rect x="560" width="300" height="180"/></clipPath></defs><g clip-path="url(#card)">${portrait}${person}${world}${facts}${chart}${foot}</g></svg>`);
 }
 
 /** The big card as a bento grid: rounded tiles of different sizes, each with one fact and a small picture of it. */
