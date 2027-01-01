@@ -80,6 +80,8 @@ export interface Social {
 /** `GET /api/users/:login` */
 export interface UserDetail extends Person {
 	role: Role | null;
+	/** GitHub lists this account as a contributor to this repository. */
+	project_contributor: boolean;
 	claimed: boolean;
 	bio: string | null;
 	company: string | null;
