@@ -63,6 +63,18 @@ export const userPath = (login) => `/users/${encodeURIComponent(login)}`;
 /** Where someone claims this profile, and then manages it. Without a name, it's about whoever is signed in. @param {string} [login] @param {string} [problem] A key of CLAIM_PROBLEMS. */
 export const claimPath = (login, problem) =>
   login ? `${userPath(login)}?claim${problem ? `&problem=${problem}` : ""}` : `/claim${problem ? `?problem=${problem}` : ""}`;
+/**
+ * A tab of someone's own profile. What became of a form goes along in `params`.
+ * @param {string} login @param {"overview" | "manage"} tab @param {URLSearchParams} [params]
+ */
+export function tabPath(login, tab, params) {
+  const rest = new URLSearchParams(params);
+  rest.delete("claim");
+  rest.delete("tab");
+  return `${userPath(login)}?tab=${tab}${rest.size ? `&${rest}` : ""}`;
+}
+/** Whether a profile's address asks to claim or manage it. To those it isn't theirs, both are the page that claims it. @param {URLSearchParams} params */
+export const asksToClaim = (params) => params.has("claim") || params.get("tab") === "manage";
 /** The icon of their website, from src/icon.ts. @param {string} login */
 export const siteIconPath = (login) => `${userPath(login)}/website-icon`;
 /** @param {{ period?: Period, country?: string | null, q?: string, page?: number }} list */
@@ -949,17 +961,12 @@ export function listView(list, q) {
 }
 
 /** What a user's page says, and where it is. @param {UserDetail} user */
-export function userView(user, params = new URLSearchParams()) {
+export function userView(user) {
   const name = user.name ?? user.login;
   const place = user.country ? countryName(user.country) : "";
   const yearlyWins = user.country_places.filter(({ period, country, rank }) => country === user.country && rank === 1 && /^\d{4}$/.test(period));
   const yearlyBorder = user.border_year === "default" ? null : yearlyWins.some(({ period }) => period === user.border_year) ? user.border_year : yearlyWins.at(-1)?.period ?? null;
   const yearlyStyle = yearlyBorder === null ? null : Number(yearlyBorder) % 12;
-  const borderFeedback = params.has("border")
-    ? { type: "notice", text: "Profile border saved." }
-    : params.get("problem") === "border"
-      ? { type: "error", text: "That border isn’t unlocked. Earn a country Yearly #1 finish to choose it." }
-      : null;
   const { counts } = user.days;
   const active = counts.filter(Boolean).length;
   /** @param {Period} period */
@@ -996,7 +1003,6 @@ export function userView(user, params = new URLSearchParams()) {
     yearlyBorder,
     yearlyStyle,
     yearlyBorderYears: yearlyWins.map(({ period }) => period),
-    borderFeedback,
     title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub Commits, Contributions & Rank`,
     description: `${name} made ${plural(year.count, "GitHub commit and contribution", "GitHub commits and contributions")} in the past year, rank ${number(year.rank)} of ${number(user.tracked)} top contributors${place && user.country_rank ? ` (#${number(user.country_rank)} in ${place})` : ""}, and ${number(total.count)} in total${first < 0 ? "" : ` since ${years[first][0]}`}.`,
     path: userPath(user.login),
@@ -1291,6 +1297,7 @@ const CLAIM_PROBLEMS = {
   busy: "You asked for this a few times already. Try again tomorrow.",
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
+  border: "That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.",
   nobody: "Nobody with that name is on the leaderboard.",
   country: BANNED,
   off: "Signing in isn’t available right now. Try again later.",
@@ -1302,7 +1309,9 @@ export const CLAIM_TEXT = {
   add: "Add me to the leaderboard",
   claim: "Claim this profile",
   manage: "Manage your profile",
-  border: "Edit border",
+  tabs: { overview: "Overview", manage: "Manage" },
+  border: "Use the default border, follow your newest country Yearly #1 win, or choose any year you’ve earned.",
+  editBorder: "Edit border",
   weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
   award: "Only you see this. The badge shows first on their profile.",
@@ -1310,7 +1319,7 @@ export const CLAIM_TEXT = {
 };
 
 /**
- * What the pages at /claim and at claimPath say. `who` is in the picture, and `signIn` is there for those who have to.
+ * What the pages at /claim and at claimPath say to those who have yet to claim the profile. Its owner gets manageView instead. `who` is in the picture, and `signIn` is there for those who have to.
  * @param {Account} account @param {URLSearchParams} params
  */
 export function claimView({ available, user, profile }, params) {
@@ -1339,9 +1348,22 @@ export function claimView({ available, user, profile }, params) {
   }
   // Somebody else added them after they signed in.
   if (!user.listed && profile) return { ...base, title: `Claim @${profile.login}`, heading: `Claim @${profile.login}`, text: "You’re signed in with this account, so you can claim the profile right away." };
-  if (!user.listed)
-    return { ...base, title: "Profile not listed", heading: "Profile not listed", text: params.has("removed") ? "Your profile and rank history were deleted. It can take up to an hour for every page to update. Only you can add your profile again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
-  return { ...base, title: "Your profile", notice: params.has("given") ? "Badge added." : params.has("taken") ? "Badge removed." : params.has("sent") ? "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day." : undefined, heading: "Your profile", text: `@${user.login} is claimed, and everyone can see that it’s yours.` };
+  return { ...base, title: "Profile not listed", heading: "Profile not listed", text: params.has("removed") ? "Your profile and rank history were deleted. It can take up to an hour for every page to update. Only you can add your profile again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
+}
+
+/** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params */
+export function manageView(params) {
+  const problem = params.get("problem") ?? "";
+  const done = ["sent", "border", "given", "taken"].find((key) => params.has(key));
+  return {
+    error: Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : undefined,
+    notice: done && {
+      sent: "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day.",
+      border: "Profile border saved.",
+      given: "Badge added.",
+      taken: "Badge removed.",
+    }[done],
+  };
 }
 
 /** The lines of each icon, in a box of 24 by 24. */

@@ -1370,7 +1370,7 @@ describe("claiming a profile", () => {
 		expect(exchange.code_verifier).toMatch(/^[a-f\d]{64}$/);
 		expect(await account(cookie)).toMatchObject({ available: true, user: { login: "ann", name: "Ann Lee", listed: true, weekly: false, tracked: 2 } });
 		expect((await account(cookie)).user.periods).toEqual((await get("/api/users/ann")).periods);
-		const page = await (await send("/claim", { headers: { Cookie: cookie } })).text();
+		const page = await (await send("/users/ann", { headers: { Cookie: cookie } })).text();
 		expect(page.match(/Rank 1 of 2/g)).toHaveLength(5);
 
 		expect((await get("/api/users/ann")).claimed).toBe(true);
@@ -1401,8 +1401,24 @@ describe("claiming a profile", () => {
 		expect(to.searchParams.has("prompt")).toBe(false);
 		const { response: back, cookie: bob } = await signIn({ id: 2, login: "bob" }, "?login=bob");
 		expect(back.headers.get("Location")).toBe("/users/bob?claim");
-		const mine = await open("/users/bob?claim", bob);
-		expect(mine.text).toContain("<h1>Your profile</h1>");
+		const moved = await send("/users/bob?claim&problem=signin", { redirect: "manual", headers: { Cookie: bob } });
+		expect(moved.headers.get("Location")).toBe("/users/bob?tab=manage&problem=signin");
+		const mine = await open("/users/bob?tab=manage", bob);
+		// The profile, with what its owner can do in place of the numbers.
+		expect(mine.text).toContain("<h1>bob</h1>");
+		expect(mine.text).toContain('<a href="/users/bob?tab=manage" aria-current="page">Manage</a>');
+		expect(mine.text).not.toContain("Rank history");
+		expect(mine.text).toContain('<meta name="robots" content="noindex');
+		expect(mine.response.headers.get("Cache-Control")).toContain("no-store");
+		// Where the forms lead back to, with what became of them.
+		const answered = await send("/claim?sent", { redirect: "manual", headers: { Cookie: bob } });
+		expect(answered.status).toBe(303);
+		expect(answered.headers.get("Location")).toBe("/users/bob?tab=manage&sent=");
+		expect((await open("/users/bob?tab=manage&sent=", bob)).text).toContain("Check your inbox and confirm.");
+		expect((await open("/users/bob?tab=manage")).text).toContain("<h1>Manage @bob</h1>");
+		const overview = (await open("/users/bob?tab=overview", bob)).text;
+		expect(overview).toContain("Rank history");
+		expect(overview).not.toContain("Leave the leaderboard");
 		expect(mine.text).toContain("Leave the leaderboard");
 
 		// Someone else sees whose it is, and none of what the owner can do.
@@ -1446,38 +1462,38 @@ describe("claiming a profile", () => {
 		const ownerPage = await send("/users/ann", { headers: { Cookie: cookie } });
 		expect(ownerPage.headers.get("Cache-Control")).toContain("no-store");
 		const ownerHtml = await ownerPage.text();
-		expect(ownerHtml).toContain('class="own owner"');
+		expect(ownerHtml).toContain('<a href="/users/ann?tab=manage">Manage</a>');
 		expect(ownerHtml).not.toContain("Is this you?");
-		expect(ownerHtml).toContain('aria-haspopup="dialog">Edit border</button>');
+		const manageHtml = await (await send("/users/ann?tab=manage", { headers: { Cookie: cookie } })).text();
+		expect(manageHtml).toContain('aria-haspopup="dialog">Edit border</button>');
 		expect(ownerHtml).not.toContain('name="border_year"');
-		expect(await (await send("/users/ann")).text()).not.toContain("Edit border");
+		expect(await (await send("/users/ann")).text()).not.toContain("/claim/sign-out");
 		const publicApiUser = await (await send("/api/users/ann")).json();
 		expect(publicApiUser).not.toHaveProperty("profile_owner");
 		const claimPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
 		expect(claimPage).not.toContain("Yearly #1 border");
 
-		expect((await act("border", cookie, { border_year: "2023" })).headers.get("Location")).toBe("/users/ann?border");
+		expect((await act("border", cookie, { border_year: "2023" })).headers.get("Location")).toBe("/claim?border");
 		const ownerApi = await send("/api/users/ann", { headers: { Cookie: cookie } });
 		expect(ownerApi.headers.get("Cache-Control")).toContain("no-store");
 		expect(await ownerApi.json()).toMatchObject({ profile_owner: true });
 		expect(await (await send("/api/users/ann")).json()).toMatchObject({ border_year: "2023" });
 		const profile = await (await send("/users/ann", { headers: { Cookie: cookie } })).text();
 		expect(profile).toContain('class="ring yearly-winner" data-year="2023" data-style="7"');
-		expect(profile).toContain('aria-haspopup="dialog">Edit border</button>');
 		expect(profile).not.toContain('name="border_year"');
 		expect(profile).not.toContain('style="--yearly-hue:');
 
 		const { cookie: bob } = await signIn({ id: 2, login: "bob" });
-		expect(await (await send("/users/ann", { headers: { Cookie: bob } })).text()).not.toContain("Edit border");
-		expect((await act("border", bob, { border_year: "2023" })).headers.get("Location")).toBe("/users/bob?problem=border");
-		expect((await act("border", bob, { border_year: "default" })).headers.get("Location")).toBe("/users/bob?border");
+		expect(await (await send("/users/ann", { headers: { Cookie: bob } })).text()).not.toContain("/claim/sign-out");
+		expect((await act("border", bob, { border_year: "2023" })).headers.get("Location")).toBe("/claim?problem=border");
+		expect((await act("border", bob, { border_year: "default" })).headers.get("Location")).toBe("/claim?border");
 		expect(await (await send("/api/users/bob", { headers: { Cookie: bob } })).json()).toMatchObject({ border_year: "default" });
-		expect(await (await send("/users/bob", { headers: { Cookie: bob } })).text()).toContain('class="own owner"');
-		expect((await act("border", cookie, { border_year: "2025" })).headers.get("Location")).toBe("/users/ann?problem=border");
-		expect(await (await send("/users/ann?problem=border", { headers: { Cookie: cookie } })).text()).toContain("That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.");
-		expect((await act("border", cookie, { border_year: "default" })).headers.get("Location")).toBe("/users/ann?border");
+		expect(await (await send("/users/bob", { headers: { Cookie: bob } })).text()).toContain('<a href="/users/bob?tab=manage">Manage</a>');
+		expect((await act("border", cookie, { border_year: "2025" })).headers.get("Location")).toBe("/claim?problem=border");
+		expect(await (await send("/users/ann?tab=manage&problem=border", { headers: { Cookie: cookie } })).text()).toContain("That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.");
+		expect((await act("border", cookie, { border_year: "default" })).headers.get("Location")).toBe("/claim?border");
 		expect(await (await send("/api/users/ann", { headers: { Cookie: cookie } })).json()).toMatchObject({ border_year: "default" });
-		expect((await act("border", cookie, { border_year: "" })).headers.get("Location")).toBe("/users/ann?border");
+		expect((await act("border", cookie, { border_year: "" })).headers.get("Location")).toBe("/claim?border");
 		expect(await (await send("/users/ann")).text()).toContain('data-year="2024"');
 	});
 
@@ -1558,10 +1574,10 @@ describe("claiming a profile", () => {
 
 		const { cookie } = await signIn(creator);
 		const creatorPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
-		expect(creatorPage).toContain("<h1>Your profile</h1>");
+		expect(creatorPage).toContain("<h1>maker</h1>");
 		expect(creatorPage).toContain("Give a badge");
-		expect(creatorPage).toContain('<section class="badge-settings">');
-		expect(creatorPage).toContain('<button class="btn primary">Give</button>');
+		expect(creatorPage).toContain('<section class="award">');
+		expect(creatorPage).toContain('<button class="btn outline">Give</button>');
 		expect(creatorPage).not.toContain('<option value="project-contributor">');
 		expect((await act("award", cookie, { username: "@BOB", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
 		expect((await act("award", cookie, { username: "bob", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");

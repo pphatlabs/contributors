@@ -5,7 +5,7 @@ import { leaderboard } from "./leaderboard.js";
 import { mail, privacy } from "./mail.js";
 import { profile, readmePage } from "./profile.js";
 import { winners } from "./winners.js";
-import { FAQ_PAGE, NEW_YEAR, PRIVACY_PAGE, ROBOTS, SITE, userPath } from "./shared.js";
+import { asksToClaim, FAQ_PAGE, NEW_YEAR, PRIVACY_PAGE, ROBOTS, SITE, userPath } from "./shared.js";
 
 /** @import { Go, OpenAdd, Page } from "./dom.js" */
 
@@ -25,12 +25,12 @@ async function render() {
   /** @type {Page} */
   let page;
   try {
-    if (user && !user[2] && params.has("claim")) page = await claimProfile(user[1], params, openAdd);
+    if (user && !user[2] && asksToClaim(params)) page = await claimProfile(user[1], params, openAdd);
     else if (user) page = await (user[2] ? readmePage : profile)(user[1], openAdd);
     else if (pathname === "/") page = await leaderboard(params, { go, openAdd });
     else if (/^\/winners\/\d{4}\/?$/.test(pathname)) page = await winners(pathname.split("/")[2]);
     else if (pathname.replace(/\/$/, "") === FAQ_PAGE.path) page = faq();
-    else if (pathname === "/claim") page = await claim(params);
+    else if (pathname === "/claim") page = await claim(params, openAdd);
     else if (pathname.replace(/\/$/, "") === PRIVACY_PAGE.path) page = privacy();
     else if (["/subscribe", "/subscribe/confirm", "/unsubscribe", "/claim/email"].includes(pathname)) page = mail(pathname, params);
     else page = { title: "Page not found", description: SITE, nodes: [h("div", { class: "empty page" }, h("h1", {}, "Page not found"), h("a", { class: "btn", href: "/" }, "Go to the leaderboard"))] };

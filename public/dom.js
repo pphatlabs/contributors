@@ -109,6 +109,9 @@ export const flag = (code, props = { "aria-hidden": "true" }) =>
 export const icon = (name) =>
   s("svg", { class: `icon ${name}`, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" }, s("path", { d: ICONS[name] }));
 
+/** A form that src/index.ts answers. @param {string} action @param {(Child | Child[])[]} children */
+export const form = (action, ...children) => h("form", { method: "post", action: `/claim/${action}` }, ...children);
+
 /** Marks the people who build this project. Nothing for everyone else. @param {Role | null} role */
 export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, ROLES[role][0]);
 
