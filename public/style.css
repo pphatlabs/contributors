@@ -310,6 +310,19 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .settings input[type="email"] { width: 240px; }
 .settings section + section { box-shadow: inset 0 1px 0 0 var(--line); }
 .settings input[name="username"] { width: 170px; }
+.settings .badge-settings {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 8px -8px; padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--card)); box-shadow: none;
+}
+.settings .badge-settings > div { flex: none; }
+.claim .settings .badge-settings form[action$="award"] {
+  display: grid; grid-template-columns: minmax(140px, 1fr) minmax(120px, 0.8fr) auto auto; gap: 8px;
+  flex: initial; width: 100%; min-width: 0; padding: 10px; border-radius: 14px;
+  background: var(--bg); box-shadow: inset 0 0 0 1px var(--line);
+}
+.claim .settings .badge-settings input[name="username"],
+.claim .settings .badge-settings select { width: 100%; min-width: 0; }
 .settings select { min-height: 44px; padding: 0 10px; border: 0; border-radius: 26px; background: var(--raised); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); color: var(--text); font: inherit; }
 /* Out of the way, as it can't be undone in full. */
 .settings details { box-shadow: inset 0 1px 0 0 var(--line); }
@@ -926,8 +939,10 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
   .settings section { flex-direction: column; align-items: stretch; }
   .settings section > div { flex: none; }
   .settings input:is([type="email"], [name="username"]) { flex: 1; width: auto; min-width: 0; }
-  .claim .settings form[action$="award"] { flex-wrap: wrap; }
-  .settings input[name="username"] { flex-basis: 100%; }
+  .claim .settings .badge-settings { margin-inline: -4px; padding: 14px; }
+  .claim .settings .badge-settings form[action$="award"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .claim .settings .badge-settings :is(input[name="username"], select) { grid-column: 1 / -1; }
+  .claim .settings .badge-settings form button { width: 100%; padding-inline: 8px; }
   .score { justify-content: end; }
   .score .bar { display: none; }
   .board .rank { width: 54px; }
