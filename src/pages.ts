@@ -13,6 +13,12 @@ import { winnerYears, winnersOf } from "./history";
 import { hasStory, STORY } from "./story";
 import { getUser, listUsers, PAGE_SIZE } from "./users";
 
+/** An answer of the API that goes along with the page, so that its script doesn't ask for it. */
+interface Sent {
+	path: string;
+	json: unknown;
+}
+
 /**
  * What a page says before any JavaScript has run, for search engines and link previews.
  * public/index.html is the frame. The scripts in public/ then draw the full page in place of `main`,
@@ -38,7 +44,7 @@ interface Page {
 	preload?: string[];
 	main: unknown;
 	/** The answer to the first request that the scripts would make, so they don't have to. */
-	data?: { path: string; json: unknown };
+	data?: Sent | Sent[];
 }
 
 /** The same everywhere, as Google shows the domain instead when it isn't sure of the name. */
@@ -350,13 +356,13 @@ ${creator && html`<section class="stacked award"><div><h2>Give a badge</h2><p>${
 }
 
 /** Someone's profile. With an account, its owner manages it. */
-export async function userPage(db: D1Database, login: string, segment: string, profileOwner = false, account: Account | null = null, params = new URLSearchParams()): Promise<Page> {
-	const user = await getUser(db, login);
+export async function userPage(user: UserDetail | null, login: string, segment: string, profileOwner = false, account: Account | null = null, params = new URLSearchParams()): Promise<Page> {
 	if (!user) {
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
 	const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyTitle, ...text } = userView(user);
+	const seen = { ...user, ...(profileOwner ? { profile_owner: true } : {}) };
 	const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
 	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
 	/** The cards, which the owner can put in another order. The calendar needs the script. */
@@ -426,7 +432,8 @@ export async function userPage(db: D1Database, login: string, segment: string, p
 				},
 			],
 		}),
-		data: account ? { path: `/users/${segment}/claim`, json: account } : { path: `/users/${segment}`, json: { ...user, ...(profileOwner ? { profile_owner: true } : {}) } },
+		// The Manage tab asks for both, and for the profile by its name on the leaderboard, see manage in public/claim.js.
+		data: account ? [{ path: `/users/${segment}/claim`, json: account }, { path: `/users/${user.login}`, json: seen }] : { path: `/users/${segment}`, json: seen },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a>${place && html`<span class="sep" aria-hidden="true">/</span><a href="/?country=${user.country}"><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span> ${place}</a>`}</nav>
 <div class="profile"><section class="panel person${crown ? ` ${crown}` : ""}${yearlyBorder ? " yearly-winner" : ""}" aria-label="Profile">${crown || yearlyBorder ? html`<i class="ring${yearlyBorder ? " yearly-winner" : ""}"${yearlyBorder ? raw(` data-year="${yearlyBorder}" data-style="${yearlyStyle}" title="${yearlyTitle}"`) : ""}>${photo}<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.crown}"></path></svg></i>` : photo}
 <div class="name"><h1>${name}</h1>${claimedMark(user)}${roleBadge(user.role)}</div>

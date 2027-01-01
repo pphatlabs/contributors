@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
 import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS, tabPath, winnersPath } from "../public/shared.js";
-import type { MailProblem } from "./api";
+import type { Account, MailProblem, UserDetail } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
 import { accountOf, claimOf, comeBack, devSignIn, finishSignIn, forgetSessions, leave, linkEmail, ownsClaimedProfile, SESSION_DAYS, sessionOf, setAward, setBadges, setProfileBorder, setSections, signOut, startSignIn, unlinkEmail } from "./claims";
@@ -53,10 +53,9 @@ app.get("/api/users", async (c) => {
 
 app.get("/api/users/:login", async (c) => {
 	const login = c.req.param("login");
-	const user = await getUser(c.env.DB, login);
+	const [user, session] = await Promise.all([getUser(c.env.DB, login), signedIn(c)]);
 	if (!user) return c.json({ error: "This user isn't on the leaderboard." }, 404);
-	const session = await signedIn(c);
-	if (session && await ownsClaimedProfile(c.env.DB, session, login)) return c.json({ ...user, profile_owner: true }, 200, { "Cache-Control": "private, no-store" });
+	if (ownsClaimedProfile(session, login)) return c.json({ ...user, profile_owner: true }, 200, { "Cache-Control": "private, no-store" });
 	return c.json(user);
 });
 
@@ -112,16 +111,22 @@ app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB, new URL(c.req.url).searchParams)));
 app.on("GET", ["/users/:login", "/users/:login/"], async (c) => {
 	const login = c.req.param("login")!;
-	const session = await signedIn(c);
 	const url = new URL(c.req.url);
 	const segment = url.pathname.split("/")[2]!;
+	const page = async (user: UserDetail | null, owner: boolean, account: Account | null = null) => send(c.env.ASSETS, c.req.url, await userPage(user, login, segment, owner, account, url.searchParams));
+	if (!asksToClaim(url.searchParams)) {
+		const [user, session] = await Promise.all([getUser(c.env.DB, login), signedIn(c)]);
+		return page(user, ownsClaimedProfile(session, login));
+	}
+	const session = await signedIn(c);
+	if (ownsClaimedProfile(session, login)) {
+		if (url.searchParams.has("claim")) return c.redirect(tabPath(session!.listed!, "manage", url.searchParams), 303);
+		const [user, account] = await Promise.all([getUser(c.env.DB, login), claimOf(c.env, session, login)]);
+		return page(user, true, account);
+	}
+	const account = await claimOf(c.env, session, login);
 	// If nobody has that name, the profile's page says so.
-	const account = asksToClaim(url.searchParams) ? await claimOf(c.env, session, login) : null;
-	const managed = account?.profile?.mine && account.user?.listed ? account : null;
-	if (account && !managed) return send(c.env.ASSETS, c.req.url, claimPage(account, url.searchParams, `/users/${segment}/claim`));
-	if (managed && url.searchParams.has("claim")) return c.redirect(tabPath(managed.user!.login, "manage", url.searchParams), 303);
-	const owner = Boolean(managed) || (session ? await ownsClaimedProfile(c.env.DB, session, login) : false);
-	return send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, login, segment, owner, managed, url.searchParams));
+	return account ? send(c.env.ASSETS, c.req.url, claimPage(account, url.searchParams, `/users/${segment}/claim`)) : page(null, false);
 });
 app.on("GET", ["/users/:login/readme", "/users/:login/readme/"], async (c) => send(c.env.ASSETS, c.req.url, await readmePage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
 // Without a picture of their own, the site's.
@@ -192,10 +197,10 @@ app.post("/unsubscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
 
 // Where the forms below lead back to. Who has claimed their profile manages it there, and what became of the form goes along.
 app.get("/claim", async (c) => {
-	const account = await accountOf(c.env, await signedIn(c));
+	const session = await signedIn(c);
 	const { searchParams } = new URL(c.req.url);
-	if (account.user?.listed) return c.redirect(tabPath(account.user.login, "manage", searchParams), 303);
-	return send(c.env.ASSETS, c.req.url, claimPage(account, searchParams));
+	if (session?.listed) return c.redirect(tabPath(session.listed, "manage", searchParams), 303);
+	return send(c.env.ASSETS, c.req.url, claimPage(await accountOf(c.env, session), searchParams));
 });
 // On localhost, DEV_LOGIN stands in for GitHub. See devSignIn.
 app.on("GET", ["/login", "/login/"], async (c) => {
