@@ -2172,6 +2172,10 @@ describe("badges for READMEs", () => {
 		expect(bento).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(bento).not.toBe(await (await send("/users/ann/cards/bento.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/bento.svg")).text()).toContain(">Active days</text>");
+		// A light runs over the calendar, week by week. What lies on top doesn't show without animation.
+		expect(bento.match(/<g class="week"/g)).toHaveLength(52);
+		expect(bento).toContain(".ping, .run { opacity: 0; }");
+		expect(bento).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		// The magazine one tells the year as a story.
 		const magazine = await (await send("/users/ann/cards/magazine.svg?theme=light")).text();
 		expect(magazine).toContain('width="860" height="360"');

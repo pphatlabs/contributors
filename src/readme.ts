@@ -774,7 +774,7 @@ async function bentoCard(user: UserDetail, theme: Theme): Promise<string> {
 	const world = at(2, 0, 2);
 	const standing = year.count > 0 ? (user.tracked > 1 ? 1 - (year.rank - 1) / (user.tracked - 1) : 1) : 0;
 	const [from, to] = [world.x + 22, world.x + world.w - 22];
-	const worldwide = html`${tile(world, "url(#sky)")}${small(world.x + 18, world.y + 26, "Worldwide", "#ffffff")}${year.count > 0 && small(world.x + world.w - 18, world.y + 26, shareOf(year.rank, user.tracked), "#ffffff", "end")}${large(world.x + 18, world.y + 64, `#${number(year.rank)}`, 150, 36, "#ffffff")}${small(world.x + world.w - 18, world.y + 62, `of ${number(user.tracked)}`, "#ffffff", "end")}<rect x="${from - 4}" y="${world.y + 80}" width="${to - from + 8}" height="6" rx="3" fill="#ffffff" fill-opacity="0.3"/>${year.count > 0 && html`<circle cx="${(from + standing * (to - from)).toFixed(1)}" cy="${world.y + 83}" r="7" fill="#ffffff"/>`}`;
+	const worldwide = html`${tile(world, "url(#sky)")}${small(world.x + 18, world.y + 26, "Worldwide", "#ffffff")}${year.count > 0 && small(world.x + world.w - 18, world.y + 26, shareOf(year.rank, user.tracked), "#ffffff", "end")}${large(world.x + 18, world.y + 64, `#${number(year.rank)}`, 150, 36, "#ffffff")}${small(world.x + world.w - 18, world.y + 62, `of ${number(user.tracked)}`, "#ffffff", "end")}<rect x="${from - 4}" y="${world.y + 80}" width="${to - from + 8}" height="6" rx="3" fill="#ffffff" fill-opacity="0.3"/>${year.count > 0 && html`<circle class="ping" cx="${(from + standing * (to - from)).toFixed(1)}" cy="${world.y + 83}" r="7" fill="none" stroke="#ffffff" stroke-width="2"/><circle cx="${(from + standing * (to - from)).toFixed(1)}" cy="${world.y + 83}" r="7" fill="#ffffff"/>`}`;
 
 	const near = at(4, 0);
 	const country = html`${tile(near)}${
@@ -790,11 +790,12 @@ async function bentoCard(user: UserDetail, theme: Theme): Promise<string> {
 	const share = streak / Math.max(1, longest);
 	// The round ends add to the line, so it is shorter by them.
 	const arc = share >= 1 ? around : Math.max(0.1, share * around - 9);
-	const flame = html`${tile(tall)}${small(tall.x + 16, tall.y + 26, "Streak")}${sign(ICONS.flame!, tall.x + tall.w - 34, tall.y + 11, 0.8, c.hot)}<circle cx="${hub.x}" cy="${hub.y}" r="${hub.r}" fill="none" stroke="${c.soft}" stroke-width="9"/>${share > 0 && html`<circle cx="${hub.x}" cy="${hub.y}" r="${hub.r}" fill="none" stroke="${c.hot}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${arc.toFixed(1)} ${(around * 2).toFixed(1)}" transform="rotate(${(share >= 1 ? -90 : -90 + (4.5 / around) * 360).toFixed(1)} ${hub.x} ${hub.y})"/>`}<g text-anchor="middle">${large(hub.x, hub.y + 9, number(streak), 62, 27)}</g>${small(hub.x, tall.y + 174, streak === 1 ? "day now" : "days now", c.text, "middle")}${small(hub.x, tall.y + 194, `${number(longest)} at best`, c.muted, "middle")}`;
+	const flame = html`${tile(tall)}${small(tall.x + 16, tall.y + 26, "Streak")}<g${share > 0 && raw(' class="flame"')}>${sign(ICONS.flame!, tall.x + tall.w - 34, tall.y + 11, 0.8, c.hot)}</g><circle cx="${hub.x}" cy="${hub.y}" r="${hub.r}" fill="none" stroke="${c.soft}" stroke-width="9"/>${share > 0 && html`<circle cx="${hub.x}" cy="${hub.y}" r="${hub.r}" fill="none" stroke="${c.hot}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${arc.toFixed(1)} ${(around * 2).toFixed(1)}" transform="rotate(${(share >= 1 ? -90 : -90 + (4.5 / around) * 360).toFixed(1)} ${hub.x} ${hub.y})"/><circle class="run" style="--far:-${(arc * 0.86).toFixed(1)}px" cx="${hub.x}" cy="${hub.y}" r="${hub.r}" fill="none" stroke="#ffffff" stroke-opacity="0.8" stroke-width="3" stroke-linecap="round" stroke-dasharray="${(arc * 0.14).toFixed(1)} ${(around * 2).toFixed(1)}" transform="rotate(${(share >= 1 ? -90 : -90 + (4.5 / around) * 360).toFixed(1)} ${hub.x} ${hub.y})"/>`}<g text-anchor="middle">${large(hub.x, hub.y + 9, number(streak), 62, 27)}</g>${small(hub.x, tall.y + 174, streak === 1 ? "day now" : "days now", c.text, "middle")}${small(hub.x, tall.y + 194, `${number(longest)} at best`, c.muted, "middle")}`;
 
 	const wide = at(2, 1, 3);
 	const step = (wide.w - 32 + 1.4) / 52;
-	const calendar = html`${tile(wide)}${small(wide.x + 16, wide.y + 24, "Past year")}<text x="${wide.x + wide.w - 16}" y="${wide.y + 25}" font-size="15" font-weight="700" text-anchor="end" fill="${c.text}">${number(year.count)}<tspan font-size="12.5" font-weight="500" fill="${c.muted}" dx="5">${year.count === 1 ? "contribution" : "contributions"}</tspan></text>${weeksOf(user.days, 52).cells.map(({ column, row, level }) => html`<rect x="${(wide.x + 16 + column * step).toFixed(1)}" y="${(wide.y + 37 + row * step).toFixed(1)}" width="${(step - 1.4).toFixed(1)}" height="${(step - 1.4).toFixed(1)}" rx="1.6" fill="${t.levels[level]}"/>`)}`;
+	const { cells } = weeksOf(user.days, 52);
+	const calendar = html`${tile(wide)}${small(wide.x + 16, wide.y + 24, "Past year")}<text x="${wide.x + wide.w - 16}" y="${wide.y + 25}" font-size="15" font-weight="700" text-anchor="end" fill="${c.text}">${number(year.count)}<tspan font-size="12.5" font-weight="500" fill="${c.muted}" dx="5">${year.count === 1 ? "contribution" : "contributions"}</tspan></text>${Array.from({ length: 52 }, (_, one) => html`<g class="week" style="animation-delay:${(0.8 + one * 0.05).toFixed(2)}s">${cells.filter(({ column }) => column === one).map(({ column, row, level }) => html`<rect x="${(wide.x + 16 + column * step).toFixed(1)}" y="${(wide.y + 37 + row * step).toFixed(1)}" width="${(step - 1.4).toFixed(1)}" height="${(step - 1.4).toFixed(1)}" rx="1.6" fill="${t.levels[level]}"/>`)}</g>`)}`;
 
 	const awards = at(0, 2, 2);
 	const best = bestOf(badges, badges.length);
@@ -802,7 +803,7 @@ async function bentoCard(user: UserDetail, theme: Theme): Promise<string> {
 	const medals = html`${tile(awards)}${small(awards.x + 18, awards.y + 26, "Achievements")}<text x="${awards.x + awards.w - 18}" y="${awards.y + 27}" font-size="15" font-weight="700" text-anchor="end" fill="${c.text}">${number(badges.length)}</text>${best.map((badge, i) => {
 		const [x, y] = [awards.x + 30 + i * apart, awards.y + 65];
 		const [metal, deep] = METALS[badge.metal] ?? METALS.bronze!;
-		return html`<circle cx="${x.toFixed(1)}" cy="${y}" r="14" fill="${metal}" stroke="${c.tile}" stroke-width="2.5"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 7.2, y - 7.2, 0.6, deep)}`;
+		return html`<g class="medal" style="animation-delay:${(3.6 + i * 0.12).toFixed(2)}s"><circle cx="${x.toFixed(1)}" cy="${y}" r="14" fill="${metal}" stroke="${c.tile}" stroke-width="2.5"/>${sign(ICONS[badge.icon] ?? ICONS.star!, x - 7.2, y - 7.2, 0.6, deep)}</g>`;
 	})}${!best.length && small(awards.x + 18, awards.y + 69, "The first one is still to come")}`;
 
 	const all = at(2, 2);
@@ -818,14 +819,25 @@ async function bentoCard(user: UserDetail, theme: Theme): Promise<string> {
 	const rhythm = html`${tile(week)}${small(week.x + 16, week.y + 26, "Busiest day")}<text x="${week.x + 16}" y="${week.y + 58}" font-size="20" font-weight="700" letter-spacing="-0.3" fill="${c.text}">${weekdays[busiest] ?? "None yet"}</text>${busiest >= 0 && small(week.x + 16, week.y + 84, `${Math.round((most / days.reduce((a, b) => a + b, 0)) * 100)}% of the year`)}${days.map((count, i) => {
 		const x = week.x + week.w - 16 - (7 - i) * 17 + 5;
 		const high = Math.max(3, (count / Math.max(1, most)) * 52);
-		return html`<rect x="${x}" y="${(week.y + 70 - high).toFixed(1)}" width="12" height="${high.toFixed(1)}" rx="${Math.min(4, high / 2)}" fill="${i === busiest ? c.good : c.soft}"/><text x="${x + 6}" y="${week.y + 86}" font-size="11" font-weight="500" text-anchor="middle" fill="${i === busiest ? c.text : c.muted}">${weekdays[i]![0]}</text>`;
+		return html`<rect${count > 0 && raw(` class="day" style="animation-delay:${(4.8 + i * 0.1).toFixed(1)}s"`)} x="${x}" y="${(week.y + 70 - high).toFixed(1)}" width="12" height="${high.toFixed(1)}" rx="${Math.min(4, high / 2)}" fill="${i === busiest ? c.good : c.soft}"/><text x="${x + 6}" y="${week.y + 86}" font-size="11" font-weight="500" text-anchor="middle" fill="${i === busiest ? c.text : c.muted}">${weekdays[i]![0]}</text>`;
 	})}`;
 
 	const site = at(5, 2);
 	const brand = html`${tile(site)}${sign(ICONS.code!, site.x + site.w / 2 - 14.4, site.y + 22, 1.2, t.accent)}<text x="${site.x + site.w / 2}" y="${site.y + 75}" font-size="13" font-weight="600" text-anchor="middle" fill="${c.text}">TopContributor</text>`;
 
+	// One tile after another: the rank sends out a ring, a light runs over the calendar and around the streak, then the achievements and the days move.
+	const motion = `.ping, .run { opacity: 0; } .ping, .flame, .medal, .day { transform-box: fill-box; transform-origin: center; } .flame, .day { transform-origin: center bottom; }
+.ping { animation: ping 7s ease-out infinite; } .week { animation: week 7s ease-in-out infinite; } .run { animation: run 7s ease-in-out infinite; animation-delay: 2.4s; } .flame { animation: flame 1.8s ease-in-out infinite; } .medal { animation: medal 7s ease-in-out infinite; } .day { animation: day 7s ease-in-out infinite; }
+@keyframes ping { 0% { opacity: 1; transform: scale(1); } 18%, 100% { opacity: 0; transform: scale(3); } }
+@keyframes week { 4% { opacity: 0.35; } 9% { opacity: 1; } }
+@keyframes run { 0% { opacity: 0; stroke-dashoffset: 0; } 2% { opacity: 1; } 20% { opacity: 1; } 23%, 100% { opacity: 0; stroke-dashoffset: var(--far); } }
+@keyframes flame { 30% { transform: scale(0.94, 1.1); } 60% { transform: scale(1.05, 0.94); } }
+@keyframes medal { 4% { transform: scale(1.14); } 9% { transform: scale(1); } }
+@keyframes day { 4% { transform: scaleY(0.7); } 9% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
+
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0a66c2"/><stop offset="1" stop-color="#5b3fd6"/></linearGradient><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="30" fill="${c.bg}"/>${person}${worldwide}${country}${flame}${calendar}${medals}${sum}${rhythm}${brand}</svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } ${motion}`)}</style><defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0a66c2"/><stop offset="1" stop-color="#5b3fd6"/></linearGradient><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="30" fill="${c.bg}"/>${person}${worldwide}${country}${flame}${calendar}${medals}${sum}${rhythm}${brand}</svg>`);
 }
 
 /** The big card as a page of a magazine: a masthead, a portrait, a headline, a story in two columns, and one very large number. */
