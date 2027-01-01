@@ -491,25 +491,25 @@ h1 + .claimed { width: 24px; height: 24px; }
 @media (width < 1180px) { .earned { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .earned li, .badge-open { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 20px 8px 16px; border-radius: 18px; background: radial-gradient(90% 62% at 50% 0%, color-mix(in srgb, var(--metal) 20%, transparent), transparent), rgb(var(--ink) / 0.025); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 16%, transparent), inset 0 1px 0 color-mix(in srgb, var(--metal) 26%, transparent); text-align: center; }
 .earned li:has(> .badge-open) { padding: 0; background: none; box-shadow: none; }
-.earned li.project-contributor { position: relative; isolation: isolate; }
-.earned li.project-contributor:has(> .badge-open) {
+.earned li.special-medal { position: relative; isolation: isolate; }
+.earned li.special-medal:has(> .badge-open) {
   background: radial-gradient(90% 62% at 50% 0%, color-mix(in srgb, var(--metal) 34%, transparent), transparent), rgb(var(--ink) / 0.025);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--metal) 52%, transparent), inset 0 1px 0 color-mix(in srgb, var(--pale) 48%, transparent), 0 0 22px color-mix(in srgb, var(--metal) 20%, transparent);
 }
-.earned li.project-contributor:has(> .badge-open) > .badge-open { background: transparent; }
-.earned li.project-contributor .trophy { isolation: isolate; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--pale) 68%, transparent)) drop-shadow(0 0 18px color-mix(in srgb, var(--metal) 76%, transparent)); }
-.earned li.project-contributor .trophy::before {
+.earned li.special-medal:has(> .badge-open) > .badge-open { background: transparent; }
+.earned li.special-medal .trophy { isolation: isolate; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--pale) 68%, transparent)) drop-shadow(0 0 18px color-mix(in srgb, var(--metal) 76%, transparent)); }
+.earned li.special-medal .trophy::before {
   content: ""; position: absolute; z-index: 0; inset: -16px -22px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at 12% 22%, #fff 0 1.5px, transparent 2px), radial-gradient(circle at 86% 20%, var(--pale) 0 1.5px, transparent 2px), radial-gradient(circle at 88% 78%, #fff 0 1.2px, transparent 1.8px), radial-gradient(circle at 13% 78%, var(--pale) 0 1.3px, transparent 2px);
   filter: blur(0.5px); opacity: 0.8;
 }
-.earned li.project-contributor .trophy i { z-index: 2; }
-.earned li.project-contributor .trophy i::after {
+.earned li.special-medal .trophy i { z-index: 2; }
+.earned li.special-medal .trophy i::after {
   background: linear-gradient(112deg, transparent 40%, rgb(255 255 255 / 0.82) 48.5%, rgb(255 255 255 / 0.16) 52%, transparent 60%);
   background-size: 300% 100%; background-position: 150% 0; background-repeat: no-repeat;
-  animation: project-contributor-medal-shine 17.8s linear infinite;
+  animation: special-medal-shine 17.8s linear infinite;
 }
-@keyframes project-contributor-medal-shine {
+@keyframes special-medal-shine {
   0% { background-position: 150% 0; }
   15.730337%, 100% { background-position: -150% 0; }
 }

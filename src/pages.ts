@@ -421,10 +421,10 @@ const badgeTimes = (times?: number) =>
 	times ? html`<em class="times"><span class="sr">, ${number(times)} times</span><span aria-hidden="true">×${number(times)}</span></em>` : "";
 
 const profileAchievements = (badges: ReturnType<typeof userView>["badges"]) =>
-	html`<ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}${badge.id === "project-contributor" ? " project-contributor" : ""}"><button type="button" class="badge-open" aria-haspopup="dialog"><span class="trophy" aria-hidden="true"><i>${icon(badge.icon)}</i></span><span class="badge-name"><b>${badge.name}</b>${badgeTimes(badge.times)}</span><small>${badge.note}</small></button></li>`)}</ul>`;
+	html`<ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}${badge.id === "project-contributor" || badge.id === "sponsor" ? " special-medal" : ""}"><button type="button" class="badge-open" aria-haspopup="dialog"><span class="trophy" aria-hidden="true"><i>${icon(badge.icon)}</i></span><span class="badge-name"><b>${badge.name}</b>${badgeTimes(badge.times)}</span>${badge.id !== "project-contributor" && html`<small>${badge.note}</small>`}</button></li>`)}</ul>`;
 
 const achievements = (badges: ReturnType<typeof userView>["badges"]) =>
-	html`<ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}${badge.id === "project-contributor" ? " project-contributor" : ""}"><span class="trophy" aria-hidden="true"><i>${icon(badge.icon)}</i></span><span class="badge-name"><b>${badge.name}</b>${badgeTimes(badge.times)}</span><small>${badge.note}</small>${badge.next && html`<progress value="${badge.next.share}" max="1" aria-label="Progress to the next level"></progress>`}<small class="next">${levelText(badge)}</small></li>`)}</ul>`;
+	html`<ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}${badge.id === "project-contributor" || badge.id === "sponsor" ? " special-medal" : ""}"><span class="trophy" aria-hidden="true"><i>${icon(badge.icon)}</i></span><span class="badge-name"><b>${badge.name}</b>${badgeTimes(badge.times)}</span>${badge.id !== "project-contributor" && html`<small>${badge.note}</small>`}${badge.next && html`<progress value="${badge.next.share}" max="1" aria-label="Progress to the next level"></progress>`}<small class="next">${levelText(badge)}</small></li>`)}</ul>`;
 
 /** The README for someone's GitHub profile, to copy, with what they earned and their numbers beside it. */
 export async function readmePage(db: D1Database, login: string, segment: string): Promise<Page> {

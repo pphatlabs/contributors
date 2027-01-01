@@ -113,11 +113,11 @@ function profileOf(user) {
           badges.length > 0 && h("section", { class: "card" },
             h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
             h("ul", { class: "earned" }, badges.map((badge) =>
-              h("li", { class: `${badge.metal}${badge.id === "project-contributor" ? " project-contributor" : ""}` },
+              h("li", { class: `${badge.metal}${badge.id === "project-contributor" || badge.id === "sponsor" ? " special-medal" : ""}` },
                 h("button", { type: "button", class: "badge-open", "aria-haspopup": "dialog", onclick: () => openBadge(user, badge) },
                   h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
                   h("span", { class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
-                  h("small", {}, badge.note)))))),
+                  badge.id !== "project-contributor" && h("small", {}, badge.note)))))),
           h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
           rankChart(user.history),
           h("div", { class: "columns" },

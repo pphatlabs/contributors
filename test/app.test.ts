@@ -360,7 +360,10 @@ describe("project badges", () => {
 		expect(await roles()).toEqual({ pphatdev: "creator", bob: "contributor", cy: null });
 		expect((await get("/api/users/bob")).role).toBe("contributor");
 		expect((await get("/api/users/pphatdev")).project_contributor).toBe(true);
-		expect(await (await send("/users/pphatdev")).text()).toContain("<b>Project Contributor</b>");
+		const creatorProfile = await (await send("/users/pphatdev")).text();
+		expect(creatorProfile).toContain("<b>Project Contributor</b>");
+		expect(creatorProfile).toContain('class="gold special-medal"');
+		expect(creatorProfile).not.toContain("Code contributor");
 		expect((await get("/api/users/bob")).project_contributor).toBe(true);
 		expect(await (await send("/users/bob")).text()).toContain("<b>Project Contributor</b>");
 
@@ -1405,7 +1408,9 @@ describe("claiming a profile", () => {
 		expect((await act("award", cookie, { username: "@BOB", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
 		expect((await act("award", cookie, { username: "bob", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
 		expect(await awards()).toEqual(["sponsor"]);
-		expect(await (await send("/users/bob")).text()).toContain("<b>Sponsor</b>");
+		const sponsorProfile = await (await send("/users/bob")).text();
+		expect(sponsorProfile).toContain("<b>Sponsor</b>");
+		expect(sponsorProfile).toContain('class="rose special-medal"');
 		for (const fields of [{ username: "bob", award: "king" }, { username: "nobody", award: "sponsor" }, {}]) expect((await act("award", cookie, fields as Record<string, string>)).headers.get("Location")).toBe("/claim?problem=nobody");
 		expect((await act("award", cookie, { username: "bob", award: "sponsor", take: "1" }, "https://evil.example")).status).toBe(403);
 		expect((await act("award", cookie, { username: "bob", award: "sponsor", take: "1" })).headers.get("Location")).toBe("/claim?taken");
