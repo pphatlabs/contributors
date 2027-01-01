@@ -1494,7 +1494,7 @@ async function flowCard(user: UserDetail, theme: Theme): Promise<string> {
 	// Each stream covers the lower part of the one before it, so there is no gap between two.
 	const river = [-1, -0.42, 0.1, 0.58].map((share, i) => html`<path d="M${at(along(share, i * 1.7))}L${at(low)}Z" fill="url(#stream${i})"/>`);
 	const shine = [-0.7, -0.15, 0.36, 0.8].map((share, i) => html`<path d="M${at(along(share, i * 2.3 + 1))}" fill="none" stroke="${c.line}" stroke-opacity="${dark ? 0.28 : 0.55}" stroke-width="1.2"/>`);
-	// Light that the river carries along, more of it in the same time than once across. The lines are the same as those of the shine.
+	// Light that the river carries along, on the same lines as the shine. Two pieces on each, and as a round of the dashes is as long as the line, there is no jump.
 	const current = [-0.7, -0.15, 0.36, 0.8].map((share, i) => html`<path class="run" style="animation-duration:${[9, 7, 8, 10][i]}s;animation-delay:-${i * 1.3}s" d="M${at(along(share, i * 2.3 + 1))}" pathLength="100" fill="none" stroke="${c.line}" stroke-opacity="${dark ? 0.75 : 0.95}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="7 26.33 3 63.67"/>`);
 
 	const face = { x: 84, y: 82, r: 44 };
