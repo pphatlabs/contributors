@@ -49,7 +49,7 @@ interface Page {
 
 /** The same everywhere, as Google shows the domain instead when it isn't sure of the name. */
 const SITE_NAME = "TopContributor";
-const SITE_DESCRIPTION = "Track GitHub top contributors and top commits, ranked by contributions over 24 hours, 7 days, 1 month, 1 year and all time.";
+export const SITE_DESCRIPTION = "Track GitHub top contributors and top commits, ranked by contributions over 24 hours, 7 days, 1 month, 1 year and all time.";
 const KEYWORDS = [
 	"top contributors",
 	"topcontributor",
@@ -309,11 +309,12 @@ ${FAQ.map(({ question, answer }) => `- **${question}** ${answer}`).join("\n")}
 
 ## Pages
 
+- [Full description](${origin}/llms-full.txt): every feature, the ids of all cards and achievements, and every field of the API, as Markdown.
 - [Leaderboard](${origin}/): everyone, by contributions in the past 7 days. Add \`?period=\` with ${periods}, \`country=\` with a two-letter ISO code such as \`KH\`, \`q=\` to search by username or name, and \`page=\` (${PAGE_SIZE} users per page). Profiles are at \`${origin}/users/{username}\` and their README studio is at \`${origin}/users/{username}/readme\`.
 - [FAQ](${origin}${FAQ_PAGE.path}): how people are counted and ranked.
 ${years.length ? `- [${years[0]} winners by country](${origin}${winnersPath(years[0]!)}): who ended the year in the top 3 of their country, and who was #1 at the end of each month. Other years: ${years.slice(1).map((year) => `\`${winnersPath(year)}\``).join(", ") || "none yet"}.\n` : ""}${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top 10 contributors of the past 7 days, counted down as an AMP story.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week, from the complete 7-day ranks saved on Mondays.
 - [Weekly email](${origin}${SUBSCRIBE_PAGE.path}): the same top 10, by email every Monday.
-- [Claim a profile](${origin}/claim): sign in with GitHub (no scopes requested) to show that a profile is yours, get your own rank by email, or leave the leaderboard.
+- [Claim a profile](${origin}/claim): sign in with GitHub (no scopes requested) to show that a profile is yours. Its owner can then choose a border, show, hide and order achievements, order the cards of the profile, get their own rank by email, or leave the leaderboard.
 - [Privacy policy](${origin}${PRIVACY_PAGE.path}): what the site stores about listed profiles, claimed accounts, subscribers and visitors, and how to have it deleted.
 - [Sitemap](${origin}/sitemap.xml): every country and up to 49,000 users, with \`lastmod\` dates. A user's page is \`${origin}/users/{username}\`.
 

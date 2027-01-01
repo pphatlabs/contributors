@@ -11,6 +11,7 @@ import { accountOf, claimOf, comeBack, devSignIn, finishSignIn, forgetSessions, 
 import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
+import { llmsFull } from "./llms-full";
 import { saveRanks, winnerYears, winnersOf } from "./history";
 import { siteIcon } from "./icon";
 import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, readmePage, send, sitemap, userPage, winnersPage } from "./pages";
@@ -303,6 +304,7 @@ app.get("/llms.txt", async (c) => {
 		...(modified && { "Last-Modified": new Date(modified).toUTCString() }),
 	});
 });
+app.get("/llms-full.txt", (c) => c.text(llmsFull(originOf(c.req.url)), 200, { "Cache-Control": "public, max-age=3600" }));
 app.get("/robots.txt", (c) =>
 	c.text(
 		c.env.PREVIEW ? "User-agent: *\nAllow: /\n" : `User-agent: *\nAllow: /\n\nSitemap: ${originOf(c.req.url)}/sitemap.xml\n`,

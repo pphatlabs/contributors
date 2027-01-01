@@ -150,6 +150,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/card.ts`: the picture that a shared link to a profile shows.
 - `src/story.ts`: the Web Story at `/stories/top-contributors`, the week's top 10 counted down, for Google. `scripts/story.html` draws its pictures and says how.
 - `public/faq.js`: the FAQ at `/faq`. Its questions are in `public/shared.js`. `/llms.txt`, which tells AI assistants about the site, repeats them, so a change to how counting works needs a change there.
+- `src/llms-full.ts`: `/llms-full.txt`, which tells AI assistants about every feature and the whole API. A new feature, or a new field in the API, needs a line there.
 - `public/mail.js`: the pages at `/subscribe`, `/unsubscribe` and `/privacy`.
 - `public/`: the pages. Plain JavaScript modules, no build step. Their types are in JSDoc comments, and `tsconfig.public.json` checks them.
 - Visits are counted by Cloudflare Web Analytics, set up in the Cloudflare dashboard for `topcontributor.dev`. Cloudflare adds its script to each page, so it isn't in the code. The Content-Security-Policy in `public/_headers` allows `static.cloudflareinsights.com`, and it reports to the site's own `/cdn-cgi/rum`. A rule there leaves out `/stories/*`: an added script would make the Web Story invalid AMP. Previews aren't counted. The privacy policy (`PRIVACY` in `public/shared.js`) says what it records.
