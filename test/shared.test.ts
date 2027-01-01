@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import zones from "../public/new-year/zones.json";
-import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
+import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, isCardRow, levelText, listPath, longestStreak, markdownView, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -18,6 +18,20 @@ describe("what the Worker and the browser share", () => {
 		expect(currentStreak([])).toBe(0);
 		expect(longestStreak([1, 1, 0, 1, 1, 1, 0])).toBe(3);
 		expect(longestStreak([])).toBe(0);
+	});
+
+	it("gives claimed profiles a badge", () => {
+		const user = { login: "ann", claimed: true, awards: [], periods: [], years: {}, best_streak: 0, country: null, country_places: [], finishes: NO_FINISHES } as unknown as Parameters<typeof badgesOf>[0];
+		const badge = badgesOf(user).find(({ id }) => id === "claimed");
+		expect(badge).toEqual({ id: "claimed", label: "Claimed profile", icon: "star", metal: "violet", name: "Claimed profile", note: "Claimed with GitHub" });
+		expect(levelText(badge!)).toBe("Claimed");
+		expect(badgeDetail(user, badge!)).toEqual({
+			tier: "Claimed",
+			summary: "@ann claimed this profile with GitHub.",
+			unlocked: { lead: "Profile claimed", note: "Claimed with GitHub" },
+			history: [{ label: "Profile claimed", note: "Confirmed by signing in with GitHub", done: true }],
+		});
+		expect(badgesOf({ ...user, claimed: false }).some(({ id }) => id === "claimed")).toBe(false);
 	});
 
 	it("gives badges for what the numbers reach", () => {
