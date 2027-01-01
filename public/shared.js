@@ -2,7 +2,7 @@
  * What the Worker (src/pages.ts) and the scripts here both need, so that a page says the same before and
  * after they draw it. It runs in both, so nothing in it may touch the document or the Worker's own things.
  *
- * @import { Account, Award, Days, MailProblem, Period, RankDay, Role, UserDetail, UserList } from "../src/api"
+ * @import { Account, Award, Days, MailProblem, Period, RankDay, Role, UserDetail, UserList, Winner, Winners } from "../src/api"
  */
 
 export const SITE = "GitHub Top Contributors & Top Commits Leaderboard";
@@ -1113,6 +1113,55 @@ export const FAQ = [
     link: { text: "Read about the API", href: `${REPO_URL}#api` },
   },
 ];
+
+/** @param {string} year */
+export const winnersPath = (year) => `/winners/${year}`;
+
+/**
+ * Who was first in the most months, if anyone was more than once. Several people when they tied.
+ * @param {Winners["countries"][number]["months"]} months
+ */
+function mostMonths(months) {
+  /** @type {Map<string, { winner: Winner, months: string[] }>} */
+  const tally = new Map();
+  for (const { month, winners } of months) {
+    for (const winner of winners) {
+      const one = tally.get(winner.login) ?? { winner, months: [] };
+      // Not "Sept", as en-GB has it.
+      one.months.push(day(`${month}-01`, { month: "long" }).slice(0, 3));
+      tally.set(winner.login, one);
+    }
+  }
+  const most = Math.max(0, ...[...tally.values()].map((one) => one.months.length));
+  return most > 1 ? [...tally.values()].filter((one) => one.months.length === most) : [];
+}
+
+/**
+ * What the winners page says, for src/pages.ts and public/winners.js.
+ * @param {Winners} winners
+ */
+export function winnersView({ year, years, countries }) {
+  const over = countries.some(({ podium }) => podium.length > 0);
+  return {
+    title: `${year} Top GitHub Contributors by Country · Yearly & Monthly Winners`,
+    description: `Who ended ${year} as the top GitHub contributors of ${and.format(countries.map(({ country }) => countryName(country)))}, and who was #1 at the end of each month.`,
+    path: winnersPath(year),
+    heading: `${year} winners`,
+    em: "by country.",
+    subtitle: over
+      ? `The top 3 of each country when ${year} ended, and its #1 of each month. A country counts once at least 5 people there contributed in that month or year.`
+      : `The #1 of each country at the end of each month of ${year} so far. The top 3 of the year follow when it ends.`,
+    countries: countries.map(({ country, podium, months }) => ({
+      country,
+      name: countryName(country),
+      podium: podium.map((winner) => ({ ...winner, metal: MEDALS[winner.rank - 1] })),
+      months: months.map(({ month, winners }) => ({ month, name: day(`${month}-01`, { month: "long" }), winners })),
+      most: mostMonths(months),
+    })),
+    /** Other years, newest first. */
+    others: years.filter((other) => other !== year),
+  };
+}
 
 export const SUBSCRIBE_PAGE = {
   path: "/subscribe",

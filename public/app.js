@@ -4,6 +4,7 @@ import { faq } from "./faq.js";
 import { leaderboard } from "./leaderboard.js";
 import { mail, privacy } from "./mail.js";
 import { profile, readmePage } from "./profile.js";
+import { winners } from "./winners.js";
 import { FAQ_PAGE, NEW_YEAR, PRIVACY_PAGE, ROBOTS, SITE, userPath } from "./shared.js";
 
 /** @import { Go, OpenAdd, Page } from "./dom.js" */
@@ -25,6 +26,7 @@ async function render() {
   try {
     if (user) page = await (user[2] ? readmePage : profile)(user[1], openAdd);
     else if (pathname === "/") page = await leaderboard(new URLSearchParams(location.search), { go, openAdd });
+    else if (/^\/winners\/\d{4}\/?$/.test(pathname)) page = await winners(pathname.split("/")[2]);
     else if (pathname.replace(/\/$/, "") === FAQ_PAGE.path) page = faq();
     else if (pathname === "/claim") page = await claim(new URLSearchParams(location.search));
     else if (pathname.replace(/\/$/, "") === PRIVACY_PAGE.path) page = privacy();
@@ -144,7 +146,7 @@ document.addEventListener("click", (event) => {
     return;
   }
   const link = /** @type {HTMLAnchorElement | null} */ (target.closest("a[href]"));
-  if (!link || link.hasAttribute("data-more") || link.pathname === "/stories" || link.pathname.startsWith("/stories/") || link.pathname.startsWith("/auth/") || link.pathname === "/rss.xml" || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (!link || link.hasAttribute("data-more") || link.pathname === "/stories" || link.pathname.replace(/\/$/, "") === "/winners" || link.pathname.startsWith("/stories/") || link.pathname.startsWith("/auth/") || link.pathname === "/rss.xml" || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   if (link.hasAttribute("data-back") && history.state?.fromList) return history.back();
   go(link.href, { top: !link.hasAttribute("data-stay") });

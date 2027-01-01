@@ -1,4 +1,5 @@
-import type { CountryPlace, Days, Finishes, RankDay } from "./api";
+import { countryName } from "../public/shared.js";
+import type { CountryPlace, Days, Finishes, RankDay, Winners } from "./api";
 
 /** Ties share a rank, as they do in the lists. ?2 holds [github_id, country, c_24h, c_7d, c_1m, c_1y, c_total] for each user. */
 const SAVE = `INSERT INTO rank_history (github_id, day, country, r_24h, r_7d, r_1m, r_1y, r_total, c_24h, c_7d, c_1m, c_1y, c_total)
@@ -142,4 +143,48 @@ export async function placesOf(db: D1Database, githubId: number, country: string
 		console.error(JSON.stringify({ message: "country places not read", error: String(error) }));
 		return [];
 	}
+}
+
+/** Places of people who are still in that country, as placesOf has them. */
+const SHOWN = "FROM country_places p JOIN users u ON u.github_id = p.github_id AND u.country = p.country";
+
+/** The years with winners on the winners page, newest first. */
+export async function winnerYears(db: D1Database) {
+	const { results } = await db.prepare(`SELECT DISTINCT substr(p.period, 1, 4) AS year ${SHOWN} ORDER BY year DESC`).all<{ year: string }>();
+	return results.map((row) => row.year);
+}
+
+/**
+ * Who ended `year` in the top 3 of their country, and who was first at the end of each month of it. Null if
+ * nobody did, or the year isn't a year. Countries by name, as on the leaderboard's strip.
+ */
+export async function winnersOf(db: D1Database, year: string): Promise<Winners | null> {
+	if (!/^\d{4}$/.test(year)) return null;
+	const [{ results: rows }, years] = await Promise.all([
+		db
+			.prepare(`SELECT p.period, p.country, p.rank, u.login, u.name, u.avatar_url, u.years ->> ?2 AS count, c.github_id IS NOT NULL AS claimed ${SHOWN}
+				LEFT JOIN claims c ON c.github_id = p.github_id
+				WHERE (p.period = ?1 OR (p.period LIKE ?1 || '-%' AND p.rank = 1)) ORDER BY p.period, p.rank, u.login COLLATE NOCASE`)
+			.bind(year, `$."${year}"`)
+			.all<{ period: string; country: string; rank: number; login: string; name: string | null; avatar_url: string; count: number | null; claimed: number }>(),
+		winnerYears(db),
+	]);
+	if (!rows.length) return null;
+	const byCountry = Map.groupBy(rows, (row) => row.country);
+	const person = ({ login, name, avatar_url, country, rank, claimed }: (typeof rows)[number]) => ({ login, name, avatar_url, country, rank, claimed: !!claimed });
+	return {
+		year,
+		years,
+		countries: [...byCountry.keys()]
+			.sort((a, b) => countryName(a).localeCompare(countryName(b), "en"))
+			.map((country) => {
+				const here = byCountry.get(country)!;
+				const months = Map.groupBy(here.filter((row) => row.period !== year), (row) => row.period);
+				return {
+					country,
+					podium: here.filter((row) => row.period === year).map((row) => ({ ...person(row), count: row.count ?? 0 })),
+					months: [...months].map(([month, winners]) => ({ month, winners: winners.map(person) })),
+				};
+			}),
+	};
 }
