@@ -34,15 +34,15 @@ describe("what the Worker and the browser share", () => {
 		expect(badgesOf({ ...user, claimed: false }).some(({ id }) => id === "claimed")).toBe(false);
 	});
 
-	it("earns Project Contributor from GitHub's project contributors list", () => {
+	it("earns the Contributor badge from GitHub's project contributors list", () => {
 		const user = { login: "ann", project_contributor: true, awards: [], periods: [], years: {}, best_streak: 0, country: null, country_places: [], finishes: NO_FINISHES } as unknown as Parameters<typeof badgesOf>[0];
 		const badge = badgesOf(user).find(({ id }) => id === "project-contributor")!;
-		expect(badge).toMatchObject({ label: "Project Contributor", icon: "commit", metal: "gold", note: "Code contributor" });
+		expect(badge).toMatchObject({ label: "Contributor", icon: "commit", metal: "gold", note: "Code Contribute" });
 		expect(badgeDetail(user, badge)).toEqual({
 			tier: "Project",
 			summary: "GitHub lists @ann as a contributor to TopContributor.",
 			unlocked: { lead: "Project contribution", note: "GitHub contributors for pphatlabs/contributors" },
-			history: [{ label: "Project Contributor", note: "Code contributor", done: true }],
+			history: [{ label: "Contributor", note: "Code Contribute", done: true }],
 		});
 		expect(badgesOf({ ...user, project_contributor: false }).some(({ id }) => id === "project-contributor")).toBe(false);
 		expect(medalCount([badge, { id: "top-24h", metal: "gold" }])).toBe("1 gold");
@@ -173,7 +173,7 @@ describe("what the Worker and the browser share", () => {
 			tier: "Project",
 			summary: "GitHub lists @pphatdev as a contributor to TopContributor.",
 			unlocked: { lead: "Project contribution", note: "GitHub contributors for pphatlabs/contributors" },
-			history: [{ label: "Project Contributor", note: "Code contributor", done: true }],
+			history: [{ label: "Contributor", note: "Code Contribute", done: true }],
 		});
 	});
 

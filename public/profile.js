@@ -117,7 +117,7 @@ function profileOf(user) {
                 h("button", { type: "button", class: "badge-open", "aria-haspopup": "dialog", onclick: () => openBadge(user, badge) },
                   h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
                   h("span", { class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
-                  badge.id !== "project-contributor" && h("small", {}, badge.note)))))),
+                  h("small", {}, badge.note)))))),
           h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
           rankChart(user.history),
           h("div", { class: "columns" },
