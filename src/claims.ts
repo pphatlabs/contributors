@@ -1,4 +1,4 @@
-import type { Account, Award, MailProblem } from "./api";
+import type { Account, Award, BadgeChoice, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
 import { addUser, Banned, CREATOR, findUser, Removed, standingOf } from "./users";
@@ -145,6 +145,22 @@ export async function setProfileBorder(db: D1Database, { github_id }: Session, b
 		.bind(borderYear, github_id, borderYear, borderYear, borderYear)
 		.first<{ github_id: number }>();
 	return Boolean(saved);
+}
+
+/** Saves which badges the claimed user shows, and their order. `order` has all that they have now, by id. */
+export async function setBadges(db: D1Database, { github_id }: Session, order: string[], shown: string[]): Promise<boolean> {
+	const valid = order.length > 0 && order.length <= 40 && new Set(order).size === order.length && order.every((id) => /^[a-z\d-]{1,40}$/.test(id));
+	const claim = valid && (await db.prepare("SELECT badges FROM claims WHERE github_id = ?").bind(github_id).first<{ badges: string | null }>());
+	if (!claim) return false;
+	const before: BadgeChoice = claim.badges ? JSON.parse(claim.badges) : { order: [], hidden: [] };
+	// Some badges come and go, like the rank in the country. What was chosen for those stays.
+	const gone = (id: string) => !order.includes(id);
+	const choice: BadgeChoice = {
+		order: [...order, ...before.order.filter(gone)].slice(0, 40),
+		hidden: [...order.filter((id) => !shown.includes(id)), ...before.hidden.filter(gone)].slice(0, 40),
+	};
+	await db.prepare("UPDATE claims SET badges = ? WHERE github_id = ?").bind(JSON.stringify(choice), github_id).run();
+	return true;
 }
 
 /** Takes someone off the leaderboard for good, with their history. They stay signed in, so that they can undo it. */

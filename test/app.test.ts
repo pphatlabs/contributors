@@ -1521,6 +1521,32 @@ describe("claiming a profile", () => {
 		}
 	});
 
+	it("lets an owner hide achievements and order them, and keeps both", async () => {
+		await env.DB.prepare("UPDATE users SET contributor = 1, best_streak = 120 WHERE github_id = 1").run();
+		const { cookie } = await signIn(ann);
+		const names = async (path = "/users/ann", Cookie = "") => [...(await (await send(path, { headers: { Cookie } })).text()).matchAll(/<b>(Contributor|Claimed profile|100-day streak)<\/b>/g)].map(([, name]) => name);
+		const save = (badge: string[], show: string[], Cookie = cookie) =>
+			send("/claim/badges", { method: "POST", redirect: "manual", headers: { Cookie, Origin: "https://example.com" }, body: new URLSearchParams([...badge.map((id) => ["badge", id]), ...show.map((id) => ["show", id])]) });
+		expect(await names()).toEqual(["Contributor", "Claimed profile", "100-day streak"]);
+
+		expect((await save(["streak", "claimed", "project-contributor"], ["streak", "project-contributor"])).headers.get("Location")).toBe("/claim?badges");
+		expect(await names()).toEqual(["100-day streak", "Contributor"]);
+		// Its owner still has all of them to choose from. Everyone's README cards follow.
+		expect(await names("/users/ann?tab=manage", cookie)).toEqual(["100-day streak", "Claimed profile", "Contributor"]);
+		expect(await (await send("/users/ann/readme")).text()).not.toContain("<b>Claimed profile</b>");
+		expect(await (await send("/users/ann/cards/claimed.svg")).text()).toContain("Claimed profile");
+
+		// The streak isn't among them for now, but comes back as it was.
+		await save(["claimed", "project-contributor", "streak"], ["claimed", "project-contributor"]);
+		await save(["project-contributor", "claimed"], ["project-contributor", "claimed"]);
+		expect(await names()).toEqual(["Contributor", "Claimed profile"]);
+
+		// Nothing that isn't a list of ids, and nobody without a claimed profile.
+		for (const ids of [[], ["streak", "streak"], ["<b>"], Array.from({ length: 41 }, (_, i) => `b${i}`)]) expect((await save(ids, ids)).headers.get("Location")).toBe("/claim?problem=badges");
+		expect((await save(["streak"], ["streak"], "")).headers.get("Location")).toBe("/claim");
+		expect(await names()).toEqual(["Contributor", "Claimed profile"]);
+	});
+
 	it("keeps no secrets that would let someone in", async () => {
 		const { cookie } = await signIn(ann);
 		const { results } = await env.DB.prepare("SELECT * FROM sessions").all();
@@ -1576,7 +1602,7 @@ describe("claiming a profile", () => {
 		const creatorPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
 		expect(creatorPage).toContain("<h1>maker</h1>");
 		expect(creatorPage).toContain("Give a badge");
-		expect(creatorPage).toContain('<section class="award">');
+		expect(creatorPage).toContain('<section class="stacked award">');
 		expect(creatorPage).toContain('<button class="btn outline">Give</button>');
 		expect(creatorPage).not.toContain('<option value="project-contributor">');
 		expect((await act("award", cookie, { username: "@BOB", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
