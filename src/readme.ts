@@ -1494,6 +1494,8 @@ async function flowCard(user: UserDetail, theme: Theme): Promise<string> {
 	// Each stream covers the lower part of the one before it, so there is no gap between two.
 	const river = [-1, -0.42, 0.1, 0.58].map((share, i) => html`<path d="M${at(along(share, i * 1.7))}L${at(low)}Z" fill="url(#stream${i})"/>`);
 	const shine = [-0.7, -0.15, 0.36, 0.8].map((share, i) => html`<path d="M${at(along(share, i * 2.3 + 1))}" fill="none" stroke="${c.line}" stroke-opacity="${dark ? 0.28 : 0.55}" stroke-width="1.2"/>`);
+	// Light that the river carries along, more of it in the same time than once across. The lines are the same as those of the shine.
+	const current = [-0.7, -0.15, 0.36, 0.8].map((share, i) => html`<path class="run" style="animation-duration:${[9, 7, 8, 10][i]}s;animation-delay:-${i * 1.3}s" d="M${at(along(share, i * 2.3 + 1))}" pathLength="100" fill="none" stroke="${c.line}" stroke-opacity="${dark ? 0.75 : 0.95}" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="7 26.33 3 63.67"/>`);
 
 	const face = { x: 84, y: 82, r: 44 };
 	// It widens on its way down, and ends in the middle of the river.
@@ -1534,13 +1536,20 @@ async function flowCard(user: UserDetail, theme: Theme): Promise<string> {
 		? best.map((badge, i) => {
 			const [x, y] = [right - 14 - (best.length - 1 - i) * apart, 303 + 3 * Math.sin(i * 1.1)];
 			const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
-			return html`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13.5" fill="${metal}"/><path d="M${(x - 9).toFixed(1)} ${(y - 3).toFixed(1)}a9.5 9.5 0 0 1 6-6" fill="none" stroke="${pale}" stroke-width="2" stroke-linecap="round"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 6.6).toFixed(1)), Number((y - 6.6).toFixed(1)), 0.55, deep)}`;
+			return html`<g class="drop" style="animation-delay:-${((i * 0.55) % 3.5).toFixed(2)}s"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13.5" fill="${metal}"/><path d="M${(x - 9).toFixed(1)} ${(y - 3).toFixed(1)}a9.5 9.5 0 0 1 6-6" fill="none" stroke="${pale}" stroke-width="2" stroke-linecap="round"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 6.6).toFixed(1)), Number((y - 6.6).toFixed(1)), 0.55, deep)}</g>`;
 		})
 		: small(right, 313, "No achievements yet", c.muted, "end");
 	const brand = html`${sign(ICONS.code!, right - 121, 326, 0.7, c.accent)}<text x="${right}" y="339" font-size="13" font-weight="600" text-anchor="end" fill="${c.text}">TopContributor</text>`;
 
+	// The river runs on without an end, and the drops float on waves. Its shape stays, as it says how much each week had.
+	const motion = `.run { opacity: 0; }
+.run { animation: run 8s linear infinite; } .drop { animation: drop 3.5s ease-in-out infinite; }
+@keyframes run { from { opacity: 1; stroke-dashoffset: 100; } to { opacity: 1; stroke-dashoffset: 0; } }
+@keyframes drop { 25% { transform: translateY(-3px); } 75% { transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
+
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year${most > 0 ? `, ${number(most)} in the best week` : ""}, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></linearGradient>${c.streams.map(([from, to], i) => html`<linearGradient id="stream${i}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${width}" y2="0"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`)}<linearGradient id="source" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="220"><stop stop-color="${c.streams[3]![0]}"/><stop offset="1" stop-color="${c.streams[0]![0]}"/></linearGradient><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="about"><rect x="150" y="98" width="450" height="46"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="28"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#bg)"/>${source}${river}${shine}</g>${person}${world}${crest}${calendar}${numbers}${drops}${brand}</svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } ${motion}`)}</style><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></linearGradient>${c.streams.map(([from, to], i) => html`<linearGradient id="stream${i}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${width}" y2="0"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`)}<linearGradient id="source" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="220"><stop stop-color="${c.streams[3]![0]}"/><stop offset="1" stop-color="${c.streams[0]![0]}"/></linearGradient><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath><clipPath id="about"><rect x="150" y="98" width="450" height="46"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="28"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#bg)"/>${source}${river}${shine}${current}</g>${person}${world}${crest}${calendar}${numbers}${drops}${brand}</svg>`);
 }
 
 /** The big card as an isometric city: a building for each week of the past year, and a tree for each one without contributions. */
