@@ -2157,6 +2157,10 @@ describe("badges for READMEs", () => {
 		expect(loud).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(loud).not.toBe(await (await send("/users/ann/cards/neubrutalism.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/neubrutalism.svg")).text()).toContain(">Active days</text>");
+		// The sticker turns, but not its text, and the button with the name of the site is pressed.
+		expect(loud).toContain('<polygon class="spin"');
+		expect(loud).toMatch(/<g class="press"[^>]*>(?:(?!<\/g>).)*>TopContributor<\/text><\/g>/);
+		expect(loud).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		// The mosaic has a shape where there is no achievement.
 		const mosaic = await (await send("/users/ann/cards/blocks.svg?theme=light")).text();
 		expect(mosaic).toContain('width="860" height="360"');

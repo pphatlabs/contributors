@@ -624,7 +624,11 @@ async function neubrutalismCard(user: UserDetail, theme: Theme): Promise<string>
 	const photo = await photoOf(user.avatar_url);
 	const [left, right] = [28, 818];
 
-	const block = (x: number, y: number, w: number, h: number, fill: string, shadow = 6) => html`<rect x="${x + shadow}" y="${y + shadow}" width="${w}" height="${h}" fill="${c.shade}" stroke="${c.shade}" stroke-width="3"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${ink}" stroke-width="3"/>`;
+	const shadowOf = (x: number, y: number, w: number, h: number, shadow: number) => html`<rect x="${x + shadow}" y="${y + shadow}" width="${w}" height="${h}" fill="${c.shade}" stroke="${c.shade}" stroke-width="3"/>`;
+	const topOf = (x: number, y: number, w: number, h: number, fill: string) => html`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${ink}" stroke-width="3"/>`;
+	const block = (x: number, y: number, w: number, h: number, fill: string) => html`${shadowOf(x, y, w, h, 6)}${topOf(x, y, w, h, fill)}`;
+	/** A small block that is pressed onto its shadow after some seconds, with what is on it. */
+	const button = (x: number, y: number, w: number, h: number, fill: string, after: number, inside: unknown) => html`${shadowOf(x, y, w, h, 4)}<g class="press" style="animation-delay:${after.toFixed(2)}s">${topOf(x, y, w, h, fill)}${inside}</g>`;
 	/** The value gets smaller if it is too long for the narrowest block. */
 	const fact = (x: number, y: number, label: string, value: string, note: string, size: number) => html`<g fill="${ink}"><text x="${x + 14}" y="${y + 25}" font-size="13" font-weight="700">${label}</text><text x="${x + 14}" y="${y + 33 + size}" font-size="${Math.min(size, Math.floor(230 / value.length))}" font-weight="900" letter-spacing="-0.5">${value}</text><text x="${x + 14}" y="${y + 54 + size}" font-size="13" font-weight="600">${note}</text></g>`;
 
@@ -645,7 +649,7 @@ async function neubrutalismCard(user: UserDetail, theme: Theme): Promise<string>
 		return `${(618 + r * Math.cos(angle)).toFixed(1)},${(42 + r * Math.sin(angle)).toFixed(1)}`;
 	}).join(" ");
 	// A rank without contributions is the last one, which says nothing.
-	const sticker = year.count > 0 && html`<g transform="rotate(10 618 42)" text-anchor="middle" fill="${ink}"><polygon points="${burst}" fill="${paper}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/><text x="618" y="39" font-size="9.5" font-weight="800">TOP</text><text x="618" y="53" font-size="14" font-weight="900">${shareOf(year.rank, user.tracked).slice(4)}</text></g>`;
+	const sticker = year.count > 0 && html`<g transform="rotate(10 618 42)" text-anchor="middle" fill="${ink}"><polygon class="spin" points="${burst}" fill="${paper}" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/><text x="618" y="39" font-size="9.5" font-weight="800">TOP</text><text x="618" y="53" font-size="14" font-weight="900">${shareOf(year.rank, user.tracked).slice(4)}</text></g>`;
 	const ranks = html`${block(first, 28, 166, side, yellow)}${fact(first, 28, "Worldwide", `#${number(year.rank)}`, `of ${number(user.tracked)}`, 42)}${block(second, 28, 166, side, blue)}${
 		place && user.country_rank ? fact(second, 28, clip(place, 18), `#${number(user.country_rank)}`, `of ${number(user.country_tracked)}`, 42) : fact(second, 28, "Active days", number(active), "in the past year", 42)
 	}${sticker}`;
@@ -658,16 +662,24 @@ async function neubrutalismCard(user: UserDetail, theme: Theme): Promise<string>
 	const bars = months.map(({ label, count }, i) => {
 		const x = chart.x + 14 + i * step;
 		const high = count > 0 ? Math.max(4, (count / most) * 44) : 0;
-		return html`${high > 0 && html`<rect x="${(x + 3).toFixed(1)}" y="${(chart.low - high).toFixed(1)}" width="${(step - 6).toFixed(1)}" height="${high.toFixed(1)}" fill="${i === top ? pink : blue}" stroke="${ink}" stroke-width="2"/>`}<text x="${(x + step / 2).toFixed(1)}" y="262" font-size="11.5" font-weight="600" text-anchor="middle">${label}</text>`;
+		return html`${high > 0 && html`<rect class="bar" style="animation-delay:${(0.4 + i * 0.1).toFixed(1)}s" x="${(x + 3).toFixed(1)}" y="${(chart.low - high).toFixed(1)}" width="${(step - 6).toFixed(1)}" height="${high.toFixed(1)}" fill="${i === top ? pink : blue}" stroke="${ink}" stroke-width="2"/>`}<text x="${(x + step / 2).toFixed(1)}" y="262" font-size="11.5" font-weight="600" text-anchor="middle">${label}</text>`;
 	});
 	const middle = html`${block(left, chart.y, 190, 102, green)}${fact(left, chart.y, "Past year", number(year.count), `${number(total.count)} in total`, 34)}${block(chart.x, chart.y, chart.w, 102, paper)}<g fill="${ink}"><text x="${chart.x + 14}" y="193" font-size="13" font-weight="700">By month</text>${top >= 0 && html`<text x="${chart.x + chart.w - 14}" y="193" font-size="13" font-weight="600" text-anchor="end">Best: ${number(most)}</text>`}${bars}<rect x="${chart.x + 14}" y="${chart.low - 1}" width="${chart.w - 28}" height="3"/></g>${block(second, chart.y, 166, 102, orange)}${fact(second, chart.y, "Current streak", plural(streak, "day"), `Best: ${number(longestStreak(counts))}`, 34)}`;
 
 	const best = bestOf(badges, badges.length);
-	const chips = best.map((badge, i) => html`${block(left + i * 43, 294, 32, 32, (METALS[badge.metal] ?? METALS.bronze!)[0], 4)}${sign(ICONS[badge.icon] ?? ICONS.star!, left + i * 43 + 7, 301, 0.75, ink)}`);
-	const foot = html`${chips}<text x="${left + (best.length && best.length * 43 + 6)}" y="315" font-size="13" font-weight="700" fill="${c.text}">${[best.length > 0 && plural(best.length, "achievement"), best.length < 8 && plural(user.followers, "follower")].filter(Boolean).join(" · ")}</text>${block(second, 294, 166, 32, paper, 4)}${sign(ICONS.code!, second + 17, 301, 0.75, ink)}<text x="${second + 42}" y="315" font-size="13.5" font-weight="800" fill="${ink}">TopContributor</text>`;
+	const chips = best.map((badge, i) => button(left + i * 43, 294, 32, 32, (METALS[badge.metal] ?? METALS.bronze!)[0], 2.6 + i * 0.16, sign(ICONS[badge.icon] ?? ICONS.star!, left + i * 43 + 7, 301, 0.75, ink)));
+	const foot = html`${chips}<text x="${left + (best.length && best.length * 43 + 6)}" y="315" font-size="13" font-weight="700" fill="${c.text}">${[best.length > 0 && plural(best.length, "achievement"), best.length < 8 && plural(user.followers, "follower")].filter(Boolean).join(" · ")}</text>${button(second, 294, 166, 32, paper, 4.6, html`${sign(ICONS.code!, second + 17, 301, 0.75, ink)}<text x="${second + 42}" y="315" font-size="13.5" font-weight="800" fill="${ink}">TopContributor</text>`)}`;
+
+	// The sticker turns behind its text, the months jump, and the buttons are pressed one after another.
+	const motion = `.spin { transform-origin: 618px 42px; } .bar { transform-box: fill-box; transform-origin: center bottom; }
+.spin { animation: spin 14s linear infinite; } .bar { animation: bar 7s ease-in-out infinite; } .press { animation: press 7s ease-out infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes bar { 3% { transform: scaleY(0.6); } 6% { transform: scaleY(1.1); } 9% { transform: scaleY(1); } }
+@keyframes press { 2% { transform: translate(4px, 4px); } 4% { transform: translate(4px, 4px); } 7% { transform: translate(0, 0); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
 
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.4" fill="${c.text}" fill-opacity="${c.dot}"/></pattern></defs><rect x="10" y="10" width="850" height="350" fill="${c.shade}"/><rect x="2" y="2" width="846" height="346" fill="${c.bg}"/><rect x="2" y="2" width="846" height="346" fill="url(#dots)" stroke="${ink}" stroke-width="4"/>${portrait}${person}${ranks}${middle}${foot}</svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } ${motion}`)}</style><defs><pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.4" fill="${c.text}" fill-opacity="${c.dot}"/></pattern></defs><rect x="10" y="10" width="850" height="350" fill="${c.shade}"/><rect x="2" y="2" width="846" height="346" fill="${c.bg}"/><rect x="2" y="2" width="846" height="346" fill="url(#dots)" stroke="${ink}" stroke-width="4"/>${portrait}${person}${ranks}${middle}${foot}</svg>`);
 }
 
 /** The big card as a mosaic of bright blocks, edge to edge. Only the blocks with the name and the bio change with the theme. */
