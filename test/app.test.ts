@@ -2270,6 +2270,11 @@ describe("badges for READMEs", () => {
 		expect(pixel).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(pixel).not.toBe(await (await send("/users/ann/cards/pixel.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/pixel.svg")).text()).toContain(">Active days</text>");
+		// The hero jumps and the clouds drift, in steps as in an old game.
+		expect(pixel).toContain('<g class="hero">');
+		expect(pixel.match(/<g class="cloud">/g)).toHaveLength(3);
+		expect([...pixel.matchAll(/animation: \w+ [\d.]+s ([\w-]+) infinite/g)].every(([, timing]) => timing === "step-end")).toBe(true);
+		expect(pixel).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 	});
 
 	it("draws the diagram design", async () => {
