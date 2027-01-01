@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	ALL_PERIODS, avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimPath, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
+	ALL_PERIODS, avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimPath, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, manageView, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, tabPath, userPath,
 	userView, winnersPath, winnersView,
 } from "../public/shared.js";
 import type { MarkdownNode, ProfileCard } from "../public/shared.js";
@@ -228,11 +228,10 @@ export function privacyPage(): Page {
 	};
 }
 
-/** Claiming a profile, and then managing it. `path` is where the scripts ask for the account. */
+/** Claiming a profile. Its owner gets the Manage tab of userPage instead. `path` is where the scripts ask for the account. */
 export function claimPage(account: Account, params: URLSearchParams, path = "/claim"): Page {
 	const { title, heading, text, error, notice, who, signIn } = claimView(account, params);
 	const { user, profile } = account;
-	const signOut = html`<form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form>`;
 	return {
 		status: 200,
 		title,
@@ -242,9 +241,7 @@ export function claimPage(account: Account, params: URLSearchParams, path = "/cl
 		data: { path, json: account },
 		main: html`${profile && html`<nav class="back" aria-label="Breadcrumb"><a href="/">${icon("left")}Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(profile.login)}">${profile.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${CLAIM_TEXT.crumb}</span></nav>`}<section class="hero mail claim">${who && html`<span class="letter face">${avatar(who.avatar_url, 96, { eager: true })}${claimedMark(who)}</span>`}<h1>${heading}</h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user || (profile && !profile.mine)
 			? html`${(signIn || user) && html`<div class="actions">${signIn && html`<a class="btn primary" href="${signIn.href}">${signIn.text}</a>`}${user && html`<a class="btn" href="/claim">${CLAIM_TEXT.manage}</a>`}</div>`}<p class="note">We only learn who you are, and get no access to your code or email. See the <a href="${PRIVACY_PAGE.path}">privacy policy</a>.</p>`
-			: user.listed
-				? html`<div class="actions"><a class="btn primary" href="${userPath(user.login)}">See your profile</a>${signOut}</div>${user.periods.length > 0 && html`<dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}</dl>`}<div class="card settings"><section><div><h2>Your rank by email${user.weekly && html` <span class="on">On</span>`}</h2><p>${user.weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly}</p></div>${user.weekly ? html`<form method="post" action="/claim/stop-weekly"><button class="btn">Turn off</button></form>` : html`<form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn">Get it</button></form>`}</section>${user.creator && html`<section class="badge-settings"><div><h2>Give a badge</h2><p>${CLAIM_TEXT.award}</p></div><form method="post" action="/claim/award"><input name="username" required maxlength="100" placeholder="GitHub username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="GitHub username"><select name="award" aria-label="Badge">${Object.entries(AWARDS).map(([award, { name }]) => html`<option value="${award}">${name}</option>`)}</select><button class="btn primary">Give</button><button class="btn danger" name="take" value="1">Take away</button></form></section>`}<details><summary>Leave the leaderboard</summary><p>${CLAIM_TEXT.leave}</p><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn danger">Remove me</button></form></details></div>`
-				: html`<div class="actions"><form method="post" action="/claim/add"><button class="btn primary">${profile ? CLAIM_TEXT.claim : CLAIM_TEXT.add}</button></form>${signOut}</div>`}</section>`,
+			: html`<div class="actions"><form method="post" action="/claim/add"><button class="btn primary">${profile ? CLAIM_TEXT.claim : CLAIM_TEXT.add}</button></form><form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form></div>`}</section>`,
 	};
 }
 
@@ -335,21 +332,32 @@ ${countries.map(([code, count]) => `- [${countryName(code)}](${origin}/?country=
 	return { text, modified: modified || undefined };
 }
 
-export async function userPage(db: D1Database, login: string, segment: string, profileOwner = false, params = new URLSearchParams()): Promise<Page> {
+/** What only the owner can do. */
+function manage({ weekly, creator }: NonNullable<Account["user"]>, params: URLSearchParams) {
+	const { error, notice } = manageView(params);
+	return html`<div class="manage">${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}<div class="card settings">
+<section><div><h2>Your rank by email${weekly && html` <span class="on">On</span>`}</h2><p>${weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly}</p></div>${weekly ? html`<form method="post" action="/claim/stop-weekly"><button class="btn outline">Turn off</button></form>` : html`<form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn outline">Get it</button></form>`}</section>
+<section><div><h2>Profile border</h2><p>${CLAIM_TEXT.border}</p></div><button type="button" class="btn outline" aria-haspopup="dialog">${CLAIM_TEXT.editBorder}</button></section>
+${creator && html`<section class="award"><div><h2>Give a badge</h2><p>${CLAIM_TEXT.award}</p></div><form method="post" action="/claim/award"><input name="username" required maxlength="100" placeholder="GitHub username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="GitHub username"><select name="award" aria-label="Badge">${Object.entries(AWARDS).map(([award, { name }]) => html`<option value="${award}">${name}</option>`)}</select><button class="btn outline">Give</button><button class="btn danger" name="take" value="1">Take away</button></form></section>`}</div>
+<div class="card settings danger-zone"><h2>Danger zone</h2><section><div><h3>Leave the leaderboard</h3><p>${CLAIM_TEXT.leave}</p></div><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn danger">Remove me</button></form></section></div></div>`;
+}
+
+/** Someone's profile. With an account, its owner manages it. */
+export async function userPage(db: D1Database, login: string, segment: string, profileOwner = false, account: Account | null = null, params = new URLSearchParams()): Promise<Page> {
 	const user = await getUser(db, login);
 	if (!user) {
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
-	const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyBorderYears, borderFeedback, ...text } = userView(user, params);
+	const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, ...text } = userView(user);
 	const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
 	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
 
 	return {
 		status: 200,
-		title,
-		description,
-		path,
+		title: account ? CLAIM_TEXT.manage : title,
+		description: account ? SITE : description,
+		path: account ? undefined : path,
 		modified: user.refreshed_at,
 		image: { url: cardPath(user.login), card: "summary_large_image", alt: cardAlt(user), type: "image/jpeg", width: WIDTH, height: HEIGHT },
 		type: "profile",
@@ -401,7 +409,7 @@ export async function userPage(db: D1Database, login: string, segment: string, p
 				},
 			],
 		}),
-		data: { path: `/users/${segment}`, json: { ...user, ...(profileOwner ? { profile_owner: true } : {}) } },
+		data: account ? { path: `/users/${segment}/claim`, json: account } : { path: `/users/${segment}`, json: { ...user, ...(profileOwner ? { profile_owner: true } : {}) } },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a>${place && html`<span class="sep" aria-hidden="true">/</span><a href="/?country=${user.country}"><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span> ${place}</a>`}</nav>
 <div class="profile"><section class="panel person${crown ? ` ${crown}` : ""}${yearlyBorder ? " yearly-winner" : ""}" aria-label="Profile">${crown || yearlyBorder ? html`<i class="ring${yearlyBorder ? " yearly-winner" : ""}"${yearlyBorder ? raw(` data-year="${yearlyBorder}" data-style="${yearlyStyle}" title="Country Yearly #1 · ${yearlyBorder}"`) : ""}>${photo}<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.crown}"></path></svg></i>` : photo}
 <div class="name"><h1>${name}</h1>${claimedMark(user)}${roleBadge(user.role)}</div>
@@ -411,14 +419,14 @@ ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <p class="reach"><span>${text.followers}</span><span>${text.repos}</span></p>
 <div class="standing">${text.countryPlace && html`<a class="country-place" aria-label="${text.countryRank}" href="${listPath({ country: user.country })}"><b>${text.countryPlace.rank}</b><span>${text.countryPlace.of}</span><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span></a>`}<div class="active-days"><p><span>Active days</span><b>${text.activeDays}</b></p><progress value="${active}" max="${user.days.counts.length || 1}" aria-label="Active days"></progress></div></div>
 <ul class="facts">${user.company && html`<li>${icon("company")}${user.company}</li>`}${text.location && html`<li>${icon("pin")}${text.location}</li>`}<li>${icon("joined")}<span>Joined <time datetime="${user.joined_at}">${text.joined}</time></span></li></ul>
-<div class="own${profileOwner ? " owner" : ""}">${borderFeedback && profileOwner && html`<p class="${borderFeedback.type}" role="${borderFeedback.type === "error" ? "alert" : "status"}">${borderFeedback.text}</p>`}<a class="btn outline generate" href="${readmePath(user.login)}">${icon("repos")}${README_BUTTON}</a>${profileOwner ? html`<a class="btn outline" href="${claimPath(user.login)}" rel="nofollow">Manage</a><button type="button" class="btn outline" aria-haspopup="dialog">${CLAIM_TEXT.border}</button>` : html`<p class="mine">Is this you? <a href="${claimPath(user.login)}" rel="nofollow">${user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim}</a></p>`}</div></section>
-<div class="work"><dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
+<div class="own"><a class="btn outline generate" href="${readmePath(user.login)}">${icon("repos")}${README_BUTTON}</a>${!profileOwner && html`<p class="mine">Is this you? <a href="${claimPath(user.login)}" rel="nofollow">${user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim}</a></p>`}</div></section>
+<div class="work">${profileOwner && html`<div class="views"><nav aria-label="Your profile"><a href="${tabPath(user.login, "overview")}"${account ? "" : raw(' aria-current="page"')}>${CLAIM_TEXT.tabs.overview}</a><a href="${tabPath(user.login, "manage")}"${account ? raw(' aria-current="page"') : ""}>${CLAIM_TEXT.tabs.manage}</a></nav><form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form></div>`}${account?.user ? manage(account.user, params) : html`<dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}<div class="kpi${streak ? " accent" : ""}"><dt>Current streak</dt><dd>${plural(streak, "day")}</dd><dd class="note">Days in a row</dd></div></dl>
 ${badges.length > 0 && html`<section class="card"><div class="card-top"><h2>Achievements</h2><p class="note">${medalCount(badges)}</p></div>${profileAchievements(badges)}</section>`}
 <section class="card history"><div class="card-top"><h2>Rank history</h2><p class="note">${best ? html`${best.text} <b>${number(best.rank)}</b>` : rankNote(user.history)}</p></div></section>
 <div class="columns">${years.length > 0 && html`<section class="card"><h2>By year</h2><table><thead><tr><th scope="col">Year</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${years.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}${months.length > 0 && html`<section class="card"><h2>By month</h2><table><thead><tr><th scope="col">Month</th><th scope="col" class="count">Contributions</th></tr></thead><tbody>${months.map(({ name, count }) => html`<tr><td>${name}</td><td class="count">${number(count)}</td></tr>`)}</tbody></table></section>`}</div>
 <section class="card words"><h2>${text.about.heading}</h2>${text.about.text.map((line) => html`<p>${line}</p>`)}</section>
 ${user.nearby.users.length > 0 && html`<section class="card near"><div class="card-top"><h2>${text.nearby}</h2><p class="note">Contributions in the past year</p></div><ul>${user.nearby.users.map((other) => html`<li><a href="${userPath(other.login)}">${avatar(other.avatar_url, 36)}<span><b>${other.name ?? other.login}</b><small>Rank ${number(other.rank)} · ${number(other.count)}</small></span></a></li>`)}</ul></section>`}
-<p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p></div></div>`,
+<p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p>`}</div></div>`,
 	};
 }
 

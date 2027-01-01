@@ -1,11 +1,11 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, badgeTimes, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
+import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
+import { AWARDS, badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, tabPath, userPath, userView } from "./shared.js";
 
 /**
- * @import { UserDetail } from "../src/api"
+ * @import { Account, UserDetail } from "../src/api"
  * @import { Child, IconName, OpenAdd, Page } from "./dom.js"
  */
 
@@ -44,8 +44,8 @@ export function missing(login, openAdd) {
   };
 }
 
-/** @param {string} login @param {OpenAdd} openAdd */
-export const profile = (login, openAdd) => about(login, openAdd, (user) => profileOf(user, user.profile_owner === true));
+/** With an account, its owner manages it. @param {string} login @param {OpenAdd} openAdd @param {Account} [account] */
+export const profile = (login, openAdd, account) => about(login, openAdd, (user) => profileOf(user, user.profile_owner === true, account?.user));
 
 /** The page that the button on a profile leads to. @param {string} login @param {OpenAdd} openAdd */
 export const readmePage = (login, openAdd) => about(login, openAdd, (user) => ({
@@ -61,10 +61,9 @@ export const readmePage = (login, openAdd) => about(login, openAdd, (user) => ({
   ],
 }));
 
-/** @param {UserDetail} user @param {boolean} profileOwner @returns {Page} */
-function profileOf(user, profileOwner) {
-  const params = new URLSearchParams(location.search);
-  const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyBorderYears, borderFeedback, ...text } = userView(user, params);
+/** @param {UserDetail} user @param {boolean} profileOwner @param {Account["user"]} [managed] Set on the Manage tab. @returns {Page} */
+function profileOf(user, profileOwner, managed) {
+  const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyBorderYears, ...text } = userView(user);
   const year = calendar(user.days);
   const facts = /** @type {[IconName, Child][]} */ ([
     user.company && ["company", user.company],
@@ -75,10 +74,12 @@ function profileOf(user, profileOwner) {
   const github = `https://github.com/${user.login}`;
 
   return {
-    title,
-    description,
-    path,
+    title: managed ? CLAIM_TEXT.manage : title,
+    description: managed ? SITE : description,
+    path: managed ? undefined : path,
     ready() {
+      // On phones it is below the sidebar. The page only scrolls to where it was after this.
+      if (managed) return void requestAnimationFrame(() => document.querySelector(".manage > :is(.notice, .error)")?.scrollIntoView({ block: "nearest" }));
       year.ready();
       animateProfileCounts([...user.periods.map(({ count }) => count), streak]);
       if (location.hash.startsWith("#badge-")) {
@@ -112,51 +113,78 @@ function profileOf(user, profileOwner) {
               h("p", {}, h("span", {}, "Active days"), h("b", {}, text.activeDays)),
               h("progress", { value: active, max: user.days.counts.length || 1, "aria-label": "Active days" }))),
           h("ul", { class: "facts" }, facts.map((fact) => h("li", {}, icon(fact[0]), fact[1]))),
-          h("div", { class: `own${profileOwner ? " owner" : ""}` },
-            borderFeedback && profileOwner && h("p", { class: borderFeedback.type, role: borderFeedback.type === "error" ? "alert" : "status" }, borderFeedback.text),
+          h("div", { class: "own" },
             h("a", { class: "btn outline generate", href: readmePath(user.login) }, icon("repos"), README_BUTTON),
-            profileOwner
-              ? [
-                h("a", { class: "btn outline", href: claimPath(user.login), rel: "nofollow" }, "Manage"),
-                h("button", {
-                  type: "button",
-                  class: "btn outline",
-                  "aria-haspopup": "dialog",
-                  onclick: () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle),
-                }, CLAIM_TEXT.border),
-              ]
-              : h("p", { class: "mine" }, "Is this you? ", h("a", { href: claimPath(user.login), rel: "nofollow" }, user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim)))),
+            !profileOwner && h("p", { class: "mine" }, "Is this you? ", h("a", { href: claimPath(user.login), rel: "nofollow" }, user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim)))),
         h("div", { class: "work" },
-          h("dl", { class: "kpis" },
-            user.periods.map((place) => kpi(place, user.tracked)),
-            h("div", { class: `kpi${streak ? " accent" : ""}` },
-              h("dt", {}, "Current streak"),
-              h("dd", {}, plural(streak, "day"), streak > 0 && icon("flame")),
-              h("dd", { class: "note" }, "Days in a row"))),
-          user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
-          badges.length > 0 && h("section", { class: "card" },
-            h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
-            h("ul", { class: "earned" }, badges.map((badge) =>
-              h("li", { class: `${badge.metal}${badge.id === "project-contributor" || badge.id === "sponsor" ? " special-medal" : ""}` },
-                h("button", { type: "button", class: "badge-open", "aria-haspopup": "dialog", onclick: () => openBadge(user, badge) },
-                  h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
-                  h("span", { class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
-                  h("small", {}, badge.note)))))),
-          h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
-          rankChart(user.history),
-          h("div", { class: "columns" },
-            chart("By year", years),
-            chart("By month", months)),
-          h("section", { class: "card words" }, h("h2", {}, text.about.heading), text.about.text.map((line) => h("p", {}, line))),
-          user.nearby.users.length > 0 && h("section", { class: "card near" },
-            h("div", { class: "card-top" }, h("h2", {}, text.nearby), h("p", { class: "note" }, "Contributions in the past year")),
-            h("ul", {}, user.nearby.users.map((other) =>
-              h("li", {}, h("a", { href: userPath(other.login) },
-                avatar(other.avatar_url, 36),
-                h("span", {}, h("b", {}, other.name ?? other.login), h("small", {}, `Rank ${number(other.rank)} · ${number(other.count)}`))))))),
-          h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
+          profileOwner && h("div", { class: "views" },
+            h("nav", { "aria-label": "Your profile" },
+              h("a", { href: tabPath(user.login, "overview"), "data-stay": true, "aria-current": !managed && "page" }, CLAIM_TEXT.tabs.overview),
+              h("a", { href: tabPath(user.login, "manage"), "data-stay": true, "aria-current": managed && "page" }, CLAIM_TEXT.tabs.manage)),
+            form("sign-out", h("button", { class: "btn" }, "Sign out"))),
+          managed ? manage(managed, () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle)) : [
+            h("dl", { class: "kpis" },
+              user.periods.map((place) => kpi(place, user.tracked)),
+              h("div", { class: `kpi${streak ? " accent" : ""}` },
+                h("dt", {}, "Current streak"),
+                h("dd", {}, plural(streak, "day"), streak > 0 && icon("flame")),
+                h("dd", { class: "note" }, "Days in a row"))),
+            user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
+            badges.length > 0 && h("section", { class: "card" },
+              h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
+              h("ul", { class: "earned" }, badges.map((badge) =>
+                h("li", { class: `${badge.metal}${badge.id === "project-contributor" || badge.id === "sponsor" ? " special-medal" : ""}` },
+                  h("button", { type: "button", class: "badge-open", "aria-haspopup": "dialog", onclick: () => openBadge(user, badge) },
+                    h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
+                    h("span", { class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
+                    h("small", {}, badge.note)))))),
+            h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
+            rankChart(user.history),
+            h("div", { class: "columns" },
+              chart("By year", years),
+              chart("By month", months)),
+            h("section", { class: "card words" }, h("h2", {}, text.about.heading), text.about.text.map((line) => h("p", {}, line))),
+            user.nearby.users.length > 0 && h("section", { class: "card near" },
+              h("div", { class: "card-top" }, h("h2", {}, text.nearby), h("p", { class: "note" }, "Contributions in the past year")),
+              h("ul", {}, user.nearby.users.map((other) =>
+                h("li", {}, h("a", { href: userPath(other.login) },
+                  avatar(other.avatar_url, 36),
+                  h("span", {}, h("b", {}, other.name ?? other.login), h("small", {}, `Rank ${number(other.rank)} · ${number(other.count)}`))))))),
+            h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })))
+          ])),
     ],
   };
+}
+
+/** What only the owner can do. @param {NonNullable<Account["user"]>} account @param {() => void} editBorder */
+function manage({ weekly, creator }, editBorder) {
+  const { error, notice } = manageView(new URLSearchParams(location.search));
+  return h("div", { class: "manage" },
+    error && h("p", { class: "error", role: "alert" }, error),
+    notice && h("p", { class: "notice", role: "status" }, notice),
+    h("div", { class: "card settings" },
+      h("section", {},
+        h("div", {}, h("h2", {}, "Your rank by email", weekly && [" ", h("span", { class: "on" }, "On")]), h("p", {}, weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly)),
+        weekly
+          ? form("stop-weekly", h("button", { class: "btn outline" }, "Turn off"))
+          : form("weekly",
+            h("input", { type: "email", name: "email", required: true, maxlength: 254, placeholder: "you@example.com", autocomplete: "email", "aria-label": "Email address" }),
+            h("button", { class: "btn outline" }, "Get it"))),
+      h("section", {},
+        h("div", {}, h("h2", {}, "Profile border"), h("p", {}, CLAIM_TEXT.border)),
+        h("button", { type: "button", class: "btn outline", "aria-haspopup": "dialog", onclick: editBorder }, CLAIM_TEXT.editBorder)),
+      creator && h("section", { class: "award" },
+        h("div", {}, h("h2", {}, "Give a badge"), h("p", {}, CLAIM_TEXT.award)),
+        form("award",
+          h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" }),
+          h("select", { name: "award", "aria-label": "Badge" }, Object.entries(AWARDS).map(([award, { name }]) => h("option", { value: award }, name))),
+          h("button", { class: "btn outline" }, "Give"),
+          h("button", { class: "btn danger", name: "take", value: "1" }, "Take away")))),
+    h("div", { class: "card settings danger-zone" },
+      h("h2", {}, "Danger zone"),
+      h("section", {},
+        h("div", {}, h("h3", {}, "Leave the leaderboard"), h("p", {}, CLAIM_TEXT.leave)),
+        form("remove", h("label", {}, h("input", { type: "checkbox", required: true }), " I want to leave"), h("button", { class: "btn danger" }, "Remove me")))));
 }
 
 /** @param {number[]} targets */

@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { BANNED, claimPath, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS, winnersPath } from "../public/shared.js";
+import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS, tabPath, winnersPath } from "../public/shared.js";
 import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
@@ -116,10 +116,12 @@ app.on("GET", ["/users/:login", "/users/:login/"], async (c) => {
 	const url = new URL(c.req.url);
 	const segment = url.pathname.split("/")[2]!;
 	// If nobody has that name, the profile's page says so.
-	const account = url.searchParams.has("claim") ? await claimOf(c.env, session, login) : null;
-	if (account) return send(c.env.ASSETS, c.req.url, claimPage(account, url.searchParams, `/users/${segment}/claim`));
-	const owner = session ? await ownsClaimedProfile(c.env.DB, session, login) : false;
-	return send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, login, segment, owner, url.searchParams));
+	const account = asksToClaim(url.searchParams) ? await claimOf(c.env, session, login) : null;
+	const managed = account?.profile?.mine && account.user?.listed ? account : null;
+	if (account && !managed) return send(c.env.ASSETS, c.req.url, claimPage(account, url.searchParams, `/users/${segment}/claim`));
+	if (managed && url.searchParams.has("claim")) return c.redirect(tabPath(managed.user!.login, "manage", url.searchParams), 303);
+	const owner = Boolean(managed) || (session ? await ownsClaimedProfile(c.env.DB, session, login) : false);
+	return send(c.env.ASSETS, c.req.url, await userPage(c.env.DB, login, segment, owner, managed, url.searchParams));
 });
 app.on("GET", ["/users/:login/readme", "/users/:login/readme/"], async (c) => send(c.env.ASSETS, c.req.url, await readmePage(c.env.DB, c.req.param("login")!, new URL(c.req.url).pathname.split("/")[2]!)));
 // Without a picture of their own, the site's.
@@ -188,7 +190,13 @@ app.post("/unsubscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
 	return body["List-Unsubscribe"] ? c.text("Unsubscribed.") : c.redirect("/unsubscribe?done", 303);
 });
 
-app.get("/claim", async (c) => send(c.env.ASSETS, c.req.url, claimPage(await accountOf(c.env, await signedIn(c)), new URL(c.req.url).searchParams)));
+// Where the forms below lead back to. Who has claimed their profile manages it there, and what became of the form goes along.
+app.get("/claim", async (c) => {
+	const account = await accountOf(c.env, await signedIn(c));
+	const { searchParams } = new URL(c.req.url);
+	if (account.user?.listed) return c.redirect(tabPath(account.user.login, "manage", searchParams), 303);
+	return send(c.env.ASSETS, c.req.url, claimPage(account, searchParams));
+});
 // On localhost, DEV_LOGIN stands in for GitHub. See devSignIn.
 app.on("GET", ["/login", "/login/"], async (c) => {
 	const dev = await devSignIn(c.env, new URL(c.req.url).hostname);
@@ -258,9 +266,8 @@ app.post("/claim/:action", async (c) => {
 		case "border": {
 			const { border_year } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
 			const year = border_year === "" ? null : typeof border_year === "string" ? border_year : undefined;
-			const profile = `/users/${encodeURIComponent(session.login)}`;
-			if (year === undefined || !(await setProfileBorder(DB, session, year))) return c.redirect(`${profile}?problem=border`, 303);
-			return c.redirect(`${profile}?border`, 303);
+			if (year === undefined || !(await setProfileBorder(DB, session, year))) return c.redirect("/claim?problem=border", 303);
+			return c.redirect("/claim?border", 303);
 		}
 		case "stop-weekly":
 			await unlinkEmail(DB, session);

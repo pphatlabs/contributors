@@ -93,7 +93,7 @@ People subscribe at `/subscribe` or in the footer, and get the top 10 after they
 
 ## Claiming a profile
 
-People sign in with GitHub to show that a profile is theirs. The link on a profile leads to `/users/:login?claim`, which is about that profile, and signing in leads back to it. `/claim` is about whoever is signed in, and is where the forms answer. They can then get their own rank in the weekly email, or take themselves off the leaderboard. `src/claims.ts` has the details.
+People sign in with GitHub to show that a profile is theirs. The link on a profile leads to `/users/:login?claim`, which is about that profile, and signing in leads back to it. Its owner goes on to `/users/:login?tab=manage`, a tab of the profile next to `?tab=overview`, which is what the profile shows anyway. `/claim` is about whoever is signed in. The forms lead back there, and it sends owners on to their Manage tab. They can then get their own rank in the weekly email, or take themselves off the leaderboard. `src/claims.ts` has the details.
 
 1. Make a GitHub OAuth app (Settings, Developer settings, OAuth Apps). Its callback URL is `https://topcontributor.dev/auth/github/callback`. Add `http://localhost:8787/auth/github/callback` as a second one for local work, or make another app for it.
 2. `pnpm wrangler secret put GITHUB_CLIENT_ID` and `pnpm wrangler secret put GITHUB_CLIENT_SECRET`. For local work, put them in `.dev.vars`. Without them, the page says that signing in isn't available.
