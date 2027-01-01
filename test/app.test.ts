@@ -1,7 +1,7 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BANNED, FAQ, PRIVACY, PROFILE_CARDS, README_TEMPLATES } from "../public/shared.js";
+import { BANNED, FAQ, PRIVACY, PROFILE_CARDS, README_TEMPLATES, SECTIONS } from "../public/shared.js";
 import { forget } from "../src/board";
 import { forgetFeed } from "../src/feed";
 import { isPublic } from "../src/icon";
@@ -994,6 +994,27 @@ describe("pages", () => {
 		expect(empty.headers.get("Last-Modified")).toBeNull();
 		expect(emptyText).toContain("It tracks 0 users from 0 countries.\n> The JSON API needs no key;");
 		expect(emptyText).not.toContain("## Countries");
+	});
+
+	it("describes every feature in llms-full.txt", async () => {
+		const response = await send("/llms-full.txt");
+		const text = await response.text();
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Content-Type")).toBe("text/plain; charset=UTF-8");
+		expect(text).toMatch(/^# TopContributor: every feature\n/);
+		expect(text).not.toMatch(/undefined|\[object|NaN/);
+		for (const { id } of [...PROFILE_CARDS.slice(1), ...README_TEMPLATES]) expect(text).toContain(`\`${id}\``);
+		for (const { name } of SECTIONS) expect(text).toContain(name);
+		for (const { question, answer } of FAQ) expect(text).toContain(`### ${question}\n\n${answer}\n`);
+		// Every field the API has, so that a new one isn't forgotten.
+		for (const path of ["/api/users", "/api/users/ann"]) for (const field of Object.keys(await (await send(path)).json() as object)) expect(text, field).toMatch(new RegExp(`\`${field}\``));
+		// Its own addresses work.
+		for (const [, path] of text.matchAll(/`https:\/\/example\.com(\/[^`{]*)`/g)) if (path !== "/winners" && !path!.startsWith("/stories/")) expect((await send(path!)).status, path).toBe(200);
+		for (const path of ["card.svg", "badge.svg", "cards/rank.svg", "readme"]) {
+			expect(text).toContain(`https://example.com/users/{username}/${path.replace("rank", "{id}")}`);
+			expect((await send(`/users/ann/${path}`)).status).toBe(200);
+		}
+		expect(await (await send("/llms.txt")).text()).toContain("(https://example.com/llms-full.txt)");
 	});
 
 	it("has an RSS feed with one entry a week, from what was saved then", async () => {
