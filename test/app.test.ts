@@ -2178,6 +2178,10 @@ describe("badges for READMEs", () => {
 		expect(glass).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(glass).not.toBe(await (await send("/users/ann/cards/glass.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/glass.svg")).text()).toContain(">Active days</text>");
+		// A light crosses each pane, and runs along each ring that isn't empty. Without animation, it doesn't show.
+		expect(glass.match(/class="sweep"/g)).toHaveLength(3);
+		expect(glass).toContain(".sweep, .run { opacity: 0; }");
+		expect(glass).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		// The neubrutalist one has a sticker for those with contributions.
 		const loud = await (await send("/users/ann/cards/neubrutalism.svg?theme=light")).text();
 		expect(loud).toContain('width="860" height="360"');
