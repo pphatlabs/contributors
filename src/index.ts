@@ -230,7 +230,13 @@ app.post("/claim/:action", async (c) => {
 app.get(FEED, async (c) => c.body(await feed(c.env.DB, originOf(c.req.url)), 200, { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=3600" }));
 // Where people and feed readers also look.
 app.on("GET", ["/feed.xml", "/feed", "/rss"], (c) => c.redirect(FEED, 301));
-app.get("/llms.txt", async (c) => c.text(await llms(c.env.DB, originOf(c.req.url)), 200, { "Cache-Control": "public, max-age=3600" }));
+app.get("/llms.txt", async (c) => {
+	const { text, modified } = await llms(c.env.DB, originOf(c.req.url));
+	return c.text(text, 200, {
+		"Cache-Control": "public, max-age=3600",
+		...(modified && { "Last-Modified": new Date(modified).toUTCString() }),
+	});
+});
 app.get("/robots.txt", (c) =>
 	c.text(
 		c.env.PREVIEW ? "User-agent: *\nAllow: /\n" : `User-agent: *\nAllow: /\n\nSitemap: ${originOf(c.req.url)}/sitemap.xml\n`,

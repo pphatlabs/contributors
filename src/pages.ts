@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
+	ALL_PERIODS, avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
 	userView,
 } from "../public/shared.js";
 import type { MarkdownNode, ProfileCard } from "../public/shared.js";
@@ -266,31 +266,62 @@ export function mailPage({ pathname, searchParams }: URL): Page {
  * For AI assistants, as https://llmstxt.org has it: what the site is, then links. Nothing that people write
  * about themselves, such as names, goes in here, as an assistant could take it for instructions.
  */
-export async function llms(db: D1Database, origin: string): Promise<string> {
+export async function llms(db: D1Database, origin: string): Promise<{ text: string; modified: number | undefined }> {
 	const all = await everyone(db);
 	const users = new Map<string, number>();
-	for (const { country } of all) if (country) users.set(country, (users.get(country) ?? 0) + 1);
+	let active = 0;
+	let week = 0;
+	let modified = 0;
+	for (const { country, c_7d, refreshed_at } of all) {
+		if (refreshed_at > modified) modified = refreshed_at;
+		if (c_7d > 0) {
+			active++;
+			week += c_7d;
+		}
+		if (country && isCountry(country)) users.set(country, (users.get(country) ?? 0) + 1);
+	}
 	const countries = [...users].sort(([a, m], [b, n]) => n - m || (a < b ? -1 : 1)).slice(0, 20);
-	return `# TopContributor
+	const codeList = (ids: string[]) => ids.map((id) => `\`${id}\``).join(", ");
+	const periods = codeList(Object.keys(PERIODS));
+	const templates = codeList(README_TEMPLATES.map(({ id }) => id));
+	const cards = codeList(PROFILE_CARDS.slice(1).map(({ id }) => id));
+	const awards = codeList(Object.keys(AWARDS));
+	const stats = codeList([ALL_PERIODS, "rank", "place", "year", "total", "current-streak"]);
+	const earned = codeList(["top-24h", "top-7d", "top-1m", "top-1y", "country", "streak", "contributions", "years", ...Object.keys(AWARDS)]);
+	const status = active
+		? `${plural(active, "active user")} made ${plural(week, "contribution")} in the past 7 days${modified ? ` (updated ${day(modified)})` : ""}. `
+		: modified
+			? `Updated ${day(modified)}. `
+			: "";
+	const text = `# TopContributor
 
 > ${SITE_DESCRIPTION} It tracks ${plural(all.length, "user")} from ${plural(users.size, "country", "countries")}.
+> ${status}The JSON API needs no key; prefer \`${origin}/api/users\` and \`${origin}/api/users/{username}\` over scraping HTML pages.
 
 ${FAQ.map(({ question, answer }) => `- **${question}** ${answer}`).join("\n")}
+- **How do rank history and longest streaks work?** Once each UTC day ends and everyone has been refreshed (or by 06:00 UTC), everyone's rank and count over completed UTC days are saved; profiles show the last 90 saved days. While the current streak counts within the past year's calendar, \`best_streak\` keeps the longest streak seen across refreshes and can grow past a year.
+- **What achievements and badges can a profile earn?** Profiles earn bronze, silver and gold medals for ending a UTC day, week, month or year in the top 10 (\`top-24h\`, \`top-7d\`, \`top-1m\`, \`top-1y\`; gold \`#1\`, silver top \`3\`, bronze top \`10\`), current country rank (\`country\`; \`#1\`, \`#2\`, \`#3\` in countries with at least 5 contributors active in the past year), longest streak (\`streak\`; \`30\`, \`100\`, \`365\` days), total contributions (\`contributions\`; \`1K\`, \`10K\`, \`50K\`) and years active (\`years\`; \`3\`, \`5\`, \`10\` years), alongside \`Creator\` and \`Contributor\` roles and special awards (${awards}).
+- **How do GitHub profile README cards and badges work?** Every listed user has a README studio at \`${origin}/users/{username}/readme\` with Markdown templates (${templates}) and themed layouts, plus self-contained live SVGs taking \`?theme=dark\` (default) or \`?theme=light\` (wrap dark and light URLs in \`<picture>\` with \`media="(prefers-color-scheme: dark)"\` on GitHub): overview card at \`${origin}/users/{username}/card.svg\`, alternate profile cards at \`${origin}/users/{username}/cards/{id}.svg\` (${cards}), small stat and achievement cards (\`390\` px wide) at \`${origin}/users/{username}/cards/{id}.svg\` (${stats}, or any earned achievement in ${earned}), compact badge at \`${origin}/users/{username}/badge.svg\` (\`?show=country\`, \`rank\`, \`streak\` or \`contributions\`), and link preview image at \`${origin}/users/{username}/preview.jpg\`.
+- **How do I look up or add a user through the API?** \`GET ${origin}/api/users/{username}\` returns a user's profile, counts and ranks across all 5 periods (${periods}), \`country_rank\`, yearly \`years\`, daily \`days\` for the past year, \`best_streak\`, 90-day rank \`history\`, top-10 \`finishes\`, \`awards\`, \`top_repos\`, \`socials\` and \`nearby\` users (\`404\` if unlisted). \`POST ${origin}/api/users\` with JSON \`{"username": "octocat"}\` (accepts a username, \`@username\` or GitHub profile URL; up to 10 new-user lookups a minute per IP) answers \`201\` \`{ login, added: true }\` when added, \`200\` \`{ login, added: false }\` when already listed, \`403\` if they left the leaderboard or adding isn't available in the country, and \`404\` if GitHub has no such user (organizations can't be added).
 
 ## Pages
 
-- [Leaderboard](${origin}/): everyone, by contributions in the past 7 days. Add \`?period=\` with \`24h\`, \`7d\`, \`1m\`, \`1y\` or \`total\`, and \`country=\` with a two-letter code such as \`KH\`.
+- [Leaderboard](${origin}/): everyone, by contributions in the past 7 days. Add \`?period=\` with ${periods}, \`country=\` with a two-letter ISO code such as \`KH\`, \`q=\` to search by username or name, and \`page=\` (${PAGE_SIZE} users per page). Profiles are at \`${origin}/users/{username}\` and their README studio is at \`${origin}/users/{username}/readme\`.
 - [FAQ](${origin}${FAQ_PAGE.path}): how people are counted and ranked.
-${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top contributors of the past 7 days, counted down.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week.
+${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top 10 contributors of the past 7 days, counted down as an AMP story.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week, from the complete 7-day ranks saved on Mondays.
 - [Weekly email](${origin}${SUBSCRIBE_PAGE.path}): the same top 10, by email every Monday.
-- [Claim a profile](${origin}/claim): sign in with GitHub to show that a profile is yours, get your own rank by email, or leave the leaderboard.
-- [Privacy policy](${origin}${PRIVACY_PAGE.path}): what the site stores about people.
-- [Sitemap](${origin}/sitemap.xml): every country and user. A user's page is \`${origin}/users/{username}\`.
+- [Claim a profile](${origin}/claim): sign in with GitHub (no scopes requested) to show that a profile is yours, get your own rank by email, or leave the leaderboard.
+- [Privacy policy](${origin}${PRIVACY_PAGE.path}): what the site stores about listed profiles, claimed accounts, subscribers and visitors, and how to have it deleted.
+- [Sitemap](${origin}/sitemap.xml): every country and up to 49,000 users, with \`lastmod\` dates. A user's page is \`${origin}/users/{username}\`.
 
 ## API
 
-- [List](${origin}/api/users?period=7d): JSON, 25 users per page, with the countries. It takes \`period\`, \`country\`, \`q\` to search and \`page\`.
-- [API reference](${REPO_URL}#api): every request. One user is at \`${origin}/api/users/{username}\`, with counts and ranks in each period.
+- [Leaderboard JSON (7 days)](${origin}/api/users?period=7d): JSON, ${PAGE_SIZE} ranked users per page (\`login\`, \`name\`, \`avatar_url\`, \`country\`, \`count\`, \`rank\`, \`role\`, \`claimed\`), plus \`tracked\`, \`matches\`, \`top\`, 7-day \`leaders\`, \`unplaced\` and all \`countries\` (\`country\`, \`users\`, \`count\`). It takes \`period\`, \`country\`, \`q\` to search and \`page\`.
+- [Leaderboard JSON (24 hours)](${origin}/api/users?period=24h): JSON, everyone ranked across yesterday and today so far (UTC).
+- [Leaderboard JSON (1 month)](${origin}/api/users?period=1m): JSON, everyone ranked over today and the previous 30 UTC days.
+- [Leaderboard JSON (1 year)](${origin}/api/users?period=1y): JSON, everyone ranked over the past year's contribution calendar.
+- [Leaderboard JSON (All time)](${origin}/api/users?period=total): JSON, everyone ranked by total contributions across all years on GitHub.
+- [API reference](${REPO_URL}#api): every request, including \`GET ${origin}/api/users/{username}\` and \`POST ${origin}/api/users\`.
 ${countries.length ? `
 ## Countries
 
@@ -298,8 +329,10 @@ ${countries.map(([code, count]) => `- [${countryName(code)}](${origin}/?country=
 ` : ""}
 ## Optional
 
-- [Source code](${REPO_URL}): one Cloudflare Worker with a D1 database.
+- [Source code](${REPO_URL}): one open-source Cloudflare Worker (Hono, TypeScript, D1, KV) serving the pages, SVG cards and API.
+- [Issues](${REPO_URL}/issues): questions, bug reports and requests to recognize additional locations.
 `;
+	return { text, modified: modified || undefined };
 }
 
 export async function userPage(db: D1Database, login: string, segment: string): Promise<Page> {
