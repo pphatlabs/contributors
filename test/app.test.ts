@@ -352,8 +352,8 @@ describe("project badges", () => {
 		const roles = async () => Object.fromEntries((await get("/api/users")).users.map((u: any) => [u.login, u.role]));
 		expect(await roles()).toEqual({ pphatdev: "creator", bob: null, cy: null });
 		expect((await get("/api/users/pphatdev")).project_contributor).toBe(false);
-		expect((await send("/users/pphatdev")).text()).not.toContain("<b>Project Contributor</b>");
-		expect(await (await send("/users/bob")).text()).not.toContain("<b>Project Contributor</b>");
+		expect((await send("/users/pphatdev")).text()).not.toContain("<b>Contributor</b>");
+		expect(await (await send("/users/bob")).text()).not.toContain("<b>Contributor</b>");
 
 		contributors = () => Response.json([{ id: 65520537 }, { id: 2 }]);
 		await refresh();
@@ -361,11 +361,11 @@ describe("project badges", () => {
 		expect((await get("/api/users/bob")).role).toBe("contributor");
 		expect((await get("/api/users/pphatdev")).project_contributor).toBe(true);
 		const creatorProfile = await (await send("/users/pphatdev")).text();
-		expect(creatorProfile).toContain("<b>Project Contributor</b>");
+		expect(creatorProfile).toContain("<b>Contributor</b>");
 		expect(creatorProfile).toContain('class="gold special-medal"');
-		expect(creatorProfile).not.toContain("Code contributor");
+		expect(creatorProfile).toContain("<small>Code Contribute</small>");
 		expect((await get("/api/users/bob")).project_contributor).toBe(true);
-		expect(await (await send("/users/bob")).text()).toContain("<b>Project Contributor</b>");
+		expect(await (await send("/users/bob")).text()).toContain("<b>Contributor</b>");
 
 		// Badges stay when GitHub doesn't answer.
 		contributors = () => new Response("", { status: 502 });
@@ -376,7 +376,7 @@ describe("project badges", () => {
 		await refresh();
 		expect(await roles()).toEqual({ pphatdev: "creator", bob: null, cy: "contributor" });
 		expect((await get("/api/users/bob")).project_contributor).toBe(false);
-		expect(await (await send("/users/bob")).text()).not.toContain("<b>Project Contributor</b>");
+		expect(await (await send("/users/bob")).text()).not.toContain("<b>Contributor</b>");
 	});
 });
 
@@ -894,7 +894,7 @@ describe("pages", () => {
 	it("answers questions on the FAQ page", async () => {
 		const page = await read("/faq");
 		expect(page).toMatchObject({ status: 200, canonical: "https://example.com/faq", hidden: false });
-		const projectBadge = FAQ.find(({ question }) => question === "How do I earn the Project Contributor badge?")!;
+		const projectBadge = FAQ.find(({ question }) => question === "How do I earn the Contributor badge?")!;
 		expect(page.main).toContain(projectBadge.question);
 		expect(page.main).toContain(projectBadge.answer);
 		expect(page.main.match(/<details /g)).toHaveLength(FAQ.length);
