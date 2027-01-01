@@ -1275,8 +1275,8 @@ async function pixelCard(user: UserDetail, theme: Theme): Promise<string> {
 
 	const bands = [0, 92, 176, 252];
 	const sky = bands.map((y, i) => html`${rect(0, y, width, height - y, c.sky[i]!)}${i > 0 && html`<rect y="${y - 8}" width="${width}" height="8" fill="url(#dither${i})"/>`}`);
-	const stars = dark && [[16, 12], [172, 16], [540, 20], [844, 60], [12, 200], [544, 120], [264, 240], [420, 244], [612, 236], [748, 248], [836, 236], [172, 168]].map(([x, y]) => rect(x!, y!, 4, 4, "#ffffff"));
-	const cloud = (x: number, y: number) => html`${rect(x + 12, y, 28, 4, c.cloud)}${rect(x + 4, y + 4, 48, 4, c.cloud)}${rect(x, y + 8, 60, 4, c.cloud)}`;
+	const stars = dark && [[16, 12], [172, 16], [540, 20], [844, 60], [12, 200], [544, 120], [264, 240], [420, 244], [612, 236], [748, 248], [836, 236], [172, 168]].map(([x, y], i) => html`<g class="star" style="animation-delay:-${((i * 0.7) % 4).toFixed(1)}s">${rect(x!, y!, 4, 4, "#ffffff")}</g>`);
+	const cloud = (x: number, y: number) => html`<g class="cloud">${rect(x + 12, y, 28, 4, c.cloud)}${rect(x + 4, y + 4, 48, 4, c.cloud)}${rect(x, y + 8, 60, 4, c.cloud)}</g>`;
 
 	const letter = [...name][0]?.toUpperCase() ?? "?";
 	const portrait = html`${notched(24, 24, 136, 136, c.ink)}${
@@ -1294,7 +1294,7 @@ async function pixelCard(user: UserDetail, theme: Theme): Promise<string> {
 		? pixelText(loud, main.x, 28 + (4 - size) * 4, size, dark ? c.accent : c.ink)
 		: html`<text x="${main.x}" y="52" font-size="${Math.min(28, Math.floor(main.w / [...loud].length / 0.62))}" font-weight="800" fill="${c.text}">${clip(name, 28)}</text>`;
 	const about = linesOf(user.bio?.trim() || `On GitHub since ${new Date(user.joined_at).getUTCFullYear()}`, 42, 2);
-	const person = html`${title}${small(main.x, 80, clip(place ? `@${user.login} · ${place}` : `@${user.login}`, 46), c.text)}${panel(main.x, 92, main.w, 68)}<g clip-path="url(#dialog)">${about.map((line, i) => small(main.x + 16, (about.length > 1 ? 121 : 130) + i * 19, line, c.text))}</g>${pixelSprite(["#####", ".###.", "..#.."], { "#": c.accent }, main.x + main.w - 24, 144, 2)}`;
+	const person = html`${title}${small(main.x, 80, clip(place ? `@${user.login} · ${place}` : `@${user.login}`, 46), c.text)}${panel(main.x, 92, main.w, 68)}<g clip-path="url(#dialog)">${about.map((line, i) => small(main.x + 16, (about.length > 1 ? 121 : 130) + i * 19, line, c.text))}</g><g class="more">${pixelSprite(["#####", ".###.", "..#.."], { "#": c.accent }, main.x + main.w - 24, 144, 2)}</g>`;
 
 	const side = { x: 548, w: 288 };
 	const rank = `#${number(year.rank)}`;
@@ -1302,7 +1302,7 @@ async function pixelCard(user: UserDetail, theme: Theme): Promise<string> {
 	// A life bar: full for the first place. A rank without contributions is the last one, which says nothing.
 	const standing = year.count > 0 ? (user.tracked > 1 ? 1 - (year.rank - 1) / (user.tracked - 1) : 1) : 0;
 	const life = year.count > 0 ? Math.max(1, Math.floor(standing * 16)) : 0;
-	const world = html`${panel(side.x, 24, side.w, 136)}${small(side.x + 16, 49, "Worldwide")}${small(side.x + side.w - 16, 49, "TopContributor", c.text, `text-anchor="end"`)}${pixelText(rank, side.x + 16, 60 + Math.floor((42 - big * 7) / 2), big, c.accent)}${rect(side.x + 16, 112, side.w - 32, 16, c.ink)}${Array.from({ length: 16 }, (_, i) => rect(side.x + 20 + i * 15.5, 116, 12, 8, i < life ? "#3ecf5b" : c.off))}${small(side.x + 16, 147, `of ${number(user.tracked)}`)}${year.count > 0 && small(side.x + side.w - 16, 147, shareOf(year.rank, user.tracked), c.muted, `text-anchor="end"`)}`;
+	const world = html`${panel(side.x, 24, side.w, 136)}${small(side.x + 16, 49, "Worldwide")}${small(side.x + side.w - 16, 49, "TopContributor", c.text, `text-anchor="end"`)}${pixelText(rank, side.x + 16, 60 + Math.floor((42 - big * 7) / 2), big, c.accent)}${rect(side.x + 16, 112, side.w - 32, 16, c.ink)}${Array.from({ length: 16 }, (_, i) => i < life ? html`<g class="life" style="animation-delay:${(i * 0.1).toFixed(1)}s">${rect(side.x + 20 + i * 15.5, 116, 12, 8, "#3ecf5b")}</g>` : rect(side.x + 20 + i * 15.5, 116, 12, 8, c.off))}${small(side.x + 16, 147, `of ${number(user.tracked)}`)}${year.count > 0 && small(side.x + side.w - 16, 147, shareOf(year.rank, user.tracked), c.muted, `text-anchor="end"`)}`;
 
 	const facts: [string, string, string, string, string][] = [
 		place && user.country_rank ? [clip(place, 17), `#${number(user.country_rank)}`, "pin", "#e8483a", "#9c2a22"] : ["Active days", number(counts.filter(Boolean).length), "joined", "#e8483a", "#9c2a22"],
@@ -1326,7 +1326,7 @@ async function pixelCard(user: UserDetail, theme: Theme): Promise<string> {
 		const badge = best[i];
 		const [metal, deep, pale] = METALS[badge?.metal ?? ""] ?? METALS.bronze!;
 		const art = SPRITES[badge?.icon ?? "star"] ?? SPRITES.star!;
-		return html`${rect(x, y, apart - 4, 28, badge ? "#2b2440" : c.off)}${badge && pixelSprite(art, { "#": metal, o: deep, w: pale }, x + (apart - 4) / 2 - 9, y + 14 - art.length, 2)}`;
+		return html`${rect(x, y, apart - 4, 28, badge ? "#2b2440" : c.off)}${badge && html`<g class="item" style="animation-delay:${(3 + i * 0.2).toFixed(1)}s">${pixelSprite(art, { "#": metal, o: deep, w: pale }, x + (apart - 4) / 2 - 9, y + 14 - art.length, 2)}</g>`}`;
 	})}${small(36, 334, best.length ? plural(best.length, "achievement") : "No achievements yet")}`;
 
 	// Steps of 8 pixels, with grass on top.
@@ -1341,10 +1341,20 @@ async function pixelCard(user: UserDetail, theme: Theme): Promise<string> {
 	});
 	const spot = { x: 244 + Math.max(0, top) * wide + wide / 2 - 12, y: 332 - heightOf(months[top]?.count ?? 0) - 32 };
 	const hero = pixelSprite(HERO, { h: "#6b3a1e", s: "#ffcf9e", e: "#22182e", b: "#e8483a", t: "#2f55c8" }, spot.x, spot.y, 4);
-	const scene = html`${cloud(292, 244)}${cloud(476, 256)}${cloud(700, 240)}${rect(0, 340, width, 20, c.dirt[0]!)}${rect(0, 332, width, 8, c.grass[0]!)}${hills}${hero}`;
+	const scene = html`${cloud(292, 244)}${cloud(476, 256)}${cloud(700, 240)}${rect(0, 340, width, 20, c.dirt[0]!)}${rect(0, 332, width, 8, c.grass[0]!)}${hills}<g class="hero">${hero}</g>`;
+
+	// In whole pixels and steps, as in an old game: nothing is ever between two places.
+	const motion = `.cloud { animation: cloud 16s step-end infinite; } .hero { animation: hero 4s step-end infinite; } .more { animation: more 1s step-end infinite; } .star { animation: star 4s step-end infinite; } .life { animation: life 5s step-end infinite; } .item { animation: item 5s step-end infinite; }
+@keyframes cloud { ${[0, 4, 8, 12, 16, 20, 24, 28, 32, 28, 24, 20, 16, 12, 8, 4, 0].map((x, i, { length }) => `${((i / (length - 1)) * 100).toFixed(2)}% { transform: translateX(${x}px); }`).join(" ")} }
+@keyframes hero { ${[0, 8, 16, 20, 20, 16, 8, 0, 0, 0, 0, 0, 0, 8, 12, 12, 8, 0].map((y, i) => `${i * 2}% { transform: translateY(${y && -y}px); }`).join(" ")} 100% { transform: translateY(0px); } }
+@keyframes more { 0% { opacity: 1; } 60% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes star { 0% { opacity: 1; } 50% { opacity: 0.25; } 75% { opacity: 1; } }
+@keyframes life { 0% { opacity: 1; } 40% { opacity: 0.45; } 44%, 100% { opacity: 1; } }
+@keyframes item { 0% { transform: translateY(-4px); } 5%, 100% { transform: translateY(0px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
 
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${MONO}; } rect, path { shape-rendering: crispEdges; }`)}</style><defs>${[1, 2, 3].map((i) => html`<pattern id="dither${i}" y="${bands[i]! - 8}" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="${c.sky[i]}"/></pattern>`)}<clipPath id="dialog"><rect x="${main.x + 8}" y="96" width="${main.w - 16}" height="60"/></clipPath><clipPath id="card"><path d="M8 0H${width - 8}V4H${width - 4}V8H${width}V${height - 8}H${width - 4}V${height - 4}H${width - 8}V${height}H8V${height - 4}H4V${height - 8}H0V8H4V4H8Z"/></clipPath></defs><g clip-path="url(#card)">${sky}${stars}${scene}${portrait}${person}${world}${hud}${bag}</g></svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${MONO}; } rect, path { shape-rendering: crispEdges; } ${motion}`)}</style><defs>${[1, 2, 3].map((i) => html`<pattern id="dither${i}" y="${bands[i]! - 8}" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h4v4h-4zM4 4h4v4h-4z" fill="${c.sky[i]}"/></pattern>`)}<clipPath id="dialog"><rect x="${main.x + 8}" y="96" width="${main.w - 16}" height="60"/></clipPath><clipPath id="card"><path d="M8 0H${width - 8}V4H${width - 4}V8H${width}V${height - 8}H${width - 4}V${height - 4}H${width - 8}V${height}H8V${height - 4}H4V${height - 8}H0V8H4V4H8Z"/></clipPath></defs><g clip-path="url(#card)">${sky}${stars}${scene}${portrait}${person}${world}${hud}${bag}</g></svg>`);
 }
 
 /** The big card as a diagram on a dotted canvas: the person makes contributions, the past year sets the ranks, and the total and the streak earn achievements. */
