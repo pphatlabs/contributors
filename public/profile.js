@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { AWARDS, badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, tabPath, userPath, userView } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, tabPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { Account, UserDetail } from "../src/api"
@@ -122,7 +122,7 @@ function profileOf(user, profileOwner, managed) {
               h("a", { href: tabPath(user.login, "overview"), "data-stay": true, "aria-current": !managed && "page" }, CLAIM_TEXT.tabs.overview),
               h("a", { href: tabPath(user.login, "manage"), "data-stay": true, "aria-current": managed && "page" }, CLAIM_TEXT.tabs.manage)),
             form("sign-out", h("button", { class: "btn" }, "Sign out"))),
-          managed ? manage(managed, () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle)) : [
+          managed ? manage(managed, user, () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle)) : [
             h("dl", { class: "kpis" },
               user.periods.map((place) => kpi(place, user.tracked)),
               h("div", { class: `kpi${streak ? " accent" : ""}` },
@@ -156,8 +156,9 @@ function profileOf(user, profileOwner, managed) {
   };
 }
 
-/** What only the owner can do. @param {NonNullable<Account["user"]>} account @param {() => void} editBorder */
-function manage({ weekly, creator }, editBorder) {
+/** What only the owner can do. @param {NonNullable<Account["user"]>} account @param {UserDetail} user @param {() => void} editBorder */
+function manage({ weekly, creator }, user, editBorder) {
+  const badges = arrangedBadges(user);
   const { error, notice } = manageView(new URLSearchParams(location.search));
   return h("div", { class: "manage" },
     error && h("p", { class: "error", role: "alert" }, error),
@@ -173,7 +174,10 @@ function manage({ weekly, creator }, editBorder) {
       h("section", {},
         h("div", {}, h("h2", {}, "Profile border"), h("p", {}, CLAIM_TEXT.border)),
         h("button", { type: "button", class: "btn outline", "aria-haspopup": "dialog", onclick: editBorder }, CLAIM_TEXT.editBorder)),
-      creator && h("section", { class: "award" },
+      badges.length > 0 && h("section", { class: "stacked" },
+        h("div", {}, h("h2", {}, "Achievements"), h("p", {}, CLAIM_TEXT.badges)),
+        arrange(badges)),
+      creator && h("section", { class: "stacked award" },
         h("div", {}, h("h2", {}, "Give a badge"), h("p", {}, CLAIM_TEXT.award)),
         form("award",
           h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" }),
@@ -185,6 +189,73 @@ function manage({ weekly, creator }, editBorder) {
       h("section", {},
         h("div", {}, h("h3", {}, "Leave the leaderboard"), h("p", {}, CLAIM_TEXT.leave)),
         form("remove", h("label", {}, h("input", { type: "checkbox", required: true }), " I want to leave"), h("button", { class: "btn danger" }, "Remove me")))));
+}
+
+/**
+ * The badges to show and their order. They move with the arrows, or by their grip, which works with a mouse and a finger.
+ * @param {ReturnType<typeof arrangedBadges>} badges
+ */
+function arrange(badges) {
+  const save = /** @type {HTMLButtonElement} */ (h("button", { class: "btn outline", disabled: true }, "Save"));
+  const list = h("ol", {});
+  const changed = () => {
+    save.disabled = false;
+    // The first can't go up, nor the last down.
+    for (const row of list.children) {
+      const [up, down] = /** @type {NodeListOf<HTMLButtonElement>} */ (row.querySelectorAll(".move"));
+      up.disabled = !row.previousElementSibling;
+      down.disabled = !row.nextElementSibling;
+    }
+  };
+  list.append(...badges.map(({ badge, shown }, i) => {
+    /** @param {"up" | "down"} way */
+    const arrow = (way) => h("button", {
+      type: "button",
+      class: "move",
+      "aria-label": `Move ${badge.name} ${way}`,
+      disabled: i === (way === "up" ? 0 : badges.length - 1),
+      onclick: (/** @type {MouseEvent} */ event) => {
+        step(way);
+        // At the end of the list it can't be used again, so the other one gets the focus.
+        const button = /** @type {HTMLButtonElement} */ (event.currentTarget);
+        (button.disabled ? /** @type {HTMLElement | null} */ (row.querySelector(".move:not(:disabled)")) : button)?.focus();
+      },
+    }, icon(way));
+    const grip = h("span", {
+      class: "grip",
+      onpointerdown: (/** @type {PointerEvent} */ event) => {
+        if (event.button) return;
+        event.preventDefault();
+        grip.setPointerCapture(event.pointerId);
+        row.classList.add("held");
+      },
+      onpointermove: (/** @type {PointerEvent} */ event) => {
+        if (!row.classList.contains("held")) return;
+        const middle = (/** @type {Element} */ other) => other.getBoundingClientRect().top + other.getBoundingClientRect().height / 2;
+        while (row.previousElementSibling && event.clientY < middle(row.previousElementSibling)) step("up");
+        while (row.nextElementSibling && event.clientY > middle(row.nextElementSibling)) step("down");
+      },
+      onlostpointercapture: () => row.classList.remove("held"),
+    }, icon("grip"));
+    const row = h("li", { class: badge.metal },
+      h("input", { type: "hidden", name: "badge", value: badge.id }),
+      grip,
+      h("i", { class: "medal" }, icon(badge.icon)),
+      h("span", { class: "what" }, h("b", {}, badge.name), h("small", {}, badge.note)),
+      arrow("up"),
+      arrow("down"),
+      h("span", { class: "toggle" }, h("input", { type: "checkbox", name: "show", value: badge.id, checked: shown, "aria-label": `Show ${badge.name}` }), h("i")));
+    /** Moves the neighbor, not the row, which would lose the pointer and the focus. @param {"up" | "down"} way */
+    const step = (way) => {
+      const other = way === "up" ? row.previousElementSibling : row.nextElementSibling;
+      if (!other) return;
+      if (way === "up") row.after(other);
+      else row.before(other);
+      changed();
+    };
+    return row;
+  }));
+  return h("form", { method: "post", action: "/claim/badges", class: "arrange", onchange: changed }, list, save);
 }
 
 /** @param {number[]} targets */

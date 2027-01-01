@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, earnedBadges, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -100,10 +100,11 @@ function timesChip(badge: { times?: number }, right: number, top: number, height
 	return html`<rect x="${x}" y="${top - height * 0.45}" width="${width}" height="${height}" rx="${height / 2}" fill="${pale}" stroke="${bg}" stroke-width="2"/><text x="${x + width / 2}" y="${top - height * 0.45 + height * 0.73}" font-size="${Math.round(height * 0.68)}" font-weight="700" text-anchor="middle" fill="${deep}">${text}</text>`;
 }
 
-/** The ones to show: project and creator badges first, then the best metals. */
+/** The ones to show: as their owner ordered them, or else project and creator badges first, then the best metals. */
 function bestOf(badges: ReturnType<typeof badgesOf>, most = 5) {
 	const order = Object.keys(METALS);
 	const rankOf = (badge: (typeof badges)[number]) => (badge.id === "project-contributor" || badge.given || badge.metal === "rose" || badge.metal === "violet" ? -1 : order.indexOf(badge.metal));
+	if (badges.some((badge) => badge.placed)) return badges.slice(0, most);
 	return [...badges].sort((a, b) => rankOf(a) - rankOf(b)).slice(0, most);
 }
 
@@ -1709,7 +1710,8 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === ISOMETRIC.id) return isometricCard(user, theme);
 	const t = THEMES[theme];
 	const [x, right] = [78, SMALL_CARD.width - 18];
-	const badge = user && badgesOf(user).find((one) => one.id === id);
+	// Also if it's hidden by now, as it may be in a README already.
+	const badge = user && earnedBadges(user).find((one) => one.id === id);
 	if (badge) {
 		const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
 		const color = theme === "light" ? deep : metal;

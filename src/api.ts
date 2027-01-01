@@ -97,6 +97,12 @@ export interface Social {
 	url: string;
 }
 
+/** In the column `badges` of the table `claims`, as JSON. */
+export interface BadgeChoice {
+	order: string[];
+	hidden: string[];
+}
+
 /** `GET /api/users/:login` */
 export interface UserDetail extends Person {
 	role: Role | null;
@@ -128,6 +134,8 @@ export interface UserDetail extends Person {
 	awards: Award[];
 	/** "default", an earned year, or null to follow the newest win automatically. */
 	border_year: string | null;
+	/** Which badges the owner hides, and the order they chose, by id. Null if they never chose. */
+	badge_choice: BadgeChoice | null;
 	days: Days;
 	/** The most days in a row ever seen, also before the past year. */
 	best_streak: number;

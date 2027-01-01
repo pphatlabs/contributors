@@ -143,6 +143,7 @@ export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWA
  * @property {string} note
  * @property {{ share: number, text: string }} [next] How near the next metal is, from 0 to 1. Not for gold.
  * @property {boolean} [given] By the creator of the site.
+ * @property {boolean} [placed] In the order that its owner chose.
  * @property {number} [times] How often it was earned, if more than once. Shown beside the medal, not in the name.
  */
 
@@ -166,12 +167,23 @@ const monthName = (/** @type {number} */ m) => new Date(Date.UTC(2000, m - 1)).t
 const monthSpans = (list) =>
   [...Map.groupBy(list, ({ period }) => period.slice(0, 4))].map(([year, months]) => `${spans(months.map(({ period }) => Number(period.slice(5))), monthName)} ${year}`).join(" · ");
 
+/** Everything someone has, in the order they chose, and whether they show it. What they earned since comes last. @param {UserDetail} user */
+export function arrangedBadges(user) {
+  const { order, hidden } = user.badge_choice ?? { order: [], hidden: [] };
+  const at = (/** @type {Badge} */ { id }) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return earnedBadges(user).sort((a, b) => at(a) - at(b)).map((badge) => ({ badge, shown: !hidden.includes(badge.id) }));
+}
+
+/** What everyone sees of it. @param {UserDetail} user @returns {Badge[]} */
+export const badgesOf = (user) =>
+  arrangedBadges(user).filter(({ shown }) => shown).map(({ badge }) => (user.badge_choice ? { ...badge, placed: true } : badge));
+
 /**
  * What someone was given and has earned. Top 10 finishes, the longest streak, contributions and years active stay, as they are saved or only grow. The rank in the country is the one now, so it goes when they fall out of the top 3.
  * @param {UserDetail} user
  * @returns {Badge[]}
  */
-export function badgesOf(user) {
+export function earnedBadges(user) {
   const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
   const [year, total] = [of("1y"), of("total")];
   const streak = user.best_streak;
@@ -1264,7 +1276,7 @@ export const PRIVACY = [
     heading: "If you claim your profile",
     text: [
       "You sign in at GitHub, which tells us your account number and username. We get no access to your code, your email address or anything private, and don’t keep the key that GitHub gives us.",
-      "We store that the profile is claimed, and when. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
+      "We store that the profile is claimed, and when, and which border and achievements you choose to show. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
       "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, you can undo the link at any time.",
     ],
   },
@@ -1298,6 +1310,7 @@ const CLAIM_PROBLEMS = {
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
   border: "That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.",
+  badges: "The achievements weren’t saved. Reload the page and try again.",
   nobody: "Nobody with that name is on the leaderboard.",
   country: BANNED,
   off: "Signing in isn’t available right now. Try again later.",
@@ -1309,6 +1322,7 @@ export const CLAIM_TEXT = {
   add: "Add me to the leaderboard",
   claim: "Claim this profile",
   manage: "Manage your profile",
+  badges: "Choose what everyone sees on your profile and README cards, and in what order. New ones come last.",
   tabs: { overview: "Overview", manage: "Manage" },
   border: "Use the default border, follow your newest country Yearly #1 win, or choose any year you’ve earned.",
   editBorder: "Edit border",
@@ -1354,12 +1368,13 @@ export function claimView({ available, user, profile }, params) {
 /** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params */
 export function manageView(params) {
   const problem = params.get("problem") ?? "";
-  const done = ["sent", "border", "given", "taken"].find((key) => params.has(key));
+  const done = ["sent", "border", "badges", "given", "taken"].find((key) => params.has(key));
   return {
     error: Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : undefined,
     notice: done && {
       sent: "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day.",
       border: "Profile border saved.",
+      badges: "Achievements saved.",
       given: "Badge added.",
       taken: "Badge removed.",
     }[done],
@@ -1380,6 +1395,8 @@ export const ICONS = {
   check: "m5 12.5 4.5 4.5L19 7.5",
   minimize: "M5 12h14",
   restore: "M4 9h11v11H4zM9 9V4h11v11h-5",
+  down: "M12 5v14M19 12l-7 7-7-7",
+  grip: "M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01",
   left: "M19 12H5M12 19l-7-7 7-7",
   company: "M3 21h18M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M15 9h2a2 2 0 0 1 2 2v10M9 7h2M9 11h2M9 15h2",
   pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",

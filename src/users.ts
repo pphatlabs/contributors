@@ -149,7 +149,8 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		finishesOf(db, row.github_id),
 		placesOf(db, row.github_id, row.country),
 		awardsOf(db, row.github_id),
-		db.prepare("SELECT border_year FROM claims WHERE github_id = ?").bind(row.github_id).first<{ border_year: string | null }>(),
+		// Every column, so that profiles also work before the newest migration.
+		db.prepare("SELECT * FROM claims WHERE github_id = ?").bind(row.github_id).first<{ border_year: string | null; badges?: string | null }>(),
 	]);
 	const all = await everyoneWith(db, row.github_id);
 	const [history, finishes, country_places, awards, profile] = await reading;
@@ -190,6 +191,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		best_streak: Math.max(row.best_streak, longestStreak(JSON.parse(row.days).counts)),
 		awards,
 		border_year,
+		badge_choice: profile?.badges ? JSON.parse(profile.badges) : null,
 		history,
 		finishes,
 		country_places,

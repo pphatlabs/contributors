@@ -403,8 +403,34 @@ h1 + .claimed { width: 18px; height: 18px; }
 .settings input[type="email"] { width: 220px; }
 .settings .btn.danger { min-height: max(40px, var(--target)); }
 /* Too many fields to stand beside the text. */
-.settings .award { flex-direction: column; align-items: stretch; }
+.settings .stacked { flex-direction: column; align-items: stretch; }
 .award form > :is(input, select) { flex: 1 1 0; }
+/* The badges to show and their order. */
+.settings .arrange { flex-direction: column; align-items: flex-start; gap: 16px; }
+.arrange ol { width: 100%; list-style: none; }
+.arrange li { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.arrange li + li { box-shadow: inset 0 1px 0 0 var(--line); }
+.arrange li.held { position: relative; border-radius: 10px; background: var(--raised); box-shadow: 0 4px 16px rgb(0 0 0 / 0.3); }
+.arrange .grip { display: grid; place-items: center; width: 28px; height: 44px; color: var(--faint); cursor: grab; touch-action: none; }
+.arrange .held .grip { cursor: grabbing; }
+.medal { display: grid; flex: none; place-items: center; width: 32px; height: 36px; background: linear-gradient(150deg, var(--pale), var(--metal) 38%, var(--deep) 88%); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.medal .icon { width: 16px; height: 16px; color: #fff; }
+.arrange .what { display: grid; flex: 1; min-width: 0; }
+.arrange :is(b, small) { overflow: hidden; font-size: 13px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.arrange small { color: var(--muted); font-size: 12px; }
+.arrange li:has(.toggle input:not(:checked)) :is(.medal, .what) { opacity: 0.4; }
+.move { display: grid; flex: none; place-items: center; width: var(--target); height: var(--target); margin-left: -8px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transition: background-color 150ms ease; }
+.move .icon { width: 16px; height: 16px; color: inherit; }
+.move:disabled { opacity: 0.3; cursor: default; }
+/* The checkbox lies over the switch, unseen, and takes the clicks. */
+.toggle { position: relative; display: grid; flex: none; place-items: center; width: 44px; height: 44px; }
+.toggle input[type="checkbox"] { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.toggle i { position: relative; width: 40px; height: 24px; border-radius: 12px; background: rgb(var(--ink) / 0.14); transition: background-color 150ms ease; }
+.toggle i::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform 150ms ease, background-color 150ms ease; }
+.toggle :checked + i { background: var(--accent); }
+.toggle :checked + i::before { background: var(--card); transform: translateX(16px); }
+.toggle :focus-visible + i { outline: 2px solid var(--body); outline-offset: 2px; }
+.arrange .btn:disabled { cursor: default; }
 /* Apart from the rest, as it can't be undone in full. */
 .danger-zone { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 40%, transparent); }
 .danger-zone h2 { margin: 0; padding-top: 20px; color: var(--bad); }
@@ -412,7 +438,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 .danger-zone section { padding-top: 16px; }
 .danger-zone form { gap: 16px; }
 .settings label { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
-.settings input[type="checkbox"] { flex: none; width: 18px; height: 18px; min-height: 0; accent-color: var(--accent); }
+.settings label input[type="checkbox"] { flex: none; width: 18px; height: 18px; min-height: 0; accent-color: var(--accent); }
 .mine { margin-top: 4px; text-align: center; }
 .own .notice { padding: 8px 12px; border-radius: 12px; background: rgb(85 207 255 / 0.12); color: var(--body); font-size: 12px; line-height: 18px; }
 .own .error { min-height: 0; margin: 0; font-size: 12px; line-height: 18px; }
@@ -983,6 +1009,7 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
 @media (hover: hover) {
   .btn:hover { background: rgb(var(--ink) / 0.12); }
   .btn.primary:hover { background: var(--strong-hover); }
+  .move:not(:disabled):hover { background: rgb(var(--ink) / 0.08); color: var(--text); }
   .country-place:hover { background: rgb(var(--ink) / 0.09); }
   .btn.danger:hover { background: rgb(255 154 144 / 0.22); }
   :is(.views a, .views .btn):hover { color: var(--text); }
