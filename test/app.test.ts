@@ -2075,6 +2075,10 @@ describe("badges for READMEs", () => {
 		expect(built).toContain("Top repositories: one (50 stars), two (40 stars), three (30 stars), four (20 stars)</title>");
 		expect(built).toContain(">About one</text>");
 		expect(built).toContain("</tspan> Go</text>");
+		// A light runs around each repository. Without animation, it doesn't show.
+		expect(built.match(/class="busy"/g)).toHaveLength(4);
+		expect(built).toContain(".busy { opacity: 0; }");
+		expect(built).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		expect(built).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(await (await send("/users/bob/cards/projects.svg")).text()).toMatch(/>(Top repositories will show here soon|No public repositories yet)\.<\/text>/);
 		// Each has a picture of its own.
