@@ -1446,10 +1446,11 @@ describe("claiming a profile", () => {
 		const ownerPage = await send("/users/ann", { headers: { Cookie: cookie } });
 		expect(ownerPage.headers.get("Cache-Control")).toContain("no-store");
 		const ownerHtml = await ownerPage.text();
-		expect(ownerHtml).toContain("Profile border");
+		expect(ownerHtml).toContain('class="own owner"');
+		expect(ownerHtml).not.toContain("Is this you?");
 		expect(ownerHtml).toContain('aria-haspopup="dialog">Edit border</button>');
 		expect(ownerHtml).not.toContain('name="border_year"');
-		expect(await (await send("/users/ann")).text()).not.toContain("profile-border-settings");
+		expect(await (await send("/users/ann")).text()).not.toContain("Edit border");
 		const publicApiUser = await (await send("/api/users/ann")).json();
 		expect(publicApiUser).not.toHaveProperty("profile_owner");
 		const claimPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
@@ -1467,11 +1468,11 @@ describe("claiming a profile", () => {
 		expect(profile).not.toContain('style="--yearly-hue:');
 
 		const { cookie: bob } = await signIn({ id: 2, login: "bob" });
-		expect(await (await send("/users/ann", { headers: { Cookie: bob } })).text()).not.toContain("profile-border-settings");
+		expect(await (await send("/users/ann", { headers: { Cookie: bob } })).text()).not.toContain("Edit border");
 		expect((await act("border", bob, { border_year: "2023" })).headers.get("Location")).toBe("/users/bob?problem=border");
 		expect((await act("border", bob, { border_year: "default" })).headers.get("Location")).toBe("/users/bob?border");
 		expect(await (await send("/api/users/bob", { headers: { Cookie: bob } })).json()).toMatchObject({ border_year: "default" });
-		expect(await (await send("/users/bob", { headers: { Cookie: bob } })).text()).toContain("Profile border");
+		expect(await (await send("/users/bob", { headers: { Cookie: bob } })).text()).toContain('class="own owner"');
 		expect((await act("border", cookie, { border_year: "2025" })).headers.get("Location")).toBe("/users/ann?problem=border");
 		expect(await (await send("/users/ann?problem=border", { headers: { Cookie: cookie } })).text()).toContain("That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.");
 		expect((await act("border", cookie, { border_year: "default" })).headers.get("Location")).toBe("/users/ann?border");
@@ -1916,7 +1917,7 @@ describe("badges for READMEs", () => {
 
 		// It has a page of its own, which a button on the profile leads to.
 		const profile = await (await send("/users/ann")).text();
-		expect(profile).toContain('<a class="btn outline generate" href="/users/ann/readme">Generate README</a>');
+		expect(profile).toMatch(/<a class="btn outline generate" href="\/users\/ann\/readme"><svg.*?<\/svg>Generate README<\/a>/);
 		expect(profile).not.toContain("README studio");
 		expect((await send("/users/nobody/readme")).status).toBe(404);
 		expect((await send("/users/ann/readme/")).status).toBe(200);

@@ -410,8 +410,11 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 :is(.claimed:hover, a:focus-visible .claimed)::after { content: attr(aria-label); position: absolute; z-index: 5; bottom: calc(100% + 8px); left: 50%; translate: -50% 0; padding: 5px 10px; border-radius: 8px; background: var(--tip); box-shadow: 0 6px 20px rgb(0 0 0 / 0.45), inset 0 0 0 1px var(--line); color: #ffffff; font: 400 12px/16px Inter, Kantumruy, system-ui, sans-serif; letter-spacing: normal; white-space: nowrap; pointer-events: none; animation: appear 150ms ease; }
 h1 + .claimed { width: 18px; height: 18px; }
 /* Side by side where they fit. In the narrow column beside the numbers, the button fills the line below. */
-.own { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; margin-top: 18px; }
-.generate { flex: 1 0 auto; }
+.own { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.own > :is(.generate, .mine, .notice, .error) { grid-column: 1 / -1; }
+.own .mine { margin-top: 4px; text-align: center; }
+.own .notice { padding: 8px 12px; border-radius: 12px; background: rgb(85 207 255 / 0.12); color: var(--body); font-size: 12px; line-height: 18px; }
+.own .error { min-height: 0; margin: 0; font-size: 12px; line-height: 18px; }
 .mine { color: var(--faint); font-size: 13px; }
 .mine a { color: var(--body); text-decoration: underline; text-underline-offset: 3px; }
 /* Where someone is between the form and the first email. */
@@ -455,25 +458,23 @@ h1 + .claimed { width: 18px; height: 18px; }
 .back .flag { font-size: 14px; line-height: 1; }
 /* Who it is stays beside what they did, where there is room. */
 .profile { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start; }
-.panel.person { position: sticky; top: 24px; }
-.person > .avatar { display: block; margin-bottom: 18px; border: 1px solid color-mix(in srgb, var(--muted) 38%, var(--bg)); }
-.person > .ring { display: block; width: fit-content; margin: -4px -4px 14px; padding: 4px; }
-.person > .ring .crown { top: -23px; right: -1px; width: 44px; height: 44px; filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); }
-.person h1 { font-size: 26px; line-height: 32px; letter-spacing: -0.02em; }
+/* The links stand beside the photo, and grow towards it. */
+.panel.person { position: sticky; top: 24px; display: grid; grid-template-columns: minmax(0, 1fr) auto; padding: 24px; background: var(--card); }
+.person > * { grid-column: 1 / -1; min-width: 0; }
+.person > :is(.avatar, .ring) { grid-area: 1 / 1; }
+.person > .avatar, .person > .ring .avatar { width: 104px; height: 104px; }
+.person > .avatar { display: block; margin-bottom: 16px; border: 1px solid color-mix(in srgb, var(--muted) 38%, var(--bg)); }
+.person > .ring { display: block; width: fit-content; margin: -4px -4px 16px; padding: 4px; }
+.person > .ring .crown { top: -20px; right: -3px; width: 38px; height: 38px; filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); }
+.person h1 { font-size: 24px; line-height: 32px; letter-spacing: -0.02em; }
 .handle { color: var(--muted); }
-.person .actions { margin-top: 20px; }
-.profile-border-settings { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.profile-border-settings h2 { margin-bottom: 4px; font-size: 14px; line-height: 20px; }
-.profile-border-settings .note { color: var(--muted); font-size: 12px; line-height: 18px; }
-.profile-border-settings .notice { margin: 10px 0; padding: 8px 10px; border-radius: 10px; background: rgb(85 207 255 / 0.12); color: var(--body); font-size: 12px; }
-.profile-border-settings .error { min-height: 0; margin: 8px 0; font-size: 12px; }
-.profile-border-settings > .btn { margin-top: 10px; }
+.person .actions { grid-area: 1 / 2; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin: 0; }
 .btn.outline { min-height: max(40px, var(--target)); background: none; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); }
 .btn.outline .icon { width: 18px; height: 18px; color: inherit; }
 /* Only an icon, until it is pointed at. Then it widens for its name and the icon goes to the right, as in .slide. A website's own icon turns into a chain on the way. Without one, it's a chain all along. */
 .visit { --size: max(40px, var(--target)); --glide: 500ms cubic-bezier(0.65, 0, 0.35, 1); position: relative; display: inline-grid; grid-template-columns: 0fr; gap: 0; padding: 0 0 0 var(--size); transition: grid-template-columns var(--glide), padding var(--glide), background-color 150ms ease; }
 /* The gap before the second one is part of it. So one narrows just as the other widens, and it stays under the pointer. */
-.visit + .visit::before { content: ""; position: absolute; top: 0; right: 100%; bottom: 0; width: 8px; }
+.visit + .visit::before { content: ""; position: absolute; right: 0; bottom: 100%; left: 0; height: 8px; }
 .visit .label { min-width: 0; overflow: hidden; line-height: 20px; opacity: 0; transition: opacity var(--glide); }
 .swap { position: absolute; top: 4px; left: 4px; display: grid; place-items: center; width: calc(var(--size) - 8px); height: calc(var(--size) - 8px); border-radius: 50%; transition: left var(--glide), background-color var(--glide); }
 .swap > * { grid-area: 1 / 1; }
@@ -485,11 +486,17 @@ h1 + .claimed { width: 18px; height: 18px; }
 .visit:focus-visible .swap { left: calc(100% - var(--size) + 4px); background: rgb(var(--ink) / 0.08); }
 .visit:focus-visible .swap:has(.site) .icon { opacity: 1; transform: none; }
 .visit:focus-visible .site { opacity: 0; transform: rotate(90deg) scale(0.4); }
-.live-dot { flex: none; width: 6px; height: 6px; margin: 0 4px; border-radius: 50%; background: #3dd598; box-shadow: 0 0 0 3px rgb(61 213 152 / 0.16); }
-.bio { margin-top: 14px; color: var(--body); overflow-wrap: anywhere; }
-.facts { display: grid; gap: 10px; margin-top: 20px; padding-top: 20px; box-shadow: inset 0 1px 0 0 var(--line); color: var(--muted); font-size: 13px; line-height: 20px; }
+.bio { margin-top: 12px; color: var(--body); overflow-wrap: anywhere; }
+.reach { display: flex; flex-wrap: wrap; gap: 0 16px; margin-top: 12px; color: var(--muted); font-size: 13px; line-height: 20px; }
+.standing { display: grid; gap: 16px; margin-top: 20px; }
+.country-place { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 12px; background: rgb(var(--ink) / 0.05); color: var(--muted); font-size: 13px; line-height: 20px; transition: background-color 150ms ease; }
+.country-place b { color: var(--text); font-size: 20px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.country-place .flag { margin-left: auto; font-size: 20px; line-height: 24px; }
+.active-days p { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 8px; color: var(--muted); font-size: 13px; line-height: 20px; }
+.active-days b { color: var(--body); font-weight: 400; font-variant-numeric: tabular-nums; }
+.active-days progress { --metal: #3dd598; }
+.facts { display: grid; gap: 8px; margin-top: 20px; color: var(--muted); font-size: 13px; line-height: 20px; }
 .facts li { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
-.facts a { color: var(--body); text-decoration: underline; text-decoration-color: rgb(var(--ink) / 0.25); text-underline-offset: 3px; }
 .facts .icon { width: 14px; height: 14px; }
 
 /* One block. The gaps let the lines between the figures show through. */
@@ -607,10 +614,10 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .times { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; padding: 0 7px; border-radius: 999px; background: linear-gradient(150deg, var(--pale), var(--metal)); color: color-mix(in srgb, var(--deep) 74%, #000); font-family: inherit; font-size: 11.5px; font-weight: 700; font-style: normal; line-height: 18px; font-variant-numeric: tabular-nums; }
 .earned b { color: var(--text); font-size: 14px; line-height: 19px; text-wrap: balance; }
 .earned small { max-width: 100%; margin-top: 4px; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 17px; text-overflow: ellipsis; white-space: nowrap; }
-.earned progress, .badge-progress { appearance: none; display: block; width: 100%; height: 4px; margin-top: auto; border: 0; border-radius: 4px; background: rgb(var(--ink) / 0.09); overflow: hidden; }
-:is(.earned progress, .badge-progress)::-webkit-progress-bar { background: none; }
-:is(.earned progress, .badge-progress)::-webkit-progress-value { border-radius: 4px; background: var(--metal); }
-:is(.earned progress, .badge-progress)::-moz-progress-bar { border-radius: 4px; background: var(--metal); }
+.earned progress, .badge-progress, .active-days progress { appearance: none; display: block; width: 100%; height: 4px; margin-top: auto; border: 0; border-radius: 4px; background: rgb(var(--ink) / 0.09); overflow: hidden; }
+:is(.earned progress, .badge-progress, .active-days progress)::-webkit-progress-bar { background: none; }
+:is(.earned progress, .badge-progress, .active-days progress)::-webkit-progress-value { border-radius: 4px; background: var(--metal); }
+:is(.earned progress, .badge-progress, .active-days progress)::-moz-progress-bar { border-radius: 4px; background: var(--metal); }
 /* The bars stand in one line, whatever is above them. */
 .earned small:has(+ progress), .earned small:has(+ .next) { margin-bottom: 14px; }
 .earned .next { margin-top: 7px; color: var(--faint); font-size: 11px; text-wrap: balance; }
@@ -975,6 +982,7 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
 @media (hover: hover) {
   .btn:hover { background: rgb(var(--ink) / 0.12); }
   .btn.primary:hover { background: var(--strong-hover); }
+  .country-place:hover { background: rgb(var(--ink) / 0.09); }
   .btn.danger:hover { background: rgb(255 154 144 / 0.22); }
   .settings summary:hover { color: var(--text); }
   .beside summary:hover, .templates button:hover { background: var(--raised); }
@@ -1016,15 +1024,13 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
 }
 @media (width < 960px) {
   .profile { grid-template-columns: minmax(0, 1fr); }
-  .panel.person { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-items: center; }
-  .panel.person:has(> .ring) { position: relative; top: 0; }
-  .person > :is(.avatar, .ring) { grid-row: 1 / 3; margin: 0; }
+  .panel.person { position: relative; top: 0; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 20px; align-items: center; }
+  .person > :is(.avatar, .ring) { grid-area: 1 / 1 / 3; margin: 0; }
   .person > .avatar, .person > .ring .avatar { width: 80px; height: 80px; }
   .person > .ring .crown { top: -15px; right: -3px; width: 30px; height: 30px; }
-  .person .name { align-self: end; }
-  .person .handle { align-self: start; }
-  .person > :is(.bio, .actions, .facts, .own, .profile-border-settings) { grid-column: 1 / -1; }
-  .generate { flex: none; }
+  .person .name { grid-area: 1 / 2; align-self: end; }
+  .person .handle { grid-area: 2 / 2; align-self: start; }
+  .person .actions { grid-area: 1 / 3 / 3; }
   .facts { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 }
 @media (width < 860px) { .columns, .about { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
