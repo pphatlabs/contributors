@@ -176,9 +176,9 @@ export function badgesOf(user) {
   // Being first of two says little, and neither do people who don't contribute.
   if (user.country && user.country_rank && user.country_active >= 5)
     add("country", `Rank in ${countryName(user.country)}`, "pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
-  // The months and years that ended with them in the top 3 of their country, with the best rank and when it was.
+  // The months that ended with them first in their country, and the years in its top 3, with the best rank and when.
   for (const monthly of [true, false]) {
-    const ended = user.country_places.filter(({ period }) => (period.length === 7) === monthly);
+    const ended = user.country_places.filter(({ period, rank }) => (period.length === 7) === monthly && (!monthly || rank === 1));
     if (!ended.length) continue;
     const best = Math.min(...ended.map(({ rank }) => rank));
     const at = ended.filter(({ rank }) => rank === best);

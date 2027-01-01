@@ -45,16 +45,16 @@ describe("what the Worker and the browser share", () => {
 		expect(names(0, 1, 0, 0, 0)).toEqual([]);
 	});
 
-	it("gives the months and years ended in the top 3 of the country, at the best rank", () => {
+	it("gives the months ended first in the country, and the years ended in its top 3", () => {
 		const places = (...list: [string, number][]) =>
 			badgesOf({ awards: [], tracked: 120, country: null, years: {}, days: { start: "", counts: [] }, best_streak: 0, finishes: NO_FINISHES, periods: [], country_places: list.map(([period, rank]) => ({ period, country: "KH", rank })) } as unknown as Parameters<typeof badgesOf>[0]).map(({ id, metal, name, note, next }) => ({ id, metal, name, note, next: next?.text }));
-		// Only the months at the best rank count, grouped by year.
+		// Only the months at #1 count, grouped by year.
 		expect(places(["2026-02", 2], ["2026-03", 1], ["2026-05", 1], ["2026-12", 1], ["2027-01", 3], ["2027-02", 1])).toEqual([
 			{ id: "country-month", metal: "gold", name: "Monthly #1 ×4", note: "Cambodia · Mar, May, Dec 2026 · Feb 2027", next: undefined },
 		]);
 		expect(places(["2026", 2])).toEqual([{ id: "country-year", metal: "silver", name: "Yearly #2 · 2026", note: "In Cambodia", next: "Gold: #1" }]);
-		expect(places(["2026-06", 3], ["2026", 1], ["2027", 1])).toEqual([
-			{ id: "country-month", metal: "bronze", name: "Monthly #3 ×1", note: "Cambodia · Jun 2026", next: "Silver: #2" },
+		// Second and third in a month give nothing.
+		expect(places(["2026-06", 3], ["2026-07", 2], ["2026", 1], ["2027", 1])).toEqual([
 			{ id: "country-year", metal: "gold", name: "Yearly #1 ×2", note: "Cambodia · 2026, 2027", next: undefined },
 		]);
 		expect(places()).toEqual([]);
