@@ -2150,6 +2150,10 @@ describe("badges for READMEs", () => {
 		expect(tactile).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(tactile).not.toBe(await (await send("/users/ann/cards/tactile.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/tactile.svg")).text()).toContain(">Of the best streak</text>");
+		// Both knobs turn a little, and a light crosses the screen, which doesn't show without animation.
+		expect(tactile.match(/<g class="turn"/g)).toHaveLength(2);
+		expect(tactile).toContain(".sweep { opacity: 0; }");
+		expect(tactile).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		// The desk has a mechanical counter, with a wheel for each digit.
 		const desk = await (await send("/users/bob/cards/desk.svg?theme=light")).text();
 		expect(desk).toContain('width="860" height="360"');
