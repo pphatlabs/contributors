@@ -33,7 +33,7 @@ export async function winners(year) {
           h("section", { class: "card place", id: country, "aria-labelledby": `${country}-name` },
             h("div", { class: "card-top" },
               h("h2", { id: `${country}-name` }, flag(country), name),
-              h("a", { class: "note", href: `/?country=${country}` }, "Leaderboard")),
+              h("a", { class: "note", href: `/?country=${country}` }, `${name} leaderboard`)),
             podium.length > 0 && [
               h("h3", {}, `Top 3 of ${year}`),
               h("ol", { class: "podium", "aria-label": `Top three of ${year} in ${name}` },
