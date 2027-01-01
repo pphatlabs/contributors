@@ -42,6 +42,7 @@ async function render() {
   const typed = focused === "search" ? active?.value : undefined;
   syncHead(page);
   main.replaceChildren(...page.nodes.filter((node) => node !== null && node !== undefined && node !== false));
+  syncBackToTop();
   main.removeAttribute("aria-busy");
   page.ready?.();
   // Redrawing replaces the control in use, so give the focus back to its successor.
@@ -95,10 +96,14 @@ function keepPlace() {
   clearTimeout(scrolled);
   history.replaceState({ ...history.state, y: scrollY }, "");
 }
+function syncBackToTop() {
+  document.querySelector(".back-to-top")?.toggleAttribute("data-visible", scrollY > 600);
+}
 addEventListener("scroll", () => {
   clearTimeout(scrolled);
   scrolled = setTimeout(keepPlace, 150);
 }, { passive: true });
+addEventListener("scroll", syncBackToTop, { passive: true });
 
 async function restore() {
   clearTimeout(scrolled);
@@ -133,6 +138,11 @@ function openAdd(username = "") {
 document.addEventListener("click", (event) => {
   const target = /** @type {Element} */ (event.target);
   if (target.closest("[data-close]")) return dialog.close();
+  if (target.closest("[data-top]")) {
+    event.preventDefault();
+    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    return;
+  }
   const link = /** @type {HTMLAnchorElement | null} */ (target.closest("a[href]"));
   if (!link || link.hasAttribute("data-more") || link.pathname === "/stories" || link.pathname.startsWith("/stories/") || link.pathname.startsWith("/auth/") || link.pathname === "/rss.xml" || link.origin !== location.origin || link.hash || link.target || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();

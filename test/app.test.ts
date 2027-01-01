@@ -737,6 +737,7 @@ describe("pages", () => {
 		expect(home.html).toContain('<meta property="og:site_name" content="TopContributor">');
 		expect(home.description).toContain("GitHub top contributors and top commits");
 		expect(home.main).toContain("<h1>Top GitHub contributors, <em>ranked by their work.</em></h1>");
+		expect(home.main).toContain('class="back-to-top" href="#" aria-label="Back to top" data-top');
 		expect(home.main).toContain("TopContributor");
 		expect(home.main).toContain("GitHub top commits");
 		expect(home.main).toContain('href="/users/Ann"');

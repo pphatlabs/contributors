@@ -197,6 +197,7 @@ export async function leaderboard(params, { go, openAdd }) {
           h("div", { class: "panel-foot" },
             status, problem, prevLink ? h("div", { class: "actions" }, prevLink, more) : more))),
       view.about.length > 0 && aboutSection(view.about),
+      h("a", { class: "back-to-top", href: "#", "aria-label": "Back to top", "data-top": true }, icon("up")),
     ].filter(Boolean),
   };
 }
