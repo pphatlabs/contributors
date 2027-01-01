@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, readmePageView, SITE, siteIconPath, tabPath, userPath, userView } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, readmePageView, SITE, siteIconPath, tabPath, userPath, userView, wonYear } from "./shared.js";
 
 /**
  * @import { Account, UserDetail } from "../src/api"
@@ -63,7 +63,7 @@ export const readmePage = (login, openAdd) => about(login, openAdd, (user) => ({
 
 /** @param {UserDetail} user @param {boolean} profileOwner @param {Account["user"]} [managed] Set on the Manage tab. @returns {Page} */
 function profileOf(user, profileOwner, managed) {
-  const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyBorderYears, ...text } = userView(user);
+  const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyTitle, yearlyBorderYears, ...text } = userView(user);
   const year = calendar(user.days);
   const facts = /** @type {[IconName, Child][]} */ ([
     user.company && ["company", user.company],
@@ -135,7 +135,7 @@ function profileOf(user, profileOwner, managed) {
           crown || yearlyBorder
             ? h("i", {
               class: `ring${yearlyBorder ? " yearly-winner" : ""}`,
-              ...(yearlyBorder ? { "data-year": yearlyBorder, "data-style": yearlyStyle, title: `Country Yearly #1 · ${yearlyBorder}` } : {}),
+              ...(yearlyBorder ? { "data-year": yearlyBorder, "data-style": yearlyStyle, title: yearlyTitle } : {}),
             }, photo, icon("crown"))
             : photo,
           h("div", { class: "name" }, h("h1", {}, name), claimedMark(user), roleBadge(user.role)),
@@ -309,15 +309,21 @@ function animateProfileCounts(targets) {
 function openBorderCollection(user, years, newestYear, newestStyle) {
   document.querySelector("dialog.border-dialog")?.remove();
   const place = user.country ? countryName(user.country) : "your country";
-  // What is saved now, as the value of its choice: "default", "" for the newest win, or a year.
+  // What is saved now, as the value of its choice: "default", "" for the newest one, or a year.
   const saved = user.border_year === "default" || (user.border_year === null && years.length === 0) ? "default" : user.border_year ?? "";
   /** @param {string} value */
   const describe = (value) =>
     value === "default"
       ? { title: "Default", note: "A simple outline.", year: undefined, style: undefined }
       : value === ""
-        ? { title: `Newest win · ${newestYear}`, note: "Changes by itself when you win another year.", year: newestYear ?? undefined, style: newestStyle ?? undefined }
-        : { title: `Yearly #1 · ${value}`, note: `For ending ${value} first in ${place}.`, year: value, style: Number(value) % 12 };
+        ? { title: `Newest · ${newestYear}`, note: "Changes by itself when you earn another year.", year: newestYear ?? undefined, style: newestStyle ?? undefined }
+        : {
+              ...(wonYear(user, value)
+                ? { title: `Yearly #1 · ${value}`, note: `For ending ${value} first in ${place}.` }
+                : { title: `Claimed in ${value}`, note: `For claiming your profile in ${value}.` }),
+              year: value,
+              style: Number(value) % 12,
+            };
   // Eager, as a dialog's images would otherwise wait to be scrolled to.
   /** @param {string | undefined} year @param {number | undefined} style @param {number} size */
   const ringed = (year, style, size) =>
@@ -341,7 +347,7 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
   const choice = (value) => {
     const { title, year, style } = describe(value);
     const input = h("input", { type: "radio", name: "border_year", value, checked: value === saved, onchange: () => show(value) });
-    return h("label", { class: "border-choice" }, input, ringed(year, style, 52), h("b", {}, value === "" ? "Newest win" : value === "default" ? title : year), value === saved && h("small", {}, "In use"));
+    return h("label", { class: "border-choice" }, input, ringed(year, style, 52), h("b", {}, value === "" ? "Newest" : value === "default" ? title : year), value === saved && h("small", {}, "In use"));
   };
   const group = (/** @type {string} */ heading, /** @type {Child[]} */ ...items) => h("div", { class: "border-group" }, h("h3", {}, heading), h("div", { class: "border-grid" }, ...items));
 

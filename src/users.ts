@@ -5,6 +5,9 @@ import { countryOf, isBanned } from "./country";
 import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
 import { finishesOf, placesOf, ranksOf } from "./history";
 
+/** Everyone who claimed their profile before 2027 has the border of 2026, even if they didn't end that year first in their country. */
+export const CLAIM_BORDER = { year: "2026", before: Date.UTC(2027, 0, 1) };
+
 /** Where each period's count is kept. */
 const COLUMN_OF = { "24h": "c_24h", "7d": "c_7d", "1m": "c_1m", "1y": "c_1y", total: "c_total" } as const satisfies Record<Period, keyof Entry>;
 
@@ -150,15 +153,16 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		placesOf(db, row.github_id, row.country),
 		awardsOf(db, row.github_id),
 		// Every column, so that profiles also work before the newest migration.
-		db.prepare("SELECT * FROM claims WHERE github_id = ?").bind(row.github_id).first<{ border_year: string | null; badges?: string | null; sections?: string | null }>(),
+		db.prepare("SELECT * FROM claims WHERE github_id = ?").bind(row.github_id).first<{ claimed_at: number; border_year: string | null; badges?: string | null; sections?: string | null }>(),
 	]);
 	const all = await everyoneWith(db, row.github_id);
 	const [history, finishes, country_places, awards, profile] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
 	const selectedBorder = profile?.border_year;
+	const claim_border = profile && profile.claimed_at < CLAIM_BORDER.before ? CLAIM_BORDER.year : null;
 	const border_year = selectedBorder === "default"
 		? "default"
-		: selectedBorder && country_places.some(({ period, country, rank }) => period === selectedBorder && country === row.country && rank === 1 && /^\d{4}$/.test(period))
+		: selectedBorder && (selectedBorder === claim_border || country_places.some(({ period, country, rank }) => period === selectedBorder && country === row.country && rank === 1 && /^\d{4}$/.test(period)))
 			? selectedBorder
 			: null;
 	return {
@@ -191,6 +195,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		best_streak: Math.max(row.best_streak, longestStreak(JSON.parse(row.days).counts)),
 		awards,
 		border_year,
+		claim_border,
 		badge_choice: profile?.badges ? JSON.parse(profile.badges) : null,
 		sections: profile?.sections ? JSON.parse(profile.sections) : null,
 		history,

@@ -989,12 +989,16 @@ export function listView(list, q) {
   };
 }
 
+/** Whether they ended the year first in their country. The other way to a border is the claim. @param {UserDetail} user @param {string | null} year */
+export const wonYear = (user, year) => user.country_places.some(({ period, country, rank }) => period === year && country === user.country && rank === 1);
+
 /** What a user's page says, and where it is. @param {UserDetail} user */
 export function userView(user) {
   const name = user.name ?? user.login;
   const place = user.country ? countryName(user.country) : "";
-  const yearlyWins = user.country_places.filter(({ period, country, rank }) => country === user.country && rank === 1 && /^\d{4}$/.test(period));
-  const yearlyBorder = user.border_year === "default" ? null : yearlyWins.some(({ period }) => period === user.border_year) ? user.border_year : yearlyWins.at(-1)?.period ?? null;
+  const wins = user.country_places.map(({ period }) => period).filter((period) => /^\d{4}$/.test(period) && wonYear(user, period));
+  const yearlyBorderYears = [...new Set(user.claim_border ? [...wins, user.claim_border] : wins)].sort();
+  const yearlyBorder = user.border_year === "default" ? null : user.border_year && yearlyBorderYears.includes(user.border_year) ? user.border_year : yearlyBorderYears.at(-1) ?? null;
   const yearlyStyle = yearlyBorder === null ? null : Number(yearlyBorder) % 12;
   const { counts } = user.days;
   const active = counts.filter(Boolean).length;
@@ -1031,7 +1035,8 @@ export function userView(user) {
     crown: MEDALS.find((metal) => user.periods.some((place) => medalOf(place) === metal)),
     yearlyBorder,
     yearlyStyle,
-    yearlyBorderYears: yearlyWins.map(({ period }) => period),
+    yearlyTitle: `${wonYear(user, yearlyBorder) ? "Country Yearly #1 ·" : "Claimed in"} ${yearlyBorder}`,
+    yearlyBorderYears,
     title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub Commits, Contributions & Rank`,
     description: `${name} made ${plural(year.count, "GitHub commit and contribution", "GitHub commits and contributions")} in the past year, rank ${number(year.rank)} of ${number(user.tracked)} top contributors${place && user.country_rank ? ` (#${number(user.country_rank)} in ${place})` : ""}, and ${number(total.count)} in total${first < 0 ? "" : ` since ${years[first][0]}`}.`,
     path: userPath(user.login),
@@ -1326,7 +1331,7 @@ const CLAIM_PROBLEMS = {
   busy: "You asked for this a few times already. Try again tomorrow.",
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
-  border: "That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.",
+  border: "That border isn’t unlocked. End a year first in your country to unlock it.",
   sections: "The order wasn’t saved. Reload the page and try again.",
   badges: "The achievements weren’t saved. Reload the page and try again.",
   nobody: "Nobody with that name is on the leaderboard.",
@@ -1343,7 +1348,7 @@ export const CLAIM_TEXT = {
   badges: "Choose what everyone sees on your profile and README cards, and in what order. New ones come last.",
   sections: "Put them in the order everyone sees. One with nothing to show is left out.",
   tabs: { overview: "Overview", manage: "Manage" },
-  border: "Use the default border, follow your newest country Yearly #1 win, or choose any year you’ve earned.",
+  border: "Use the default border, always the newest one you have, or any year you’ve earned.",
   editBorder: "Edit border",
   weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",

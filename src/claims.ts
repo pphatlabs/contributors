@@ -2,7 +2,7 @@ import { SECTIONS } from "../public/shared.js";
 import type { Account, Award, BadgeChoice, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
-import { addUser, Banned, CREATOR, findUser, Removed, standingOf } from "./users";
+import { addUser, Banned, CLAIM_BORDER, CREATOR, findUser, Removed, standingOf } from "./users";
 
 /** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
 
@@ -131,19 +131,19 @@ export async function ownsClaimedProfile(db: D1Database, { github_id }: Session,
 	return Boolean(await db.prepare("SELECT 1 FROM users JOIN claims USING (github_id) WHERE users.github_id = ? AND users.login = ? COLLATE NOCASE").bind(github_id, login).first());
 }
 
-/** Saves the default profile border or a country Yearly #1 border the claimed user earned. */
+/** Saves the default profile border, or one the claimed user earned: with a country Yearly #1, or with their claim. */
 export async function setProfileBorder(db: D1Database, { github_id }: Session, borderYear: string | null): Promise<boolean> {
 	if (borderYear !== null && borderYear !== "default" && !/^\d{4}$/.test(borderYear)) return false;
 	const saved = await db.prepare(`UPDATE claims
 		SET border_year = ?
 		WHERE github_id = ?
-		AND (? IS NULL OR ? = 'default' OR EXISTS (
+		AND (? IS NULL OR ? = 'default' OR (? = ? AND claimed_at < ?) OR EXISTS (
 			SELECT 1 FROM users
 			JOIN country_places ON country_places.github_id = users.github_id AND country_places.country = users.country
 			WHERE users.github_id = claims.github_id AND country_places.period = ? AND length(country_places.period) = 4 AND country_places.rank = 1
 		))
 		RETURNING github_id`)
-		.bind(borderYear, github_id, borderYear, borderYear, borderYear)
+		.bind(borderYear, github_id, borderYear, borderYear, borderYear, CLAIM_BORDER.year, CLAIM_BORDER.before, borderYear)
 		.first<{ github_id: number }>();
 	return Boolean(saved);
 }
