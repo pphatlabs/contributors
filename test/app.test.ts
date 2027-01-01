@@ -2212,6 +2212,11 @@ describe("badges for READMEs", () => {
 		expect(product).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(product).not.toBe(await (await send("/users/ann/cards/product.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/product.svg")).text()).toContain(">Followers</text>");
+		// Light glides over the box and the columns. Without animation, it doesn't show.
+		expect(product).toContain('<path class="sheen"');
+		expect(product).toContain('<g class="lit"');
+		expect(product).toContain(".sheen, .lit { opacity: 0; }");
+		expect(product).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 	});
 
 	it("draws the radar design", async () => {
