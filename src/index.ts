@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { BANNED, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS } from "../public/shared.js";
+import { BANNED, DEFAULT_PERIOD, HOME, isAward, isPeriod, PROFILE_CARDS, winnersPath } from "../public/shared.js";
 import type { MailProblem } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
@@ -11,9 +11,9 @@ import { accountOf, comeBack, finishSignIn, forgetSessions, leave, linkEmail, ow
 import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
-import { saveRanks } from "./history";
+import { saveRanks, winnerYears, winnersOf } from "./history";
 import { siteIcon } from "./icon";
-import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, readmePage, send, sitemap, userPage } from "./pages";
+import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, readmePage, send, sitemap, userPage, winnersPage } from "./pages";
 import { isTheme, readmeCard, smallCard } from "./readme";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
@@ -97,6 +97,11 @@ app.get("/api/country", (c) => {
 	return c.json({ country: known, offsets: known ? offsetsOf(known, typeof timezone === "string" ? timezone : undefined, new Date("2027-01-01T00:00:00Z")) : [] }, 200, { "Cache-Control": "private, no-store" });
 });
 
+app.get("/api/winners/:year", async (c) => {
+	const winners = await winnersOf(c.env.DB, c.req.param("year"));
+	return winners ? c.json(winners) : c.json({ error: "Nobody won a country in that year." }, 404);
+});
+
 app.all("/api/*", (c) => c.json({ error: "Not found." }, 404));
 
 app.get("/", async (c) => send(c.env.ASSETS, c.req.url, await listPage(c.env.DB, new URL(c.req.url).searchParams)));
@@ -145,6 +150,12 @@ app.get("/users/:login/cards/:file{[a-z0-9-]+\\.svg}", async (c) => {
 app.get("/users/:login/website-icon", (c) => siteIcon(c.env, c.req.param("login"), (work) => c.executionCtx.waitUntil(work)));
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", [`${STORY}/`, "/stories", "/stories/"], (c) => c.redirect(STORY, 301));
+app.on("GET", ["/winners/:year{\\d{4}}", "/winners/:year{\\d{4}}/"], async (c) => send(c.env.ASSETS, c.req.url, await winnersPage(c.env.DB, c.req.param("year")!)));
+// The newest year, which changes on 1 January.
+app.on("GET", ["/winners", "/winners/"], async (c) => {
+	const [year] = await winnerYears(c.env.DB);
+	return year ? c.redirect(winnersPath(year), 302) : send(c.env.ASSETS, c.req.url, notFound("Page not found"));
+});
 app.on("GET", ["/faq", "/faq/"], (c) => send(c.env.ASSETS, c.req.url, faqPage()));
 app.on("GET", ["/privacy", "/privacy/"], (c) => send(c.env.ASSETS, c.req.url, privacyPage()));
 

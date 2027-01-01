@@ -1,7 +1,7 @@
 import { html, raw } from "hono/html";
 import {
 	ALL_PERIODS, avatarUrl, AWARDS, badgesOf, bestRank, CLAIM_TEXT, claimedBy, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, SITE, statsOf, SUBSCRIBE_PAGE, userPath,
-	userView,
+	userView, winnersPath, winnersView,
 } from "../public/shared.js";
 import type { MarkdownNode, ProfileCard } from "../public/shared.js";
 import type { Account, Period, Role, UserDetail } from "./api";
@@ -9,6 +9,7 @@ import { everyone } from "./board";
 import { cardAlt, cardPath, HEIGHT, WIDTH } from "./card";
 import { isCountry } from "./country";
 import { FEED } from "./feed";
+import { winnerYears, winnersOf } from "./history";
 import { hasStory, STORY } from "./story";
 import { getUser, listUsers, PAGE_SIZE } from "./users";
 
@@ -266,7 +267,7 @@ export function mailPage({ pathname, searchParams }: URL): Page {
  * about themselves, such as names, goes in here, as an assistant could take it for instructions.
  */
 export async function llms(db: D1Database, origin: string): Promise<{ text: string; modified: number | undefined }> {
-	const all = await everyone(db);
+	const [all, years] = await Promise.all([everyone(db), winnerYears(db).catch(() => [])]);
 	const users = new Map<string, number>();
 	let active = 0;
 	let week = 0;
@@ -307,7 +308,7 @@ ${FAQ.map(({ question, answer }) => `- **${question}** ${answer}`).join("\n")}
 
 - [Leaderboard](${origin}/): everyone, by contributions in the past 7 days. Add \`?period=\` with ${periods}, \`country=\` with a two-letter ISO code such as \`KH\`, \`q=\` to search by username or name, and \`page=\` (${PAGE_SIZE} users per page). Profiles are at \`${origin}/users/{username}\` and their README studio is at \`${origin}/users/{username}/readme\`.
 - [FAQ](${origin}${FAQ_PAGE.path}): how people are counted and ranked.
-${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top 10 contributors of the past 7 days, counted down as an AMP story.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week, from the complete 7-day ranks saved on Mondays.
+${years.length ? `- [${years[0]} winners by country](${origin}${winnersPath(years[0]!)}): who ended the year in the top 3 of their country, and who was #1 at the end of each month. Other years: ${years.slice(1).map((year) => `\`${winnersPath(year)}\``).join(", ") || "none yet"}.\n` : ""}${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top 10 contributors of the past 7 days, counted down as an AMP story.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week, from the complete 7-day ranks saved on Mondays.
 - [Weekly email](${origin}${SUBSCRIBE_PAGE.path}): the same top 10, by email every Monday.
 - [Claim a profile](${origin}/claim): sign in with GitHub (no scopes requested) to show that a profile is yours, get your own rank by email, or leave the leaderboard.
 - [Privacy policy](${origin}${PRIVACY_PAGE.path}): what the site stores about listed profiles, claimed accounts, subscribers and visitors, and how to have it deleted.
@@ -450,6 +451,44 @@ export async function readmePage(db: D1Database, login: string, segment: string)
 		data: { path: `/users/${segment}`, json: user },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">${icon("left")}Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(user.login)}">${user.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${README_CRUMB}</span></nav>
 <div class="beside studio"><div class="studio-title"><h1>${README_TITLE}</h1><p>${README_TEXT}</p></div>${readme}${starters}<aside class="library" aria-label="Cards for your README">${tabs}<div class="shelf"><details open><summary><h2>Profile cards</h2><small>${PROFILE_CARDS.length}</small></summary><ul class="whole">${PROFILE_CARDS.map((card) => html`<li>${pictures(card)}<b>${card.name}</b><small>${card.note}</small></li>`)}</ul></details>${badges.length > 0 && html`<details><summary><h2>Achievements</h2><small>${badges.length}</small></summary>${achievements(badges)}</details>`}<details><summary><h2>Stats</h2><small>${stats.length}</small></summary><ul class="stats">${stats.map(({ name, note, wide }) => html`<li${wide ? raw(' class="wide"') : ""}><b>${name}</b><small>${note}</small></li>`)}</ul></details></div></aside></div>`,
+	};
+}
+
+/** Who ended a year, and each month of it, on top of their country. */
+export async function winnersPage(db: D1Database, year: string): Promise<Page> {
+	const winners = await winnersOf(db, year);
+	if (!winners) return notFound("Page not found");
+	const { title, description, path, heading, em, subtitle, countries, others } = winnersView(winners);
+	const picture = (user: { avatar_url: string; metal?: string }, size: number) =>
+		user.metal ? html`<i class="ring">${avatar(user.avatar_url, size)}${icon("crown")}</i>` : avatar(user.avatar_url, size);
+	return {
+		status: 200,
+		title,
+		description,
+		path,
+		image: PREVIEW,
+		preload: ["/fonts/instrument-serif-latin-italic.woff2"],
+		about: (origin) => ({
+			"@context": "https://schema.org",
+			"@type": "CollectionPage",
+			"@id": `${origin + path}#page`,
+			url: origin + path,
+			name: title,
+			description,
+			inLanguage: "en",
+			isPartOf: { "@type": "WebSite", "@id": `${origin}/#website`, name: SITE_NAME, url: `${origin}/` },
+			hasPart: countries.filter(({ podium }) => podium.length).map(({ name, podium }) => ({
+				"@type": "ItemList",
+				name: `Top GitHub contributors in ${name}, ${year}`,
+				itemListOrder: "https://schema.org/ItemListOrderDescending",
+				itemListElement: podium.map((user) => ({ "@type": "ListItem", position: user.rank, name: user.name ?? user.login, url: origin + userPath(user.login) })),
+			})),
+		}),
+		data: { path: `/winners/${year}`, json: winners },
+		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${heading}</span></nav>
+<div class="winners"><h1>${heading} <em>${em}</em></h1><p class="subtitle">${subtitle}</p>${countries.length > 1 && html`<nav class="jump" aria-label="Countries">${countries.map(({ country, name }) => html`<a href="#${country}"><span class="flag" aria-hidden="true">${flagOf(country)}</span>${name}</a>`)}</nav>`}
+${countries.map(({ country, name, podium, months, most }) => html`<section class="card place" id="${country}" aria-labelledby="${country}-name"><div class="card-top"><h2 id="${country}-name"><span class="flag" aria-hidden="true">${flagOf(country)}</span>${name}</h2><a class="note" href="/?country=${country}">Leaderboard</a></div>${podium.length > 0 && html`<h3>Top 3 of ${year}</h3><ol class="podium" aria-label="Top three of ${year} in ${name}">${podium.map((user) => html`<li class="step ${user.metal}"><a href="${userPath(user.login)}">${picture(user, 96)}<span class="spot"><span class="sr">Rank </span>${number(user.rank)}</span><span class="title"><b>${user.name ?? user.login}</b>${claimedMark(user)}</span><small>@${user.login}</small><span class="total"><b>${number(user.count)}</b><small>in ${year}</small></span></a></li>`)}</ol>`}${months.length > 0 && html`<h3>#1 of each month</h3>${most.map(({ winner, months: won }) => html`<p class="most gold"><span>Most months at #1</span><a href="${userPath(winner.login)}">${avatar(winner.avatar_url, 24)}<b>${winner.name ?? winner.login}</b></a><em class="times"><span class="sr">, ${number(won.length)} times</span><span aria-hidden="true">×${number(won.length)}</span></em><small>${won.join(", ")}</small></p>`)}<ol class="month-wins">${months.map(({ name: month, winners: first }) => html`<li class="gold"><small>${month}</small>${first.map((user) => html`<a href="${userPath(user.login)}"><i class="ring">${avatar(user.avatar_url, 36)}</i><span><b>${user.name ?? user.login}</b><small>@${user.login}</small></span></a>`)}</li>`)}</ol>`}</section>`)}
+${others.length > 0 && html`<p class="ask">Other years: ${others.map((other, i) => html`${i ? ", " : ""}<a href="${winnersPath(other)}">${other}</a>`)}</p>`}</div>`,
 	};
 }
 

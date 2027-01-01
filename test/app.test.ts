@@ -120,7 +120,7 @@ beforeAll(async () => {
 	await applyD1Migrations(env.DB, (env as unknown as { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).TEST_MIGRATIONS);
 });
 beforeEach(async () => {
-	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers", "claims", "removed", "sessions", "email_links", "awards"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers", "claims", "removed", "sessions", "email_links", "awards", "country_places"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 	accounts = [];
 	asked = [];
 	mails = [];
@@ -890,6 +890,41 @@ describe("pages", () => {
 		}
 		expect((await ask(`${old}/api/users`)).status).toBe(200);
 		for (const host of ["topcontributor.dev", "feat-x-contributors.sophat.workers.dev", "localhost:8787"]) expect((await ask(`https://${host}/`)).status).toBe(200);
+	});
+
+	it("shows each country's winners of a year, but only of people still there", async () => {
+		const place = (id: number, period: string, rank: number) => env.DB.prepare("INSERT INTO country_places (github_id, period, country, rank) VALUES (?, ?, 'KH', ?)").bind(id, period, rank);
+		// Bob was first in Cambodia in April, and is in Japan now. Ann was only second in June.
+		await env.DB.batch([place(1, `${YEAR}`, 1), place(1, `${YEAR}-03`, 1), place(1, `${YEAR}-05`, 1), place(1, `${YEAR}-06`, 2), place(2, `${YEAR}-04`, 1), place(2, `${YEAR - 1}-04`, 1)]);
+
+		const winners = await get(`/api/winners/${YEAR}`);
+		expect(winners).toEqual({
+			year: `${YEAR}`,
+			years: [`${YEAR}`],
+			countries: [{
+				country: "KH",
+				podium: [{ login: "Ann", name: "Ann Lee", avatar_url: expect.any(String), country: "KH", rank: 1, claimed: false, count: 12 }],
+				months: [`${YEAR}-03`, `${YEAR}-05`].map((month) => ({ month, winners: [expect.objectContaining({ login: "Ann", rank: 1 })] })),
+			}],
+		});
+		const page = await read(`/winners/${YEAR}`);
+		expect(page).toMatchObject({ status: 200, canonical: `https://example.com/winners/${YEAR}`, hidden: false });
+		expect(page.main).toContain(`<h1>${YEAR} winners <em>by country.</em></h1>`);
+		expect(page.main).toContain("<small>March</small>");
+		expect(page.main).toMatch(/Most months at #1<\/span><a href="\/users\/Ann">.*?×2<\/span><\/em><small>Mar, May<\/small>/);
+		expect(page.main).not.toContain("April");
+		expect(page.main).not.toContain("June");
+		expect(page.main).not.toContain("/users/bob");
+		expect(page.data).toEqual({ path: `/winners/${YEAR}`, json: winners });
+		expect(page.about.hasPart[0].itemListElement).toEqual([{ "@type": "ListItem", position: 1, name: "Ann Lee", url: "https://example.com/users/Ann" }]);
+
+		const latest = await send("/winners", { redirect: "manual" });
+		expect([latest.status, latest.headers.get("Location")]).toEqual([302, `/winners/${YEAR}`]);
+		expect(await (await send("/llms.txt")).text()).toContain(`(https://example.com/winners/${YEAR}): who ended the year`);
+		// Only bob's, who has left.
+		expect((await read(`/winners/${YEAR - 1}`)).status).toBe(404);
+		expect((await send(`/api/winners/${YEAR - 1}`)).status).toBe(404);
+		expect((await send("/api/winners/soon")).status).toBe(404);
 	});
 
 	it("answers questions on the FAQ page", async () => {

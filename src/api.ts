@@ -58,6 +58,26 @@ export interface CountryPlace {
 	rank: number;
 }
 
+/** A winner on the winners page. */
+export interface Winner extends Person {
+	rank: number;
+	claimed: boolean;
+}
+
+/** `GET /api/winners/:year`: who ended the year, and each month of it, on top of their country. */
+export interface Winners {
+	year: string;
+	/** Every year with winners, newest first. */
+	years: string[];
+	countries: {
+		country: string;
+		/** The top 3 of the year, with what they did in it. Empty while it isn't over. */
+		podium: (Winner & { count: number })[];
+		/** Oldest first. Several people when they tied. */
+		months: { month: string; winners: Winner[] }[];
+	}[];
+}
+
 /** How often someone was in the top 10 when a day, week, month or year ended, and their best rank then. */
 export type Finishes = Record<Exclude<Period, "total">, { count: number; best: number | null }>;
 
