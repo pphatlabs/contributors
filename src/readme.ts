@@ -877,7 +877,7 @@ async function magazineCard(user: UserDetail, theme: Theme): Promise<string> {
 
 	const today = new Date(Date.parse(start) + (counts.length - 1) * 86_400_000);
 	const issue = counts.length ? today.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
-	const masthead = html`${serif(left, 38, 23, "TopContributor", c.ink, `font-weight="700" letter-spacing="-0.3"`)}${serif(right, 37, 13.5, issue, c.muted, `font-style="italic" text-anchor="end"`)}${line(left, 50, right - left, c.ink, 3)}${line(left, 55, right - left, c.ink)}`;
+	const masthead = html`${serif(left, 38, 23, "TopContributor", c.ink, `font-weight="700" letter-spacing="-0.3"`)}${serif(right, 37, 13.5, issue, c.muted, `font-style="italic" text-anchor="end"`)}${line(left, 50, right - left, c.ink, 3)}<rect class="rule" x="${left}" y="50" width="${right - left}" height="3" fill="${c.red}"/>${line(left, 55, right - left, c.ink)}`;
 
 	const frame = { x: left, y: 72, w: 180, h: 224 };
 	const portrait = html`<rect x="${frame.x}" y="${frame.y}" width="${frame.w}" height="${frame.h}" fill="${c.red}"/>${
@@ -912,7 +912,7 @@ async function magazineCard(user: UserDetail, theme: Theme): Promise<string> {
 	const step = main.w / Math.max(1, months.length);
 	const figure = html`${months.map(({ label, count }, i) => {
 		const high = count > 0 ? Math.max(2, (count / most) * tall) : 0;
-		return html`<rect x="${(main.x + i * step).toFixed(1)}" y="${(317 - high).toFixed(1)}" width="${(step - 3).toFixed(1)}" height="${high.toFixed(1)}" fill="${i === top ? c.red : c.ink}"/>${serif(Number((main.x + i * step + (step - 3) / 2).toFixed(1)), 333, 12, label[0], c.muted, `text-anchor="middle"`)}`;
+		return html`<rect${count > 0 && raw(` class="bar" style="animation-delay:${(1.6 + i * 0.12).toFixed(2)}s"`)} x="${(main.x + i * step).toFixed(1)}" y="${(317 - high).toFixed(1)}" width="${(step - 3).toFixed(1)}" height="${high.toFixed(1)}" fill="${i === top ? c.red : c.ink}"/>${serif(Number((main.x + i * step + (step - 3) / 2).toFixed(1)), 333, 12, label[0], c.muted, `text-anchor="middle"`)}`;
 	})}${line(main.x, 317, main.w - 3, c.ink)}`;
 
 	const side = { x: 610, w: right - 610 };
@@ -923,10 +923,18 @@ async function magazineCard(user: UserDetail, theme: Theme): Promise<string> {
 	const near = `No. ${number(user.country_rank ?? 0)}`;
 	const among = `of ${number(user.country_tracked)} in ${place}`;
 	const [value, note] = place && user.country_rank ? [near, near.length * 12.5 + among.length * 6.5 + 8 < side.w ? among : `in ${clip(place, 16)}`] : [number(counts.filter(Boolean).length), "active days in the year"];
-	const numbers = html`${line(590, 72, 1)}<rect x="590" y="72" width="1" height="262" fill="${c.rule}"/>${serif(side.x, 92, 19, "No.", c.red, `font-style="italic"`)}${serif(side.x + 34, 162, big, rank, c.ink, `font-weight="700" letter-spacing="-3"`)}${serif(side.x, 190, 15, html`of ${number(user.tracked)} worldwide${year.count > 0 && html`<tspan fill="${c.muted}">, ${shareOf(year.rank, user.tracked).toLowerCase()}</tspan>`}`)}${line(side.x, 206, side.w)}${serif(side.x, 237, 26, html`${value}<tspan font-size="14" font-weight="400" dx="8" fill="${c.muted}">${note}</tspan>`, c.ink, `font-weight="700"`)}${line(side.x, 254, side.w)}${serif(side.x, 280, 15, best.length ? plural(best.length, "achievement") : "No achievements yet", best.length ? c.ink : c.muted)}${best.map((badge, i) => sign(ICONS[badge.icon] ?? ICONS.star!, side.x + i * apart, 300, 0.83, (METALS[badge.metal] ?? METALS.bronze!)[theme === "dark" ? 0 : 1]))}`;
+	const numbers = html`${line(590, 72, 1)}<rect x="590" y="72" width="1" height="262" fill="${c.rule}"/>${serif(side.x, 92, 19, "No.", c.red, `font-style="italic"`)}${serif(side.x + 34, 162, big, rank, c.ink, `font-weight="700" letter-spacing="-3"`)}${serif(side.x, 190, 15, html`of ${number(user.tracked)} worldwide${year.count > 0 && html`<tspan fill="${c.muted}">, ${shareOf(year.rank, user.tracked).toLowerCase()}</tspan>`}`)}${line(side.x, 206, side.w)}${serif(side.x, 237, 26, html`${value}<tspan font-size="14" font-weight="400" dx="8" fill="${c.muted}">${note}</tspan>`, c.ink, `font-weight="700"`)}${line(side.x, 254, side.w)}${serif(side.x, 280, 15, best.length ? plural(best.length, "achievement") : "No achievements yet", best.length ? c.ink : c.muted)}${best.map((badge, i) => html`<g class="medal" style="animation-delay:${(3.6 + i * 0.14).toFixed(2)}s">${sign(ICONS[badge.icon] ?? ICONS.star!, side.x + i * apart, 300, 0.83, (METALS[badge.metal] ?? METALS.bronze!)[theme === "dark" ? 0 : 1])}</g>`)}`;
+
+	// Calm, as on paper: red ink runs through the rule under the title and drains again, then the months and the achievements move a little.
+	const motion = `.rule { opacity: 0; transform-origin: ${left}px 0; } .bar, .medal { transform-box: fill-box; transform-origin: center bottom; }
+.rule { animation: rule 9s ease-in-out infinite; } .bar { animation: bar 9s ease-in-out infinite; } .medal { animation: medal 9s ease-in-out infinite; }
+@keyframes rule { 0% { transform: scaleX(0); opacity: 1; } 20% { transform: scaleX(1); opacity: 1; } 55% { transform: scaleX(1); opacity: 1; } 70% { transform: scaleX(1); opacity: 0; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes bar { 4% { transform: scaleY(0.75); } 10% { transform: scaleY(1); } }
+@keyframes medal { 3% { transform: translateY(-4px); } 8% { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
 
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .serif { font-family: ${SERIF}; }`)}</style><rect width="${width}" height="${height}" fill="${c.paper}"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="${c.rule}"/>${masthead}${portrait}${headline}${article}${figure}${numbers}</svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .serif { font-family: ${SERIF}; } ${motion}`)}</style><rect width="${width}" height="${height}" fill="${c.paper}"/><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="${c.rule}"/>${masthead}${portrait}${headline}${article}${figure}${numbers}</svg>`);
 }
 
 /** The big card as the 1970s pictured the space age: striped bands, a sun with slats, a porthole and atomic stars. */

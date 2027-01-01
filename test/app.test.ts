@@ -2192,6 +2192,10 @@ describe("badges for READMEs", () => {
 		expect(magazine).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(magazine).not.toBe(await (await send("/users/ann/cards/magazine.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/magazine.svg")).text()).toContain(">PROFILE</text>");
+		// Red ink runs through the rule under the title. Without animation, it doesn't show.
+		expect(magazine).toContain('<rect class="rule"');
+		expect(magazine).toContain(".rule { opacity: 0;");
+		expect(magazine).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		// The retro one has a tower for each month.
 		const retro = await (await send("/users/ann/cards/retro.svg?theme=light")).text();
 		expect(retro).toContain('width="860" height="360"');
