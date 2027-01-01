@@ -1568,6 +1568,20 @@ describe("claiming a profile", () => {
 		expect(await names()).toEqual(["Contributor", "Claimed profile"]);
 	});
 
+	it("sends all that the Manage tab needs along with it", async () => {
+		const { cookie } = await signIn(ann);
+		const data = async (path: string, headers = {}) => JSON.parse((await (await send(path, { headers })).text()).match(/id="data">(.*?)<\/script>/)![1]!);
+		const sent = await data("/users/ANN?tab=manage", { Cookie: cookie });
+		expect(sent.map((one: { path: string }) => one.path)).toEqual(["/users/ANN/claim", "/users/ann"]);
+		expect(sent[0].json).toMatchObject({ profile: { mine: true }, user: { listed: true } });
+		expect(sent[1].json).toMatchObject({ login: "ann", profile_owner: true });
+		expect((await data("/users/ANN", { Cookie: cookie })).json.profile_owner).toBe(true);
+		expect((await data("/users/ann")).json).not.toHaveProperty("profile_owner");
+		// A session that has ended owns nothing.
+		await env.DB.prepare("UPDATE sessions SET expires_at = 0").run();
+		expect((await data("/users/ann", { Cookie: cookie })).json).not.toHaveProperty("profile_owner");
+	});
+
 	it("lets an owner put the cards of their profile in order", async () => {
 		const { cookie } = await signIn(ann);
 		const found = async () => [...(await (await send("/users/ann")).text()).matchAll(/<(?:dl class="(kpis)"|section class="card (history|words|near)")/g)].map((match) => match[1] ?? match[2]);

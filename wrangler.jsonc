@@ -6,6 +6,8 @@
   "workers_dev": true,
   // Gives previews an address. It counts from the next deploy of main.
   "preview_urls": true,
+  // Next to the database, which is in western North America. A page asks it several things in turn, and from far away every one of them waits for the trip there.
+  "placement": { "region": "gcp:us-west2" },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

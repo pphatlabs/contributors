@@ -59,8 +59,19 @@ function fill(el, props, children) {
   return el;
 }
 
-/** The Worker sends the first answer along with the page. @type {{ path: string, json: any } | null} */
-let sent = JSON.parse(document.getElementById("data")?.textContent ?? "null");
+/** The Worker sends the first answers along with the page. @type {{ path: string, json: any }[]} */
+let sent = [JSON.parse(document.getElementById("data")?.textContent ?? "[]")].flat();
+
+/**
+ * What the owner of a profile sees of it, for a minute, so that its tabs switch at once.
+ * Saving anything there loads the document again, which forgets it. @type {Map<string, { at: number, json: any }>}
+ */
+const kept = new Map();
+/** @param {string} path @param {any} json */
+function keep(path, json) {
+  if (json.profile_owner || json.profile?.mine) kept.set(path, { at: Date.now(), json });
+  return json;
+}
 
 /**
  * What the call gives back is up to who calls: src/api.ts has the answers.
@@ -69,9 +80,12 @@ let sent = JSON.parse(document.getElementById("data")?.textContent ?? "null");
  * @returns {Promise<any>}
  */
 export async function api(path, data) {
-  const first = sent;
-  sent = null;
-  if (!data && first?.path === path) return first.json;
+  const first = sent.find((one) => one.path === path);
+  // Only for the first page. Later ones ask again.
+  sent = first ? sent.filter((one) => one !== first) : [];
+  if (!data && first) return keep(path, first.json);
+  const before = kept.get(path);
+  if (!data && before && Date.now() - before.at < 60_000) return before.json;
   let res;
   try {
     res = await fetch(`/api${path}`, data
@@ -82,7 +96,7 @@ export async function api(path, data) {
   }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(json.error ?? "Something went wrong. Try again."), { status: res.status });
-  return json;
+  return data ? json : keep(path, json);
 }
 
 /** @param {string} url @param {number} size */

@@ -14,6 +14,8 @@ export interface Session {
 	hash: string;
 	github_id: number;
 	login: string;
+	/** Their name on the leaderboard, if they are on it and claimed it. */
+	listed: string | null;
 }
 
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -98,7 +100,9 @@ async function claim(env: Env, { github_id, login }: Pick<Session, "github_id" |
 
 export async function sessionOf(db: D1Database, cookie: string | undefined): Promise<Session | null> {
 	if (!cookie) return null;
-	return db.prepare("SELECT hash, github_id, login FROM sessions WHERE hash = ? AND expires_at > ?").bind(hex(await sha256(cookie)), Date.now()).first<Session>();
+	return db.prepare(`SELECT sessions.hash, sessions.github_id, sessions.login, users.login AS listed FROM sessions
+		LEFT JOIN claims ON claims.github_id = sessions.github_id LEFT JOIN users ON users.github_id = claims.github_id
+		WHERE sessions.hash = ? AND sessions.expires_at > ?`).bind(hex(await sha256(cookie)), Date.now()).first<Session>();
 }
 
 export const signOut = (db: D1Database, { hash }: Session) => db.prepare("DELETE FROM sessions WHERE hash = ?").bind(hash).run();
@@ -107,29 +111,31 @@ export const signOut = (db: D1Database, { hash }: Session) => db.prepare("DELETE
 export async function accountOf(env: Env, session: Session | null): Promise<Account> {
 	const available = Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
 	if (!session) return { available, user: null };
-	const [row, weekly] = await Promise.all([
+	// All at once: each question that waits for another is one more trip to the database.
+	const [row, weekly, standing] = await Promise.all([
 		env.DB.prepare("SELECT users.login, users.name, users.avatar_url FROM users JOIN claims USING (github_id) WHERE github_id = ?").bind(session.github_id).first<{ login: string; name: string | null; avatar_url: string }>(),
 		env.DB.prepare("SELECT 1 FROM subscribers WHERE github_id = ? AND confirmed_at IS NOT NULL").bind(session.github_id).first(),
+		session.listed ? standingOf(env.DB, session.github_id) : { tracked: 0, periods: [] },
 	]);
 	const known = row ?? { login: session.login, name: null, avatar_url: `https://avatars.githubusercontent.com/u/${session.github_id}` };
-	const standing = row ? await standingOf(env.DB, session.github_id) : { tracked: 0, periods: [] };
 	return { available, user: { ...known, ...standing, listed: Boolean(row), creator: session.github_id === CREATOR, weekly: Boolean(weekly) } };
 }
 
 /** What the page that claims this profile shows. Null if nobody has that name. */
 export async function claimOf(env: Env, session: Session | null, login: string): Promise<Account | null> {
-	const row = await env.DB.prepare("SELECT u.github_id, u.login, u.avatar_url, c.github_id IS NOT NULL AS claimed FROM users u LEFT JOIN claims c USING (github_id) WHERE u.login = ? COLLATE NOCASE")
-		.bind(login)
-		.first<{ github_id: number; login: string; avatar_url: string; claimed: number }>();
+	const [row, account] = await Promise.all([
+		env.DB.prepare("SELECT u.github_id, u.login, u.avatar_url, c.github_id IS NOT NULL AS claimed FROM users u LEFT JOIN claims c USING (github_id) WHERE u.login = ? COLLATE NOCASE")
+			.bind(login)
+			.first<{ github_id: number; login: string; avatar_url: string; claimed: number }>(),
+		accountOf(env, session),
+	]);
 	if (!row) return null;
 	const profile = { login: row.login, avatar_url: row.avatar_url, claimed: !!row.claimed, mine: row.github_id === session?.github_id };
-	return { ...(await accountOf(env, session)), profile };
+	return { ...account, profile };
 }
 
 /** Whether this signed-in person owns the claimed profile at this address. */
-export async function ownsClaimedProfile(db: D1Database, { github_id }: Session, login: string): Promise<boolean> {
-	return Boolean(await db.prepare("SELECT 1 FROM users JOIN claims USING (github_id) WHERE users.github_id = ? AND users.login = ? COLLATE NOCASE").bind(github_id, login).first());
-}
+export const ownsClaimedProfile = (session: Session | null, login: string) => session?.listed?.toLowerCase() === login.toLowerCase();
 
 /** Saves the default profile border, or one the claimed user earned: with a country Yearly #1, or with their claim. */
 export async function setProfileBorder(db: D1Database, { github_id }: Session, borderYear: string | null): Promise<boolean> {

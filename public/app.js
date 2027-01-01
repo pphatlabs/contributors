@@ -173,6 +173,19 @@ document.addEventListener("keydown", (event) => {
 });
 addEventListener("popstate", restore);
 
+// Forms the server answers with another page: the button shows that it is working, and a second press doesn't send it again.
+document.addEventListener("submit", (event) => {
+  const { target, submitter } = event;
+  if (event.defaultPrevented || !(target instanceof HTMLFormElement) || target.method !== "post") return;
+  if (target.querySelector("[aria-busy]")) return event.preventDefault();
+  // Not disabled, as the name and value of a disabled button aren't sent.
+  submitter?.setAttribute("aria-busy", "true");
+});
+// Back to a page that the browser kept as it was.
+addEventListener("pageshow", ({ persisted }) => {
+  if (persisted) for (const button of document.querySelectorAll("button[aria-busy]")) button.removeAttribute("aria-busy");
+});
+
 const form = /** @type {HTMLFormElement} */ (dialog.querySelector("form"));
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
