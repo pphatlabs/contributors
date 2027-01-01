@@ -1490,11 +1490,32 @@ describe("claiming a profile", () => {
 		expect(await (await send("/api/users/bob", { headers: { Cookie: bob } })).json()).toMatchObject({ border_year: "default" });
 		expect(await (await send("/users/bob", { headers: { Cookie: bob } })).text()).toContain('<a href="/users/bob?tab=manage">Manage</a>');
 		expect((await act("border", cookie, { border_year: "2025" })).headers.get("Location")).toBe("/claim?problem=border");
-		expect(await (await send("/users/ann?tab=manage&problem=border", { headers: { Cookie: cookie } })).text()).toContain("That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.");
+		expect(await (await send("/users/ann?tab=manage&problem=border", { headers: { Cookie: cookie } })).text()).toContain("That border isn’t unlocked. End a year first in your country to unlock it.");
 		expect((await act("border", cookie, { border_year: "default" })).headers.get("Location")).toBe("/claim?border");
 		expect(await (await send("/api/users/ann", { headers: { Cookie: cookie } })).json()).toMatchObject({ border_year: "default" });
 		expect((await act("border", cookie, { border_year: "" })).headers.get("Location")).toBe("/claim?border");
 		expect(await (await send("/users/ann")).text()).toContain('data-year="2024"');
+	});
+
+	it("gives the border of 2026 to everyone who claimed before 2027, without calling it a win", async () => {
+		const { cookie } = await signIn(ann);
+		const claimedAt = (time: number) => env.DB.prepare("UPDATE claims SET claimed_at = ? WHERE github_id = 1").bind(time).run();
+		const page = async () => (await send("/users/ann")).text();
+		await claimedAt(Date.UTC(2027, 0, 1));
+		expect(await page()).not.toContain('data-year="2026"');
+		expect((await act("border", cookie, { border_year: "2026" })).headers.get("Location")).toBe("/claim?problem=border");
+		await claimedAt(Date.UTC(2027, 0, 1) - 1);
+		expect(await page()).toContain('data-year="2026" data-style="10" title="Claimed in 2026"');
+		expect((await act("border", cookie, { border_year: "2026" })).headers.get("Location")).toBe("/claim?border");
+		expect(await (await send("/api/users/ann")).json()).toMatchObject({ border_year: "2026", claim_border: "2026" });
+		expect((await act("border", cookie, { border_year: "2025" })).headers.get("Location")).toBe("/claim?problem=border");
+		expect((await act("border", cookie, { border_year: "default" })).headers.get("Location")).toBe("/claim?border");
+		expect(await page()).not.toContain('data-year="2026"');
+		// Who did win the year is told so.
+		await env.DB.prepare("UPDATE users SET country = 'KH' WHERE github_id = 1").run();
+		await env.DB.prepare("INSERT OR REPLACE INTO country_places VALUES (1, '2026', 'KH', 1)").run();
+		await act("border", cookie, { border_year: "" });
+		expect(await page()).toContain('title="Country Yearly #1 · 2026"');
 	});
 
 	it("signs in at /login without GitHub only on localhost, and only as DEV_LOGIN", async () => {

@@ -356,7 +356,7 @@ export async function userPage(db: D1Database, login: string, segment: string, p
 		const { heading, title, text } = missingUser(login);
 		return notFound(heading, title, text);
 	}
-	const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, ...text } = userView(user);
+	const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyTitle, ...text } = userView(user);
 	const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
 	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
 	/** The cards, which the owner can put in another order. The calendar needs the script. */
@@ -428,7 +428,7 @@ export async function userPage(db: D1Database, login: string, segment: string, p
 		}),
 		data: account ? { path: `/users/${segment}/claim`, json: account } : { path: `/users/${segment}`, json: { ...user, ...(profileOwner ? { profile_owner: true } : {}) } },
 		main: html`<nav class="back" aria-label="Breadcrumb"><a href="/">Leaderboard</a>${place && html`<span class="sep" aria-hidden="true">/</span><a href="/?country=${user.country}"><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span> ${place}</a>`}</nav>
-<div class="profile"><section class="panel person${crown ? ` ${crown}` : ""}${yearlyBorder ? " yearly-winner" : ""}" aria-label="Profile">${crown || yearlyBorder ? html`<i class="ring${yearlyBorder ? " yearly-winner" : ""}"${yearlyBorder ? raw(` data-year="${yearlyBorder}" data-style="${yearlyStyle}" title="Country Yearly #1 · ${yearlyBorder}"`) : ""}>${photo}<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.crown}"></path></svg></i>` : photo}
+<div class="profile"><section class="panel person${crown ? ` ${crown}` : ""}${yearlyBorder ? " yearly-winner" : ""}" aria-label="Profile">${crown || yearlyBorder ? html`<i class="ring${yearlyBorder ? " yearly-winner" : ""}"${yearlyBorder ? raw(` data-year="${yearlyBorder}" data-style="${yearlyStyle}" title="${yearlyTitle}"`) : ""}>${photo}<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.crown}"></path></svg></i>` : photo}
 <div class="name"><h1>${name}</h1>${claimedMark(user)}${roleBadge(user.role)}</div>
 <p class="handle">@${user.login}</p>
 ${user.bio && html`<p class="bio">${user.bio}</p>`}
