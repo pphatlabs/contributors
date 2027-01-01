@@ -87,6 +87,8 @@ export interface UserDetail extends Person {
 	refreshed_at: number;
 	tracked: number;
 	country_tracked: number;
+	/** Of them, who contributed in the past year. */
+	country_active: number;
 	country_rank: number | null;
 	periods: { period: Period; count: number; rank: number }[];
 	years: Record<string, number>;
@@ -94,6 +96,8 @@ export interface UserDetail extends Person {
 	/** Badges that the creator of the site gave them. */
 	awards: Award[];
 	days: Days;
+	/** The most days in a row ever seen, also before the past year. */
+	best_streak: number;
 	/** The last days that were saved, oldest first. */
 	history: RankDay[];
 	finishes: Finishes;

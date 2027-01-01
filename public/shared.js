@@ -134,14 +134,14 @@ export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWA
 const FINISHES = [["24h", "Daily"], ["7d", "Weekly"], ["1m", "Monthly"], ["1y", "Yearly"]];
 
 /**
- * What someone was given and has earned. What is earned is worked out from the profile, so it isn't stored, and goes when the numbers no longer reach it. Only top 10 finishes stay, as they come from the saved ranks.
+ * What someone was given and has earned. Top 10 finishes, the longest streak, contributions and years active stay, as they are saved or only grow. The rank in the country is the one now, so it goes when they fall out of the top 3.
  * @param {UserDetail} user
  * @returns {Badge[]}
  */
 export function badgesOf(user) {
   const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
   const [year, total] = [of("1y"), of("total")];
-  const streak = longestStreak(user.days.counts);
+  const streak = user.best_streak;
   const active = Object.values(user.years).filter(Boolean).length;
   /** @type {Badge[]} */
   const badges = /** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => ({ ...AWARDS[award], id: award, label: AWARDS[award].name, given: true }));
@@ -173,8 +173,8 @@ export function badgesOf(user) {
     const { count, best } = user.finishes[period];
     if (best) add(`top-${period}`, `${name} top 10`, "crown", best, [1, 3, 10], () => `${name} top 10 ×${number(count)}`, `Best: rank ${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`));
   }
-  // Being first of two says little.
-  if (user.country && user.country_rank && user.country_tracked >= 5)
+  // Being first of two says little, and neither do people who don't contribute.
+  if (user.country && user.country_rank && user.country_active >= 5)
     add("country", `Rank in ${countryName(user.country)}`, "pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
   add("streak", "Longest streak", "flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
   add("contributions", "Contributions", "commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);

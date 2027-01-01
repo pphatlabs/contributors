@@ -105,6 +105,16 @@ const refresh = async (minute = 0) => {
 	await worker.scheduled({ scheduledTime: minute * 60_000 } as ScheduledController, env);
 };
 const logins = (list: { users: { login: string }[] }) => list.users.map((u) => u.login);
+/**
+ * A scheduled run with the clock at `time`, so GitHub's calendar ends that day. Everyone is read again first, as
+ * they are in the hour after midnight, so the ranks of the day before are saved.
+ */
+const runAt = async (time: string) => {
+	forgetFeed();
+	vi.setSystemTime(Date.parse(time));
+	await env.DB.prepare("UPDATE users SET checked_at = 0").run();
+	await worker.scheduled({ scheduledTime: Date.parse(time) } as ScheduledController, env);
+};
 
 beforeAll(async () => {
 	await applyD1Migrations(env.DB, (env as unknown as { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).TEST_MIGRATIONS);
@@ -134,7 +144,10 @@ beforeEach(async () => {
 	contributors = () => Response.json([]);
 	vi.spyOn(globalThis, "fetch").mockImplementation(github);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.useRealTimers();
+});
 
 describe("usernames", () => {
 	it("accepts a name, an @name and a profile link", () => {
@@ -162,7 +175,7 @@ describe("saving database reads", () => {
 		accounts = [{ id: 1, login: "ann", days: [1] }];
 		await submit("ann");
 		await get("/api/users");
-		await env.DB.prepare("INSERT INTO users SELECT 2, 'n2', 'bob', name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials FROM users").run();
+		await env.DB.prepare("INSERT INTO users SELECT 2, 'n2', 'bob', name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials, 0, NULL FROM users").run();
 		const user: any = await (await ask("/api/users/bob")).json();
 		expect([user.tracked, user.periods[0].rank]).toEqual([2, 2]);
 	});
@@ -285,7 +298,7 @@ describe("leaderboard", () => {
 	});
 
 	it("pages through everyone", async () => {
-		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials FROM users WHERE github_id = 1").bind(i).run();
+		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials, 0, NULL FROM users WHERE github_id = 1").bind(i).run();
 		const [first, second, past] = [await get("/api/users?page=1"), await get("/api/users?page=2"), await get("/api/users?page=9")];
 		expect(first.matches).toBe(29);
 		expect(new Set([...logins(first), ...logins(second)]).size).toBe(29);
@@ -409,6 +422,7 @@ describe("rank history", () => {
 	const days = async () => (await env.DB.prepare("SELECT day, tracked FROM snapshots ORDER BY day").all()).results;
 
 	beforeEach(async () => {
+		vi.setSystemTime(Date.parse("2027-01-03T23:30:00Z"));
 		accounts = [
 			{ id: 1, login: "ann", days: [5, 0], location: "Cambodia" },
 			{ id: 2, login: "bob", days: [0, 5], years: { [YEAR - 1]: 100 } },
@@ -417,27 +431,64 @@ describe("rank history", () => {
 		for (const { login } of accounts) await submit(login);
 	});
 
-	it("saves the ranks that the leaderboard shows", async () => {
-		await run("2026-12-30T00:00:00Z");
+	it("saves how each period ended at midnight, without today", async () => {
+		// What ann did so many days ago. A period goes from the same date a week, month or year back to yesterday.
+		const ago = (counts: Record<number, number>) => Array.from({ length: 366 }, (_, i) => counts[365 - i] ?? 0);
+		accounts[0] = { ...accounts[0]!, days: ago({ 0: 100, 1: 1, 7: 10, 8: 1000, 31: 20_000, 32: 300_000, 365: 4_000_000 }), years: { [YEAR]: 5_000_000 } };
+		// More than ann today, but nothing yesterday.
+		accounts[1]!.days = [0, 500];
+		// A Monday. The month began on 4 December, and the year on 4 January 2026.
+		await runAt("2027-01-04T00:00:00Z");
 		const rows = await saved();
 		expect(rows).toHaveLength(3);
-		expect(rows[0]).toMatchObject({ github_id: 1, day: "2026-12-30", country: "KH", r_24h: 1, c_24h: 5 });
-		expect(await days()).toEqual([{ day: "2026-12-30", tracked: 3 }]);
-		for (const [i, { login }] of accounts.entries()) {
-			for (const { period, rank, count } of (await get(`/api/users/${login}`)).periods) expect(rows[i]).toMatchObject({ [`r_${period}`]: rank, [`c_${period}`]: count });
-		}
+		expect(rows[0]).toMatchObject({ github_id: 1, day: "2027-01-04", country: "KH", c_24h: 1, c_7d: 11, c_1m: 21_011, c_1y: 4_321_011, c_total: 4_999_900, r_24h: 1 });
+		expect(rows[1]).toMatchObject({ github_id: 2, c_24h: 0, r_24h: 2 });
+		expect(await days()).toEqual([{ day: "2027-01-04", tracked: 3 }]);
+	});
+
+	it("waits until everyone was read again since midnight, or until 06:00", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const at = (time: string) => (vi.setSystemTime(Date.parse(time)), run(time));
+		// Read at 23:30, so nobody is due again at midnight.
+		await at("2027-01-04T00:00:00Z");
+		expect(await days()).toEqual([]);
+		await at("2027-01-04T01:00:00Z");
+		expect(await days()).toEqual([{ day: "2027-01-04", tracked: 3 }]);
+
+		// GitHub keeps failing for bob, so his day is saved at 06:00 with what was read of it at 01:00.
+		intercept = ({ key }) => (key === "node-2" ? new Response("", { status: 502 }) : undefined);
+		await at("2027-01-04T23:30:00Z");
+		for (const hour of ["00", "01", "05"]) await at(`2027-01-05T${hour}:00:00Z`);
+		expect(await days()).toHaveLength(1);
+		await at("2027-01-05T06:00:00Z");
+		expect((await saved()).filter((row) => row.day === "2027-01-05").map((row) => row.c_24h)).toEqual([5, 5, 0]);
 	});
 
 	it("saves once a day, in the first run of an hour", async () => {
-		await run("2026-12-30T00:05:00Z");
+		await runAt("2027-01-04T00:05:00Z");
 		expect(await days()).toEqual([]);
-		await run("2026-12-30T01:00:00Z");
-		await env.DB.prepare("UPDATE users SET c_24h = 99").run();
-		await run("2026-12-30T02:00:00Z");
-		expect((await saved()).map((row) => row.c_24h)).toEqual([5, 5, 0]);
-		await run("2026-12-31T00:00:00Z");
-		expect((await days()).map(({ day }) => day)).toEqual(["2026-12-30", "2026-12-31"]);
+		await runAt("2027-01-04T01:00:00Z");
+		accounts[0]!.days = [99, 0];
+		await runAt("2027-01-04T02:00:00Z");
+		expect((await saved()).map((row) => row.c_24h)).toEqual([5, 0, 0]);
+		await runAt("2027-01-05T00:00:00Z");
+		expect((await days()).map(({ day }) => day)).toEqual(["2027-01-04", "2027-01-05"]);
 		expect(await saved()).toHaveLength(6);
+	});
+
+	it("keeps the longest streak, also once it is longer than the calendar", async () => {
+		const best = async () => (await get("/api/users/ann")).best_streak;
+		// Every day the calendar has, and on.
+		accounts[0]!.days = Array(366).fill(1);
+		await runAt("2027-01-04T12:00:00Z");
+		expect(await best()).toBe(366);
+		await runAt("2027-01-05T12:00:00Z");
+		await runAt("2027-01-06T12:00:00Z");
+		expect(await best()).toBe(368);
+		// It ended, and the calendar shows a shorter one since.
+		accounts[0]!.days = [1, 1, 0, 0];
+		await runAt("2027-01-07T12:00:00Z");
+		expect(await best()).toBe(368);
 	});
 
 	it("saves nothing if it fails halfway, still refreshes, and tries again", async () => {
@@ -675,7 +726,7 @@ describe("pages", () => {
 
 	it("renders the podium on page 1 and paginates with crawlable links", async () => {
 		for (let i = 0; i < 26; i++)
-			await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 1, 0, 0, 0, years, 0, days, 0, refreshed_at, 0, country, 0, top_repos, socials FROM users WHERE github_id = 1")
+			await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 1, 0, 0, 0, years, 0, days, 0, refreshed_at, 0, country, 0, top_repos, socials, 0, NULL FROM users WHERE github_id = 1")
 				.bind(i)
 				.run();
 		const first = await read("/");
@@ -828,15 +879,15 @@ describe("pages", () => {
 		};
 		expect(await xml()).not.toContain("<item>");
 
-		await env.DB.prepare("UPDATE users SET name = ?1 WHERE login = 'Ann'").bind(`${evil}\u0001`).run();
-		const save = (time: string) => worker.scheduled({ scheduledTime: Date.parse(time) } as ScheduledController, env);
+		accounts[0]!.name = `${evil}\u0001`;
 		// A Wednesday, the first day of all, then Thursday, Monday and Tuesday.
-		for (const day of ["2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05"]) await save(`${day}T00:00:00Z`);
+		for (const day of ["2026-12-30", "2026-12-31", "2027-01-04", "2027-01-05"]) await runAt(`${day}T00:00:00Z`);
 		const text = await xml();
 		expect([...text.matchAll(/<guid isPermaLink="false">topcontributor-week-(.*?)<\/guid>/g)].map((match) => match[1])).toEqual(["2027-01-04", "2026-12-30"]);
 		expect(text).toContain("<title>Top GitHub contributors, 4 January 2027</title>");
 		expect(text).toContain("<pubDate>Mon, 04 Jan 2027 00:00:00 GMT</pubDate>");
-		expect(text).toContain("(@Ann, Cambodia): 12 contributions&lt;/li&gt;");
+		// The week before, so without the 7 of today.
+		expect(text).toContain("(@Ann, Cambodia): 5 contributions&lt;/li&gt;");
 		expect(text).not.toContain("<script>");
 		expect(text).not.toContain("&lt;script&gt;");
 		expect(text).not.toContain("\u0001");
@@ -937,10 +988,7 @@ describe("the weekly email", () => {
 	};
 	const rows = async () => (await env.DB.prepare("SELECT * FROM subscribers ORDER BY id").all<any>()).results;
 	const tokenIn = (text: string) => text.match(/token=([a-f\d]{48})/)![1]!;
-	const at = (time: string) => {
-		forgetFeed();
-		return worker.scheduled({ scheduledTime: Date.parse(time) } as ScheduledController, env);
-	};
+	const at = runAt;
 	/** People who confirmed in the week before `week`. */
 	const readers = (count: number) =>
 		env.DB.batch(Array.from({ length: count }, (_, i) => env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week) VALUES (?, ?, 1, 1, '2026-12-28')").bind(`r${i}@example.com`, String(i).padStart(48, "0"))));
@@ -1007,7 +1055,8 @@ describe("the weekly email", () => {
 	});
 
 	it("sends each week's top 10 once, with who moved", async () => {
-		accounts = [{ id: 1, login: "ann", name: "<b>Ann</b>", days: [9], location: "Cambodia" }, { id: 2, login: "bob", days: [5] }];
+		// Each did it yesterday, so it counts in the week that ended.
+		accounts = [{ id: 1, login: "ann", name: "<b>Ann</b>", days: [9, 0], location: "Cambodia" }, { id: 2, login: "bob", days: [5, 0] }];
 		for (const { login } of accounts) await submit(login);
 		await at("2026-12-28T00:00:00Z");
 		await readers(1);
@@ -1015,7 +1064,7 @@ describe("the weekly email", () => {
 		await at("2027-01-03T23:00:00Z");
 		expect(mails).toHaveLength(0);
 
-		await env.DB.prepare("UPDATE users SET c_7d = 1200 WHERE login = 'bob'").run();
+		accounts[1]!.days = [1200, 0];
 		await at("2027-01-04T00:00:00Z");
 		await at("2027-01-04T01:00:00Z");
 		expect(mails.map((mail) => mail.to)).toEqual(["r0@example.com"]);
@@ -1031,7 +1080,7 @@ describe("the weekly email", () => {
 	});
 
 	it("spreads many readers over the days, and tries again after a failure", async () => {
-		accounts = [{ id: 1, login: "ann", days: [9] }];
+		accounts = [{ id: 1, login: "ann", days: [9, 0] }];
 		await submit("ann");
 		await readers(100);
 		vi.spyOn(console, "error").mockImplementation(() => {});
@@ -1360,7 +1409,9 @@ describe("claiming a profile", () => {
 	});
 
 	it("puts someone's rank in the weekly email, once the address agrees", async () => {
-		const at = (time: string) => (forgetFeed(), worker.scheduled({ scheduledTime: Date.parse(time) } as ScheduledController, env));
+		const at = runAt;
+		accounts[0]!.days = [9, 0];
+		accounts[1]!.days = [5, 0];
 		await env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week) VALUES ('ann@example.com', 'a', 1, 1, '2026-12-28'), ('eve@example.com', 'b', 1, 1, '2026-12-28')").run();
 		await at("2026-12-28T00:00:00Z");
 		const { cookie } = await signIn(ann);
@@ -1382,7 +1433,7 @@ describe("claiming a profile", () => {
 		expect(await count("subscribers")).toBe(2);
 
 		mails = [];
-		await env.DB.prepare("UPDATE users SET c_7d = 700 WHERE login = 'bob'").run();
+		accounts[1]!.days = [700, 0];
 		await at("2027-01-04T00:00:00Z");
 		const to = (email: string) => mails.find((mail) => mail.to === email)!;
 		expect(to("ann@example.com").text).toContain("You: rank 2 of 2, 9 contributions [▼ 1]");
@@ -1391,7 +1442,8 @@ describe("claiming a profile", () => {
 		expect(to("eve@example.com").html).not.toContain(">You<");
 
 		mails = [];
-		await act("stop-weekly", cookie);
+		// A week has gone by, and with it the session.
+		await act("stop-weekly", (await signIn(ann)).cookie);
 		await at("2027-01-11T00:00:00Z");
 		expect(mails.map((mail) => mail.text.includes("You: rank"))).toEqual([false, false]);
 	});

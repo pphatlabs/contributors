@@ -23,7 +23,7 @@ describe("what the Worker and the browser share", () => {
 	it("gives badges for what the numbers reach", () => {
 		const user = (year: number, rank: number, streak: number, total: number, years: number, country_rank = 1, country_tracked = 5, awards: string[] = [], weeks = { count: 0, best: null as number | null }) =>
 			({
-				awards, tracked: 120, country: "KH", country_rank, country_tracked,
+				awards, tracked: 120, country: "KH", country_rank, country_tracked, country_active: country_tracked, best_streak: streak,
 				finishes: { ...NO_FINISHES, "7d": weeks },
 				periods: [{ period: "7d", count: year, rank }, { period: "1y", count: year, rank }, { period: "total", count: total, rank: 1 }],
 				days: { start: "2026-01-01", counts: [0, ...Array(streak).fill(1)] },
@@ -38,13 +38,17 @@ describe("what the Worker and the browser share", () => {
 		expect(badgesOf(user(9, 6, 365, 20_000, 0, 9)).map(({ next }) => next)).toEqual([undefined, { share: 0.4, text: "Gold: 50K" }]);
 		// First among too few people, or for doing nothing.
 		expect(names(9, 11, 0, 0, 0, 1, 4)).toEqual([]);
+		// Five people, but one of them doesn't contribute.
+		expect(badgesOf({ ...user(9, 11, 0, 0, 0), country_active: 4 }).map(({ id }) => id)).toEqual([]);
+		// The longest streak is the one saved, which may be older than the past year on the calendar.
+		expect(badgesOf({ ...user(9, 11, 29, 0, 0, 4), best_streak: 120 }).map(({ metal, name }) => `${metal} ${name}`)).toEqual(["silver 100-day streak"]);
 		expect(names(0, 1, 0, 0, 0)).toEqual([]);
 	});
 
 	it("counts top 10 finishes, with the metal of the best one", () => {
 		const weekly = (count: number, best: number | null, rank = 40, year = 9) => {
 			const user = {
-				awards: [], tracked: 120, country: null, years: {}, days: { start: "", counts: [] },
+				awards: [], tracked: 120, country: null, years: {}, days: { start: "", counts: [] }, best_streak: 0,
 				finishes: { ...NO_FINISHES, "7d": { count, best } }, periods: [{ period: "7d", count: year, rank }],
 			} as unknown as Parameters<typeof badgesOf>[0];
 			return badgesOf(user).find(({ name }) => name.startsWith("Weekly"));
@@ -61,7 +65,7 @@ describe("what the Worker and the browser share", () => {
 		const crown = (...places: [count: number, rank: number][]) =>
 			userView({
 				login: "ann", name: null, country: null, website: null, bio: null, awards: [], followers: 0, repos: 0, tracked: 9, missing_years: 0, joined_at: "2020-01-01T00:00:00Z",
-				years: {}, finishes: NO_FINISHES, days: { start: "2026-01-01", counts: [] }, nearby: { country: null, users: [] },
+				years: {}, finishes: NO_FINISHES, days: { start: "2026-01-01", counts: [] }, best_streak: 0, nearby: { country: null, users: [] },
 				periods: places.map(([count, rank], i) => ({ period: ["24h", "7d", "1m", "1y", "total"][i], count, rank })),
 			} as unknown as Parameters<typeof userView>[0]).crown;
 		expect(crown([281, 1], [382, 4], [2532, 2])).toBe("gold");
@@ -74,11 +78,11 @@ describe("what the Worker and the browser share", () => {
 	it("writes the README code: about me, the card in each of GitHub's modes, top repositories and contact links", () => {
 		const base = {
 			country: null, awards: [], followers: 1, repos: 12, tracked: 9, country_tracked: 0, country_rank: null, missing_years: 0, joined_at: "2020-02-01T00:00:00Z", refreshed_at: Date.UTC(2026, 11, 28),
-			years: {}, finishes: NO_FINISHES, days: { start: "2026-01-01", counts: [] as number[] }, nearby: { country: null, users: [] }, periods: [] as object[], company: null, location: null,
+			years: {}, finishes: NO_FINISHES, days: { start: "2026-01-01", counts: [] as number[] }, best_streak: 0, nearby: { country: null, users: [] }, periods: [] as object[], company: null, location: null,
 		};
 		const codeOf = (user: object) => readmeCode({ ...base, ...user } as unknown as Parameters<typeof readmeCode>[0]);
 		const ann = {
-			years: { 2025: 1200, 2026: 300 }, days: { start: "2026-01-01", counts: [1, 2, 0, 3] }, country: "KH", country_rank: 1, country_tracked: 3,
+			years: { 2025: 1200, 2026: 300 }, days: { start: "2026-01-01", counts: [1, 2, 0, 3] }, best_streak: 2, country: "KH", country_rank: 1, country_tracked: 3, country_active: 3,
 			periods: [{ period: "1y", count: 300, rank: 2 }, { period: "total", count: 1500, rank: 2 }],
 			login: "ann", name: "  Ann Lee ", bio: "Builds compilers.", company: null, location: "Phnom Penh", website: "ann.dev",
 			top_repos: [

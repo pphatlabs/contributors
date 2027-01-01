@@ -1,5 +1,5 @@
 import type { Award, Period, Role, UserDetail, UserList } from "./api";
-import { isAward } from "../public/shared.js";
+import { currentStreak, isAward, longestStreak } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf, isBanned } from "./country";
 import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
@@ -86,7 +86,7 @@ function nearbyOf(all: Entry[], githubId: number, country: string | null): UserD
 	};
 }
 
-type Row = Omit<Snapshot, "years" | "days" | "top_repos" | "socials"> & { country: string | null; years: string; days: string; top_repos: string; socials: string; refreshed_at: number };
+type Row = Omit<Snapshot, "years" | "days" | "top_repos" | "socials"> & { country: string | null; years: string; days: string; top_repos: string; socials: string; refreshed_at: number; best_streak: number };
 
 // After a rename someone else can take the old name; the entry checked last is the right one.
 const byLogin = "WHERE login = ? COLLATE NOCASE ORDER BY refreshed_at DESC LIMIT 1";
@@ -167,11 +167,14 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		refreshed_at: row.refreshed_at,
 		tracked: all.length,
 		country_tracked: countryUsers.length,
+		country_active: countryUsers.filter((user) => user.c_1y > 0).length,
 		country_rank: row.country ? countryUsers.filter((user) => user.github_id !== row.github_id && user.c_1y > row.c_1y).length + 1 : null,
 		periods: periodsOf(all, row),
 		years: JSON.parse(row.years),
 		missing_years: row.missing_years,
 		days: JSON.parse(row.days),
+		// The profile may not have been refreshed since the column was added.
+		best_streak: Math.max(row.best_streak, longestStreak(JSON.parse(row.days).counts)),
 		awards,
 		history,
 		finishes,
@@ -192,20 +195,41 @@ export class Removed extends Error {}
 /** The account, or whoever signed in with it, is in a banned country. */
 export class Banned extends Error {}
 
+const DAY = 86_400_000;
+const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+const dateAfter = (day: string, days: number) => dayOf(Date.parse(day) + days * DAY);
+
+/**
+ * The longest streak so far, and when the one still going began. GitHub's calendar only covers the past year, so
+ * a streak that fills it from its first day keeps the start seen before, if the last refresh was within it.
+ */
+function streakOf({ start, counts }: Snapshot["days"], before: { best_streak: number; streak_since: string | null; refreshed_at: number } | null) {
+	const current = currentStreak(counts);
+	// Today doesn't end the streak while it is still empty.
+	const end = counts.at(-1) ? counts.length : counts.length - 1;
+	let since = current ? dateAfter(start, end - current) : null;
+	if (since === start && before?.streak_since && before.streak_since < since && dayOf(before.refreshed_at) >= since) since = before.streak_since;
+	const going = since ? (Date.parse(dateAfter(start, end - 1)) - Date.parse(since)) / DAY + 1 : 0;
+	return { best_streak: Math.max(before?.best_streak ?? 0, longestStreak(counts), going), streak_since: since };
+}
+
 /** Checks for that in the same step as it writes, so that a refresh under way can't bring back who has just left. */
 async function save(db: D1Database, user: Snapshot) {
 	const now = Date.now();
-	const columns = [...COLUMNS, "country", "years", "days", "top_repos", "socials", "added_at", "refreshed_at", "checked_at"];
+	const before = await db.prepare("SELECT best_streak, streak_since, refreshed_at FROM users WHERE github_id = ?").bind(user.github_id).first<{ best_streak: number; streak_since: string | null; refreshed_at: number }>();
+	const { best_streak, streak_since } = streakOf(user.days, before);
+	const columns = [...COLUMNS, "country", "years", "days", "top_repos", "socials", "best_streak", "streak_since", "added_at", "refreshed_at", "checked_at"];
 	const { meta } = await db
 		.prepare(
 			`INSERT INTO users (${columns.join(", ")}) SELECT ${columns.map(() => "?").join(", ")}
 			WHERE NOT EXISTS (SELECT 1 FROM removed WHERE github_id = ?)
 			ON CONFLICT (github_id) DO UPDATE SET ${columns
 				.filter((column) => column !== "github_id" && column !== "added_at")
-				.map((column) => `${column} = excluded.${column}`)
+				// Another copy of the Worker may have saved a longer one since it was read above.
+				.map((column) => (column === "best_streak" ? "best_streak = MAX(best_streak, excluded.best_streak)" : `${column} = excluded.${column}`))
 				.join(", ")}`,
 		)
-		.bind(...COLUMNS.map((column) => user[column]), countryOf(user.location), JSON.stringify(user.years), JSON.stringify(user.days), JSON.stringify(user.top_repos), JSON.stringify(user.socials), now, now, now, user.github_id)
+		.bind(...COLUMNS.map((column) => user[column]), countryOf(user.location), JSON.stringify(user.years), JSON.stringify(user.days), JSON.stringify(user.top_repos), JSON.stringify(user.socials), best_streak, streak_since, now, now, now, user.github_id)
 		.run();
 	if (!meta.changes) throw new Removed(user.login);
 }

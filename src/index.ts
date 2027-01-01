@@ -263,10 +263,10 @@ export default {
 	async scheduled(event, env) {
 		const now = new Date(event.scheduledTime);
 		const hourly = now.getUTCMinutes() < 5;
-		// Before the refresh, which moves people on to the new day one by one.
-		if (hourly) await saveRanks(env.DB, now);
 		// The contributors rarely change, and matching them reads every row, so only the first run of each hour does.
 		await refreshUsers(env, hourly);
+		// After the refresh, so that the run which reads the last people since midnight can save the day.
+		if (hourly) await saveRanks(env.DB, now);
 		// From the ranks saved above. One more request, which still fits in the 50 of a run.
 		if (hourly) await sendWeekly(env, now, HOME);
 		if (hourly) await forgetSessions(env.DB, now);

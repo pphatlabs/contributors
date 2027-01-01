@@ -1,25 +1,54 @@
-import type { Finishes, RankDay } from "./api";
+import type { Days, Finishes, RankDay } from "./api";
 
-/** Ties share a rank, as they do in the lists. */
+/** Ties share a rank, as they do in the lists. ?2 holds [github_id, country, c_24h, c_7d, c_1m, c_1y, c_total] for each user. */
 const SAVE = `INSERT INTO rank_history (github_id, day, country, r_24h, r_7d, r_1m, r_1y, r_total, c_24h, c_7d, c_1m, c_1y, c_total)
-	SELECT github_id, ?, country,
+	SELECT github_id, ?1, country,
 		RANK() OVER (ORDER BY c_24h DESC), RANK() OVER (ORDER BY c_7d DESC), RANK() OVER (ORDER BY c_1m DESC),
 		RANK() OVER (ORDER BY c_1y DESC), RANK() OVER (ORDER BY c_total DESC),
 		c_24h, c_7d, c_1m, c_1y, c_total
-	FROM users`;
+	FROM (SELECT value ->> 0 AS github_id, value ->> 1 AS country, value ->> 2 AS c_24h, value ->> 3 AS c_7d, value ->> 4 AS c_1m, value ->> 5 AS c_1y, value ->> 6 AS c_total FROM json_each(?2))`;
+
+/** After this UTC hour a day is saved even if some people weren't read again since midnight, with what they had. */
+const LATEST = 6;
+
+const DAY = 86_400_000;
+const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+/** The same date `months` months earlier, or the last day of that month if it is shorter. */
+function monthsBefore(day: string, months: number) {
+	const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+	const last = new Date(Date.UTC(year, month - months, 0)).getUTCDate();
+	return dayOf(Date.UTC(year, month - 1 - months, Math.min(date, last)));
+}
 
 /**
- * Saves where everyone stands, unless that has been done this UTC day. Called every hour, so the first run after
- * midnight saves, and a later one makes up for it if that failed. Never throws: the refresh matters more.
+ * The counts of the complete UTC days before `day`, as the day's ranks are saved. Each period ends the day before and
+ * starts the same date a week, month or year earlier, so on a Monday it is the week that ended, on the 1st the month,
+ * and on 1 January the year. The leaderboard's own counts include today so far, so they can't be used.
+ */
+function periodsBefore(days: Days, day: string, total: number) {
+	const indexOf = (date: string) => Math.max(0, (Date.parse(date) - Date.parse(days.start)) / DAY);
+	const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+	const before = (from: string) => sum(days.counts.slice(indexOf(from), indexOf(day)));
+	// GitHub's total includes today so far.
+	return [before(dayOf(Date.parse(day) - DAY)), before(dayOf(Date.parse(day) - 7 * DAY)), before(monthsBefore(day, 1)), before(monthsBefore(day, 12)), total - sum(days.counts.slice(indexOf(day)))];
+}
+
+/**
+ * Saves where everyone stood when the UTC day before ended, unless that has been done today. Called every hour,
+ * after the refresh. It waits until everyone was read from GitHub since midnight, as GitHub only then has the whole
+ * day for them, or until LATEST. Never throws: the refresh matters more.
  */
 export async function saveRanks(db: D1Database, now: Date) {
-	const day = now.toISOString().slice(0, 10);
+	const day = dayOf(now.getTime());
 	try {
 		if (await db.prepare("SELECT 1 FROM snapshots WHERE day = ?").bind(day).first()) return;
+		if (now.getUTCHours() < LATEST && (await db.prepare("SELECT 1 FROM users WHERE refreshed_at < ? LIMIT 1").bind(Date.parse(day)).first())) return;
+		const { results } = await db.prepare("SELECT github_id, country, days, c_total FROM users").all<{ github_id: number; country: string | null; days: string; c_total: number }>();
+		const rows = results.map((user) => [user.github_id, user.country, ...periodsBefore(JSON.parse(user.days), day, user.c_total)]);
 		// Both or neither, so a day is never half saved.
 		const [saved] = await db.batch([
-			db.prepare(SAVE).bind(day),
-			db.prepare("INSERT INTO snapshots (day, taken_at, tracked) SELECT ?, ?, COUNT(*) FROM users").bind(day, now.getTime()),
+			db.prepare(SAVE).bind(day, JSON.stringify(rows)),
+			db.prepare("INSERT INTO snapshots (day, taken_at, tracked) VALUES (?, ?, ?)").bind(day, now.getTime(), rows.length),
 		]);
 		console.log(JSON.stringify({ message: "ranks saved", day, rows_written: saved!.meta.rows_written }));
 	} catch (error) {
