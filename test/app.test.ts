@@ -2284,5 +2284,9 @@ describe("badges for READMEs", () => {
 		expect(isometric).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(isometric).not.toBe(await (await send("/users/ann/cards/isometric.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/isometric.svg")).text()).toContain(">Active days</text>");
+		// The flag on the highest building waves, and every week without contributions has a tree in the wind.
+		expect(isometric.match(/<path class="flag"/g)).toHaveLength(1);
+		expect(isometric).toContain('<g class="tree"');
+		expect(isometric).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 	});
 });
