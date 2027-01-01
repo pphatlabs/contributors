@@ -2113,6 +2113,10 @@ describe("badges for READMEs", () => {
 		expect(neon).not.toMatch(/NaN|undefined|Infinity|false/);
 		// Without a country, the total takes its place.
 		expect(await (await send("/users/bob/cards/neon.svg")).text()).toContain(">In total</text>");
+		// A light runs from each sign to the photo. Without animation, none shows.
+		expect(neon.match(/class="run"/g)).toHaveLength(4);
+		expect(neon).toContain(".run { opacity: 0; }");
+		expect(neon).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 		// The cyberpunk one is yellow in light mode.
 		const cyber = await (await send("/users/ann/cards/cyberpunk.svg?theme=light")).text();
 		expect(cyber).toContain('width="860" height="360"');
