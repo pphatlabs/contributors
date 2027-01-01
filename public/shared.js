@@ -122,7 +122,7 @@ export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWA
  * @typedef {object} Badge
  * @property {string} id For the address of its picture. READMEs have it, so it can't change.
  * @property {string} label What it is about, whatever the numbers are.
- * @property {"heart" | "star" | "crown" | "pin" | "flame" | "commit" | "joined"} icon
+ * @property {"heart" | "star" | "crown" | "pin" | "award" | "trophy" | "flame" | "commit" | "joined"} icon
  * @property {string} metal
  * @property {string} name
  * @property {string} note
@@ -133,6 +133,23 @@ export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWA
 
 /** The achievements for ending a period in the top 10. @type {[keyof UserDetail["finishes"], string][]} */
 const FINISHES = [["24h", "Daily"], ["7d", "Weekly"], ["1m", "Monthly"], ["1y", "Yearly"]];
+
+/** Turns consecutive numbers into "a–b", such as [2, 3, 4, 5, 7, 8, 9, 12] into "Feb–May, Jul–Sep, Dec". @param {number[]} values @param {(n: number) => string} show */
+function spans(values, show) {
+  /** @type {[number, number][]} */
+  const runs = [];
+  for (const n of [...new Set(values)].sort((a, b) => a - b)) {
+    const last = runs.at(-1);
+    if (last && n === last[1] + 1) last[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs.map(([from, to]) => (from === to ? show(from) : `${show(from)}–${show(to)}`)).join(", ");
+}
+
+const monthName = (/** @type {number} */ m) => new Date(Date.UTC(2000, m - 1)).toLocaleString("en", { month: "short", timeZone: "UTC" });
+/** Such as "Feb–May, Jul–Sep, Dec 2026 · Feb 2027". @param {{ period: string }[]} list */
+const monthSpans = (list) =>
+  [...Map.groupBy(list, ({ period }) => period.slice(0, 4))].map(([year, months]) => `${spans(months.map(({ period }) => Number(period.slice(5))), monthName)} ${year}`).join(" · ");
 
 /**
  * What someone was given and has earned. Top 10 finishes, the longest streak, contributions and years active stay, as they are saved or only grow. The rank in the country is the one now, so it goes when they fall out of the top 3.
@@ -174,11 +191,11 @@ export function badgesOf(user) {
   const ranked = (/** @type {number} */ rank) => (year.count > 0 ? rank : 0);
   for (const [period, name] of FINISHES) {
     const { count, best } = user.finishes[period];
-    if (best) add(`top-${period}`, `${name} top 10`, "crown", best, [1, 3, 10], () => `${name} top 10`, `Best: rank ${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`), count);
+    if (best) add(`top-${period}`, `${name} top 10`, "crown", best, [1, 3, 10], () => `${name} top 10`, `Leaderboard · #${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`), count);
   }
   // Being first of two says little, and neither do people who don't contribute.
   if (user.country && user.country_rank && user.country_active >= 5)
-    add("country", `Rank in ${countryName(user.country)}`, "pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
+    add("country", `Current rank in ${countryName(user.country)}`, "pin", ranked(user.country_rank), [1, 2, 3], (step) => `Current #${step}`, `${countryName(user.country)} · of ${number(user.country_tracked)}`, (step) => `#${step}`);
   // The months that ended with them first in their country, and the years in its top 3, with the best rank and when.
   for (const monthly of [true, false]) {
     const ended = user.country_places.filter(({ period, rank }) => (period.length === 7) === monthly && (!monthly || rank === 1));
@@ -186,11 +203,9 @@ export function badgesOf(user) {
     const best = Math.min(...ended.map(({ rank }) => rank));
     const at = ended.filter(({ rank }) => rank === best);
     const place = countryName(/** @type {typeof at[number]} */ (at.at(-1)).country);
-    // Such as "Mar, May 2026 · Jan 2027".
-    const when = monthly
-      ? [...Map.groupBy(at, ({ period }) => period.slice(0, 4))].map(([year, months]) => `${months.map(({ period }) => new Date(`${period}-01T00:00:00Z`).toLocaleString("en", { month: "short", timeZone: "UTC" })).join(", ")} ${year}`).join(" · ")
-      : at.map(({ period }) => period).join(", ");
-    add(monthly ? "country-month" : "country-year", `${monthly ? "Monthly" : "Yearly"} rank in ${place}`, "pin", best, [1, 2, 3], (step) => `${monthly ? "Monthly" : "Yearly"} #${step}`, `${place} · ${when}`, (step) => `#${step}`, at.length);
+    const years = spans(at.map(({ period }) => Number(period.slice(0, 4))), String);
+    const when = monthly && at.length === 1 ? monthSpans(at) : years;
+    add(monthly ? "country-month" : "country-year", `${monthly ? "Monthly" : "Yearly"} rank in ${place}`, monthly ? "award" : "trophy", best, [1, 2, 3], (step) => `${monthly ? "Monthly" : "Yearly"} #${step}`, `${place} · ${when}`, (step) => `#${step}`, at.length);
   }
   add("streak", "Longest streak", "flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
   add("contributions", "Contributions", "commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);
@@ -224,6 +239,135 @@ export const badgeTitle = ({ name, times }) => (times ? `${name} ×${number(time
 
 /** The line at the foot of a badge. @param {Badge} badge */
 export const levelText = ({ next, given }) => (next ? next.text : given ? "Special" : "Highest level");
+
+const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
+const ORDINAL = /** @type {Record<Intl.LDMLPluralRule, string>} */ ({ zero: "th", one: "st", two: "nd", few: "rd", many: "th", other: "th" });
+/** @param {number} n */
+const ordinal = (n) => `${number(n)}${ORDINAL[ordinalRules.select(n)]}`;
+const TIERS = /** @type {Record<string, string>} */ ({ gold: "Gold", silver: "Silver", bronze: "Bronze" });
+
+/**
+ * What the popup on a profile shows when an achievement is clicked: who earned it and how, and its timeline.
+ * @typedef {{ tier: string, summary: string, unlocked: { lead: string, note: string }, history: { label: string, note: string, done: boolean }[] }} BadgeDetail
+ * @param {UserDetail} user
+ * @param {Badge} badge
+ * @returns {BadgeDetail}
+ */
+export function badgeDetail(user, badge) {
+  const tier = badge.given ? "Special" : (TIERS[badge.metal] ?? "Earned");
+  const lead = badge.given ? "Special badge" : badge.next ? `${tier} unlocked` : "100% unlocked";
+  if (badge.id.startsWith("top-")) {
+    const period = /** @type {keyof UserDetail["finishes"]} */ (badge.id.slice(4));
+    const unit = { "24h": "UTC day", "7d": "week", "1m": "month", "1y": "year" }[period] ?? "period";
+    const { count, best } = user.finishes[period] ?? { count: 1, best: 10 };
+    const rank = best ?? 10;
+    return {
+      tier,
+      summary: `@${user.login} ended ${plural(count, unit)} in the top 10 on this leaderboard.`,
+      unlocked: { lead, note: `Best finish: rank ${number(rank)} on this leaderboard` },
+      history: [
+        { label: "Bronze · Top 10", note: count > 1 ? `Reached ${plural(count, "time")}` : "Unlocked", done: true },
+        { label: "Silver · Top 3", note: rank <= 3 ? `Unlocked · best rank ${number(rank)}` : `Finish a ${unit} in the top 3`, done: rank <= 3 },
+        { label: "Gold · #1 on leaderboard", note: rank === 1 ? "Unlocked" : `Finish a ${unit} at #1`, done: rank === 1 },
+      ],
+    };
+  }
+  if (badge.id === "country") {
+    const place = user.country ? countryName(user.country) : "their country";
+    const rank = user.country_rank ?? 1;
+    return {
+      tier,
+      summary: `@${user.login} currently stands #${number(rank)} of ${plural(user.country_tracked, "person", "people")} in ${place} over the past year.`,
+      unlocked: { lead, note: `${number(user.country_active)} active in the past year` },
+      history: [
+        { label: `Bronze · #3 in ${place}`, note: "Unlocked", done: true },
+        { label: `Silver · #2 in ${place}`, note: rank <= 2 ? "Unlocked" : "Reach #2 over the past year", done: rank <= 2 },
+        { label: `Gold · #1 in ${place}`, note: rank === 1 ? "Unlocked" : "Reach #1 over the past year", done: rank === 1 },
+      ],
+    };
+  }
+  if (badge.id === "country-month") {
+    const months = user.country_places.filter(({ period, rank }) => period.length === 7 && rank === 1);
+    const [first, last] = [months[0], months.at(-1)];
+    const place = last ? countryName(last.country) : (user.country ? countryName(user.country) : "their country");
+    const fullMonth = (/** @type {string} */ p) => new Date(`${p}-01T00:00:00Z`).toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+    return {
+      tier,
+      summary: months.length === 1 && first
+        ? `@${user.login} finished #1 in ${place} in ${fullMonth(first.period)}.`
+        : `@${user.login} finished #1 in ${place} in ${plural(months.length, "calendar month")} (${monthSpans(months)}).`,
+      unlocked: { lead, note: first ? `First unlocked in ${fullMonth(first.period)}` : place },
+      history: months.map(({ period, country }, i) => ({
+        label: fullMonth(period),
+        note: `#1 in ${countryName(country)}${months.length > 1 ? ` · ${ordinal(i + 1)} month` : ""}`,
+        done: true,
+      })),
+    };
+  }
+  if (badge.id === "country-year") {
+    const years = user.country_places.filter(({ period }) => period.length === 4);
+    const [first, last] = [years[0], years.at(-1)];
+    const place = last ? countryName(last.country) : (user.country ? countryName(user.country) : "their country");
+    const best = years.length ? Math.min(...years.map(({ rank }) => rank)) : 1;
+    return {
+      tier,
+      summary: `@${user.login} finished ${plural(years.length, "calendar year")} in the top 3 of ${place}.`,
+      unlocked: { lead, note: first ? (years.length > 1 ? `First unlocked in ${first.period}` : `Unlocked in ${first.period}`) : place },
+      history: [
+        ...years.map(({ period, country, rank }) => ({ label: period, note: `#${number(rank)} in ${countryName(country)}`, done: true })),
+        ...(best > 1 ? [{ label: `Gold · #1 in ${place}`, note: "Finish a calendar year at #1", done: false }] : []),
+      ],
+    };
+  }
+  if (badge.id === "streak") {
+    const longest = user.best_streak;
+    const now = currentStreak(user.days.counts);
+    return {
+      tier,
+      summary: `@${user.login} contributed on ${plural(longest, "UTC day")} in a row.`,
+      unlocked: { lead, note: `Longest: ${plural(longest, "day")}${now > 0 ? ` · current: ${plural(now, "day")}` : ""}` },
+      history: [
+        { label: "Bronze · 30-day streak", note: "Unlocked", done: true },
+        { label: "Silver · 100-day streak", note: longest >= 100 ? "Unlocked" : `${plural(100 - longest, "more day")} to unlock`, done: longest >= 100 },
+        { label: "Gold · 365-day streak", note: longest >= 365 ? "Unlocked" : `${plural(365 - longest, "more day")} to unlock`, done: longest >= 365 },
+      ],
+    };
+  }
+  if (badge.id === "contributions") {
+    const total = user.periods.find(({ period }) => period === "total")?.count ?? 0;
+    const known = !user.missing_years;
+    const best = Object.entries(user.years).reduce((a, b) => (b[1] > a[1] ? b : a), ["", 0]);
+    return {
+      tier,
+      summary: `@${user.login} has made ${known ? "" : "at least "}${plural(total, "contribution")} on GitHub.`,
+      unlocked: { lead, note: `${number(total)} in total${known && best[1] > 0 ? ` · best year: ${best[0]} (${number(best[1])})` : ""}` },
+      history: [
+        { label: "Bronze · 1K contributions", note: "1,000 contributions", done: true },
+        { label: "Silver · 10K contributions", note: total >= 10_000 ? "10,000 contributions" : `${number(10_000 - total)} to go`, done: total >= 10_000 },
+        { label: "Gold · 50K contributions", note: total >= 50_000 ? "50,000 contributions" : `${number(50_000 - total)} to go`, done: total >= 50_000 },
+      ],
+    };
+  }
+  if (badge.id === "years") {
+    const active = Object.entries(user.years).filter(([, count]) => count > 0).sort(([a], [b]) => Number(a) - Number(b));
+    const goal = active.length < 5 ? 5 : 10;
+    return {
+      tier,
+      summary: `@${user.login} has contributed on GitHub across ${plural(active.length, "year")}.`,
+      unlocked: { lead, note: `Joined ${day(user.joined_at, { day: "numeric", month: "short", year: "numeric" })}` },
+      history: [
+        ...active.map(([year, count]) => ({ label: year, note: plural(count, "contribution"), done: true })),
+        ...(active.length < 10 ? [{ label: `${goal === 5 ? "Silver" : "Gold"} · ${goal} years active`, note: `${plural(goal - active.length, "more year")} to unlock`, done: false }] : []),
+      ],
+    };
+  }
+  return {
+    tier,
+    summary: badge.id === "sponsor" ? `@${user.login} supports TopContributor as a sponsor.` : `@${user.login} has been on TopContributor from the start.`,
+    unlocked: { lead, note: "Awarded by TopContributor" },
+    history: [{ label: badge.name, note: badge.note, done: true }],
+  };
+}
 
 /** Such as "1 gold · 3 silver". @param {{ metal: string }[]} badges */
 export const medalCount = (badges) =>
@@ -1111,10 +1255,12 @@ export const ICONS = {
   numbers: "M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1",
   tasks: "M13 5h8M13 12h8M13 19h8M3 17l2 2 4-4M3 7l2 2 4-4",
   award: "M12 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12M15.5 12.9 17 22l-5-3-5 3 1.5-9.1",
+  trophy: "M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M6 4h12v5a6 6 0 0 1-12 0zM12 15v5M8 20h8",
   idcard: "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5.5 16a3 3 0 0 1 6 0M15 10h3.5M15 14h3.5",
   layout: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 9h18M9 21V9",
   bars: "M6 20v-6M12 20V4M18 20V10",
   heart: "M12 20.5S3 15 3 8.7A4.7 4.7 0 0 1 12 6.8 4.7 4.7 0 0 1 21 8.7C21 15 12 20.5 12 20.5",
   star: "m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z",
   flame: "M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",
+  share: "M21 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M9 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
 };

@@ -1,8 +1,8 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, badgeCard, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
+import { api, avatar, badgeTimes, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { listPath, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
+import { badgeDetail, listPath, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -75,7 +75,13 @@ function profileOf(user) {
     title,
     description,
     path,
-    ready: year.ready,
+    ready() {
+      year.ready();
+      if (location.hash.startsWith("#badge-")) {
+        const chosen = badges.find(({ id }) => `#badge-${id}` === location.hash);
+        if (chosen) openBadge(user, chosen);
+      }
+    },
     nodes: [
       h("nav", { class: "back", "aria-label": "Breadcrumb" },
         h("a", { href: "/", "data-back": true }, icon("left"), "Leaderboard"),
@@ -106,7 +112,12 @@ function profileOf(user) {
           user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
           badges.length > 0 && h("section", { class: "card" },
             h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
-            h("ul", { class: "earned" }, badges.map((badge) => badgeCard(badge)))),
+            h("ul", { class: "earned" }, badges.map((badge) =>
+              h("li", { class: badge.metal },
+                h("button", { type: "button", class: "badge-open", "aria-haspopup": "dialog", onclick: () => openBadge(user, badge) },
+                  h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
+                  h("span", { class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
+                  h("small", {}, badge.note)))))),
           h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
           rankChart(user.history),
           h("div", { class: "columns" },
@@ -122,6 +133,65 @@ function profileOf(user) {
           h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" }))))),
     ],
   };
+}
+
+/** Opens an achievement with its summary and full timeline, like GitHub's. @param {UserDetail} user @param {import("./shared.js").Badge} badge */
+function openBadge(user, badge) {
+  document.querySelector("dialog.badge-dialog")?.remove();
+  const { tier, summary, unlocked, history } = badgeDetail(user, badge);
+  const hash = `#badge-${badge.id}`;
+  let timer = 0;
+  const shareIcon = h("span", {}, icon("share"));
+  const share = h("button", {
+    type: "button",
+    class: "badge-share",
+    "aria-label": "Copy link to this achievement",
+    title: "Copy link",
+    onclick: async () => {
+      await navigator.clipboard?.writeText(`${location.origin}${userPath(user.login)}${hash}`).catch(() => {});
+      clearTimeout(timer);
+      share.classList.add("copied");
+      share.setAttribute("aria-label", "Link copied");
+      shareIcon.replaceChildren(icon("check"));
+      timer = window.setTimeout(() => {
+        share.classList.remove("copied");
+        share.setAttribute("aria-label", "Copy link to this achievement");
+        shareIcon.replaceChildren(icon("share"));
+      }, 1600);
+    },
+  }, shareIcon);
+  const dialog = h("dialog", {
+    class: `badge-dialog ${badge.metal}`,
+    "aria-labelledby": "badge-dialog-title",
+    onclick: (/** @type {MouseEvent} */ event) => { if (event.target === dialog) dialog.close(); },
+    onclose: () => {
+      clearTimeout(timer);
+      dialog.remove();
+      if (location.hash === hash) window.history.replaceState(null, "", location.pathname + location.search);
+    },
+  },
+    h("div", { class: "badge-hero" },
+      h("span", { class: "badge-tier" }, tier),
+      h("button", { type: "button", class: "badge-close", "aria-label": "Close", onclick: () => dialog.close() }, icon("close")),
+      h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon)))),
+    h("div", { class: "badge-body" },
+      h("div", { class: "badge-head" },
+        h("h2", { id: "badge-dialog-title", class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
+        share),
+      h("p", { class: "badge-about" }, summary),
+      badge.next && h("progress", { class: "badge-progress", value: badge.next.share, max: 1, "aria-label": "Progress to the next level" }),
+      h("div", { class: "badge-history" },
+        h("h3", {}, "History"),
+        h("ol", { class: "badge-timeline" },
+          h("li", { class: "lead" },
+            h("span", { class: "mark", "aria-hidden": "true" }, icon("award")),
+            h("span", {}, h("b", {}, unlocked.lead), ` · ${unlocked.note}`)),
+          history.map((item) => h("li", { class: item.done ? "done" : "locked" },
+            h("span", { class: "mark", "aria-hidden": "true" }, h("i")),
+            h("span", {}, h("b", {}, item.label), ` · ${item.note}`)))))));
+  document.getElementById("main")?.append(dialog);
+  if (location.hash !== hash) window.history.replaceState(null, "", location.pathname + location.search + hash);
+  dialog.showModal();
 }
 
 /** The icon of someone's website, which turns into a chain when pointed at, see style.css. Until it's there, or if there is none, it's the chain. @param {string} login */
