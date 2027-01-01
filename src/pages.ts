@@ -229,7 +229,7 @@ export function privacyPage(): Page {
 
 /** Claiming a profile, and then managing it. */
 export function claimPage(account: Account, params: URLSearchParams): Page {
-	const { title, heading, em, text, error, notice } = claimView(account, params);
+	const { title, heading, text, error, notice } = claimView(account, params);
 	const { user } = account;
 	const signOut = html`<form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form>`;
 	return {
@@ -238,9 +238,8 @@ export function claimPage(account: Account, params: URLSearchParams): Page {
 		description: SITE,
 		personal: true,
 		image: PREVIEW,
-		preload: ["/fonts/instrument-serif-latin-italic.woff2"],
 		data: { path: "/claim", json: account },
-		main: html`<section class="hero mail claim">${user ? html`<span class="letter face">${avatar(user.avatar_url, 96, { eager: true })}${claimedMark({ login: user.login, claimed: user.listed })}</span>` : html`<span class="badge"><b>Claim your profile</b></span>`}<h1>${heading} <em>${em}</em></h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user
+		main: html`<section class="hero mail claim">${user && html`<span class="letter face">${avatar(user.avatar_url, 96, { eager: true })}${claimedMark({ login: user.login, claimed: user.listed })}</span>`}<h1>${heading}</h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user
 			? html`${account.available && html`<a class="btn primary" href="/auth/github">Sign in with GitHub</a>`}<p class="note">We only learn who you are, and get no access to your code or email. See the <a href="${PRIVACY_PAGE.path}">privacy policy</a>.</p>`
 			: user.listed
 				? html`<div class="actions"><a class="btn primary" href="${userPath(user.login)}">See your profile</a>${signOut}</div>${user.periods.length > 0 && html`<dl class="kpis">${user.periods.map((place) => kpi(place, user.tracked))}</dl>`}<div class="card settings"><section><div><h2>Your rank by email${user.weekly && html` <span class="on">On</span>`}</h2><p>${user.weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly}</p></div>${user.weekly ? html`<form method="post" action="/claim/stop-weekly"><button class="btn">Turn off</button></form>` : html`<form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn">Get it</button></form>`}</section>${user.creator && html`<section class="badge-settings"><div><h2>Give a badge</h2><p>${CLAIM_TEXT.award}</p></div><form method="post" action="/claim/award"><input name="username" required maxlength="100" placeholder="GitHub username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="GitHub username"><select name="award" aria-label="Badge">${Object.entries(AWARDS).map(([award, { name }]) => html`<option value="${award}">${name}</option>`)}</select><button class="btn primary">Give</button><button class="btn danger" name="take" value="1">Take away</button></form></section>`}<details><summary>Leave the leaderboard</summary><p>${CLAIM_TEXT.leave}</p><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn danger">Remove me</button></form></details></div>`

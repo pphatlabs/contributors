@@ -1385,6 +1385,7 @@ describe("claiming a profile", () => {
 
 		const { cookie } = await signIn(creator);
 		const creatorPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
+		expect(creatorPage).toContain("<h1>Your profile</h1>");
 		expect(creatorPage).toContain("Give a badge");
 		expect(creatorPage).toContain('<section class="badge-settings">');
 		expect(creatorPage).toContain('<button class="btn primary">Give</button>');

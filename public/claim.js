@@ -1,5 +1,4 @@
 import { api, avatar, claimedMark, h, kpi } from "./dom.js";
-import { globe } from "./mail.js";
 import { AWARDS, CLAIM_TEXT, claimView, PRIVACY_PAGE, SITE, userPath } from "./shared.js";
 
 /**
@@ -14,7 +13,7 @@ const form = (action, ...children) => h("form", { method: "post", action: `/clai
 export async function claim(params) {
   /** @type {Account} */
   const account = await api("/claim");
-  const { title, heading, em, text, error, notice } = claimView(account, params);
+  const { title, heading, text, error, notice } = claimView(account, params);
   const { user } = account;
   const signOut = () => form("sign-out", h("button", { class: "btn" }, "Sign out"));
 
@@ -56,12 +55,10 @@ export async function claim(params) {
   return {
     title,
     description: SITE,
-    ready: globe,
     nodes: [
       h("section", { class: "hero mail claim" },
-        h("div", { class: "earth", "aria-hidden": "true" }),
-        user ? h("span", { class: "letter face" }, avatar(user.avatar_url, 96, { eager: true }), claimedMark({ login: user.login, claimed: user.listed })) : h("span", { class: "badge" }, h("b", {}, "Claim your profile")),
-        h("h1", {}, `${heading} `, h("em", {}, em)),
+        user && h("span", { class: "letter face" }, avatar(user.avatar_url, 96, { eager: true }), claimedMark({ login: user.login, claimed: user.listed })),
+        h("h1", {}, heading),
         h("p", { class: "subtitle" }, text),
         error && h("p", { class: "error", role: "alert" }, error),
         notice && h("p", { class: "notice", role: "status" }, notice),
