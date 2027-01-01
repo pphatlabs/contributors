@@ -2307,6 +2307,10 @@ describe("badges for READMEs", () => {
 		expect(flow).not.toMatch(/NaN|undefined|Infinity|false/);
 		expect(flow).not.toBe(await (await send("/users/ann/cards/flow.svg?theme=dark")).text());
 		expect(await (await send("/users/bob/cards/flow.svg")).text()).toContain(">Active days</text>");
+		// Light runs along the river on four lines. Without animation, it doesn't show.
+		expect(flow.match(/class="run"/g)).toHaveLength(4);
+		expect(flow).toContain(".run { opacity: 0; }");
+		expect(flow).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 	});
 
 	it("draws the isometric design", async () => {
