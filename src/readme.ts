@@ -1686,13 +1686,13 @@ async function isometricCard(user: UserDetail, theme: Theme): Promise<string> {
 		const count = weeks[week]?.count ?? 0;
 		if (!count) {
 			const [x, y] = spot(u + 0.5, v + 0.5);
-			return html`<path d="M${f(x)} ${f(y)}v-6" stroke="#8a5a3a" stroke-width="2.5"/><path d="M${f(x)} ${f(y - 21)}L${f(x - 6.5)} ${f(y - 6)}Q${f(x - 3)} ${f(y - 3.5)} ${f(x)} ${f(y - 3.5)}Z" fill="${c.tree[0]}"/><path d="M${f(x)} ${f(y - 21)}L${f(x + 6.5)} ${f(y - 6)}Q${f(x + 3)} ${f(y - 3.5)} ${f(x)} ${f(y - 3.5)}Z" fill="${c.tree[2]}"/>`;
+			return html`<path d="M${f(x)} ${f(y)}v-6" stroke="#8a5a3a" stroke-width="2.5"/><g class="tree" style="transform-origin:${f(x)}px ${f(y - 3.5)}px;animation-delay:-${(((u + 2 * v) % 10) * 0.4).toFixed(1)}s"><path d="M${f(x)} ${f(y - 21)}L${f(x - 6.5)} ${f(y - 6)}Q${f(x - 3)} ${f(y - 3.5)} ${f(x)} ${f(y - 3.5)}Z" fill="${c.tree[0]}"/><path d="M${f(x)} ${f(y - 21)}L${f(x + 6.5)} ${f(y - 6)}Q${f(x + 3)} ${f(y - 3.5)} ${f(x)} ${f(y - 3.5)}Z" fill="${c.tree[2]}"/></g>`;
 		}
 		const [x, y] = spot(u + 0.86, v + 0.86);
 		const [side, high] = [0.72 * cell, 6 + (count / most) * 72];
-		// Each dash is a window.
-		const lights = high > 16 && html`<path d="${[-0.7, -0.32, 0.32, 0.7].map((at) => `M${f(x + at * side * across)} ${f(y - (Math.abs(at) * side) / 2 - high + 5)}v${f(high - 9)}`).join("")}" stroke="${c.window}" stroke-opacity="${dark ? 0.75 : 0.6}" stroke-width="2.6" stroke-dasharray="3.5 4.5"/>`;
-		const flag = week === top && html`<path d="M${f(x)} ${f(y - high - side / 2)}v-24" stroke="${c.text}" stroke-width="1.8"/><path d="M${f(x + 0.9)} ${f(y - high - side / 2 - 24)}l13 4.5-13 4.5z" fill="#f0476a"/>`;
+		// Each dash is a window. The lights go out and on again, in another building each time.
+		const lights = high > 16 && html`<path class="lights" style="animation-delay:-${((week * 37) % 90) / 10}s" d="${[-0.7, -0.32, 0.32, 0.7].map((at) => `M${f(x + at * side * across)} ${f(y - (Math.abs(at) * side) / 2 - high + 5)}v${f(high - 9)}`).join("")}" stroke="${c.window}" stroke-opacity="${dark ? 0.75 : 0.6}" stroke-width="2.6" stroke-dasharray="3.5 4.5"/>`;
+		const flag = week === top && html`<path d="M${f(x)} ${f(y - high - side / 2)}v-24" stroke="${c.text}" stroke-width="1.8"/><path class="flag" style="transform-origin:${f(x + 0.9)}px ${f(y - high - side / 2 - 19.5)}px" d="M${f(x + 0.9)} ${f(y - high - side / 2 - 24)}l13 4.5-13 4.5z" fill="#f0476a"/>`;
 		return html`${block(x, y, side, side, high, week === top ? c.best : c.rows[v]!)}${lights}${flag}`;
 	});
 	const legend = html`${small(384, 306, "A building for each week")}${top >= 0 ? html`<text x="384" y="325" font-size="13" font-weight="700" fill="${c.accent}">Best: ${number(most)}</text>` : small(384, 325, "None built yet")}`;
@@ -1721,7 +1721,7 @@ async function isometricCard(user: UserDetail, theme: Theme): Promise<string> {
 	];
 	const numbers = facts.map(([label, value, sides], i) => {
 		const [x, y] = [left + (i % 2) * 168, 226 + Math.floor(i / 2) * 50];
-		return html`${block(x + 14, y + 16, 16, 16, 16, sides)}${small(x + 40, y - 2, label)}<text x="${x + 40}" y="${y + 20}" font-size="${Math.min(20, Math.floor(118 / value.length / 0.58))}" font-weight="700" fill="${c.text}">${value}</text>`;
+		return html`<g class="cube" style="animation-delay:${(i * 0.2).toFixed(1)}s">${block(x + 14, y + 16, 16, 16, 16, sides)}</g>${small(x + 40, y - 2, label)}<text x="${x + 40}" y="${y + 20}" font-size="${Math.min(20, Math.floor(118 / value.length / 0.58))}" font-weight="700" fill="${c.text}">${value}</text>`;
 	});
 
 	// A cube seen from its corner is a hexagon, with room for a sign.
@@ -1730,12 +1730,20 @@ async function isometricCard(user: UserDetail, theme: Theme): Promise<string> {
 	const cubes = best.map((badge, i) => {
 		const x = left + 14.5 + i * apart;
 		const [metal, shade, pale] = METALS[badge.metal] ?? METALS.bronze!;
-		return html`${block(x, 364, 17, 17, 17, [metal, metal, pale])}<path d="M${f(x)} 364v-17l${f(17 * across)} -8.5v17z" fill="${shade}" fill-opacity="0.28"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 6.6).toFixed(1)), 341, 0.55, "#2a1a3a")}`;
+		return html`<g class="cube" style="animation-delay:${(1 + i * 0.16).toFixed(2)}s">${block(x, 364, 17, 17, 17, [metal, metal, pale])}<path d="M${f(x)} 364v-17l${f(17 * across)} -8.5v17z" fill="${shade}" fill-opacity="0.28"/>${sign(ICONS[badge.icon] ?? ICONS.star!, Number((x - 6.6).toFixed(1)), 341, 0.55, "#2a1a3a")}</g>`;
 	});
 	const foot = html`${cubes}${small(left, 388, best.length ? plural(best.length, "achievement") : "No achievements yet")}${sign(ICONS.code!, right - 121, 375, 0.7, c.accent)}<text x="${right}" y="388" font-size="13" font-weight="600" text-anchor="end" fill="${c.text}">TopContributor</text>`;
 
+	// A small city that lives: lights, trees in the wind, a flag on the highest building, and cubes that hop.
+	const motion = `.lights { animation: lights 9s step-end infinite; } .tree { animation: tree 4s ease-in-out infinite; } .flag { animation: flag 1.6s ease-in-out infinite; } .cube { animation: cube 7s ease-in-out infinite; }
+@keyframes lights { 0% { opacity: 1; } 55% { opacity: 0.25; } 75%, 100% { opacity: 1; } }
+@keyframes tree { 25% { transform: rotate(4deg); } 75% { transform: rotate(-4deg); } }
+@keyframes flag { 25% { transform: scale(0.82, 1.12); } 50% { transform: scale(1.04, 0.92); } 75% { transform: scale(0.9, 1.06); } }
+@keyframes cube { 4% { transform: translateY(-5px); } 8% { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
+
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year${most > 0 ? `, ${number(most)} in the best week` : ""}, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
-	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; }`)}</style><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></linearGradient><clipPath id="about"><rect x="146" y="94" width="284" height="62"/></clipPath></defs><rect width="${width}" height="${height}" rx="24" fill="url(#bg)"/>${slab}${streets}${city}${legend}${face}${person}${world}${numbers}${foot}</svg>`);
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } ${motion}`)}</style><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></linearGradient><clipPath id="about"><rect x="146" y="94" width="284" height="62"/></clipPath></defs><rect width="${width}" height="${height}" rx="24" fill="url(#bg)"/>${slab}${streets}${city}${legend}${face}${person}${world}${numbers}${foot}</svg>`);
 }
 
 /** The big card in another layout: who it is on the left, and their past year as a graph on the right. */
