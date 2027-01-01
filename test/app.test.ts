@@ -2017,6 +2017,11 @@ describe("badges for READMEs", () => {
 		const light = await response.text();
 		expect(light).toContain("<title>ann on TopContributor: rank 2 of 2, #1 in Cambodia, 12 contributions in the past year");
 		expect(light).toContain(">Rank in Cambodia</text>");
+		// A light runs over the calendar, week by week, unless the reader asked for less of that.
+		expect(light.match(/<g class="week"/g)).toHaveLength(30);
+		expect(light).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
+		// The flame flickers during a streak.
+		expect(light).toContain('<g class="flame">');
 		expect(light).toContain('fill="#ffffff"');
 		// Anything else is the dark one.
 		expect(await (await send("/users/ann/card.svg?theme=sepia")).text()).toContain('fill="#121212"');

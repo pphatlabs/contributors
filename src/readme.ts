@@ -111,8 +111,13 @@ function bestOf(badges: ReturnType<typeof badgesOf>, most = 5) {
 export async function readmeCard(db: D1Database, login: string, theme: Theme): Promise<string> {
 	const user = await getUser(db, login);
 	const t = THEMES[theme];
-	// No animation: a viewer that shows only the first frame would show a card without its numbers.
-	const style = `text { font-family: ${FONT}; }`;
+	// A light runs over the calendar, then over the achievements. Both end where they began, and no number moves: a viewer that shows only the first frame shows all of it.
+	const style = `text { font-family: ${FONT}; } .medal, .flame { transform-box: fill-box; transform-origin: center; } .flame { transform-origin: center bottom; }
+.week { animation: week 7s ease-in-out infinite; } .medal { animation: medal 7s ease-in-out infinite; } .flame { animation: flame 1.8s ease-in-out infinite; }
+@keyframes week { 5% { opacity: 0.35; } 12% { opacity: 1; } }
+@keyframes medal { 4% { transform: scale(1.14); } 9% { transform: scale(1); } }
+@keyframes flame { 30% { transform: scale(0.94, 1.1); } 60% { transform: scale(1.05, 0.94); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
 	const frame = (inside: unknown, label: string) => html`<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(style)}</style><defs><radialGradient id="glow" cx="1" cy="0" r="0.7"><stop stop-color="${t.glow}" stop-opacity="0.55"/><stop offset="1" stop-color="${t.glow}" stop-opacity="0"/></radialGradient><radialGradient id="glow2" cx="0" cy="0" r="0.6"><stop stop-color="${t.glow2}" stop-opacity="0.35"/><stop offset="1" stop-color="${t.glow2}" stop-opacity="0"/></radialGradient><clipPath id="card"><rect width="${WIDTH}" height="${HEIGHT}" rx="22"/></clipPath><clipPath id="face"><circle cx="${PAD + 32}" cy="${PAD + 32}" r="32"/></clipPath></defs><g clip-path="url(#card)"><rect width="${WIDTH}" height="${HEIGHT}" fill="${t.bg}"/><rect width="${WIDTH}" height="${HEIGHT}" fill="url(#glow)"/><rect width="${WIDTH}" height="${HEIGHT}" fill="url(#glow2)"/></g><rect x="0.5" y="0.5" width="${WIDTH - 1}" height="${HEIGHT - 1}" rx="21.5" fill="none" stroke="${t.line}"/>${brand}${inside}</svg>`;
 	const brand = html`<g transform="translate(${WIDTH - PAD - 132} ${PAD + 4})"><path d="${ICONS.code}" transform="scale(0.75)" fill="none" stroke="${t.accent}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="14" font-size="13" font-weight="600" fill="${t.muted}">TopContributor</text></g>`;
 
@@ -138,13 +143,13 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 		const x = PAD + i * (tileWidth + gap);
 		const icon = extra?.startsWith("M") || extra?.startsWith("m") ? extra : undefined;
 		const after = icon ? "" : (extra ?? "");
-		return html`<g><rect x="${x}" y="${tileY}" width="${tileWidth}" height="78" rx="14" fill="${t.tile}" stroke="${t.line}"/><text x="${x + 16}" y="${tileY + 26}" font-size="12" font-weight="500" fill="${t.muted}">${label}</text><text x="${x + 16}" y="${tileY + 58}" font-size="25" font-weight="600" fill="${i === 0 ? t.accent : t.text}">${value}${after && html`<tspan font-size="13" font-weight="400" fill="${t.muted}" dx="6">${after}</tspan>`}</text>${icon && html`<path d="${icon}" transform="translate(${x + tileWidth - 32} ${tileY + 14}) scale(0.7)" fill="none" stroke="${t.muted}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`}</g>`;
+		return html`<g><rect x="${x}" y="${tileY}" width="${tileWidth}" height="78" rx="14" fill="${t.tile}" stroke="${t.line}"/><text x="${x + 16}" y="${tileY + 26}" font-size="12" font-weight="500" fill="${t.muted}">${label}</text><text x="${x + 16}" y="${tileY + 58}" font-size="25" font-weight="600" fill="${i === 0 ? t.accent : t.text}">${value}${after && html`<tspan font-size="13" font-weight="400" fill="${t.muted}" dx="6">${after}</tspan>`}</text>${icon && html`<g${icon === ICONS.flame && streak > 0 && raw(' class="flame"')}><path d="${icon}" transform="translate(${x + tileWidth - 32} ${tileY + 14}) scale(0.7)" fill="none" stroke="${t.muted}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`}</g>`;
 	});
 
 	const lowY = tileY + 78 + 26;
 	const { cells, shown } = weeksOf(user.days);
 	const step = 13;
-	const calendar = html`<g><text x="${PAD}" y="${lowY + 12}" font-size="12" font-weight="500" fill="${t.muted}">Past ${WEEKS} weeks · ${plural(shown, "contribution")}</text>${cells.map(({ column, row, level }) => html`<rect x="${PAD + column * step}" y="${lowY + 24 + row * step}" width="10" height="10" rx="2.5" fill="${t.levels[level]}"/>`)}</g>`;
+	const calendar = html`<g><text x="${PAD}" y="${lowY + 12}" font-size="12" font-weight="500" fill="${t.muted}">Past ${WEEKS} weeks · ${plural(shown, "contribution")}</text>${Array.from({ length: WEEKS }, (_, week) => html`<g class="week" style="animation-delay:${(week * 0.08).toFixed(2)}s">${cells.filter(({ column }) => column === week).map(({ column, row, level }) => html`<rect x="${PAD + column * step}" y="${lowY + 24 + row * step}" width="10" height="10" rx="2.5" fill="${t.levels[level]}"/>`)}</g>`)}</g>`;
 
 	const shownBadges = bestOf(badges);
 	const listX = PAD + WEEKS * step + 32;
@@ -158,7 +163,7 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 					const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
 					const x = listX + Math.floor(i / 3) * (columnWidth + columnGap);
 					const y = lowY + 24 + (i % 3) * 32;
-					return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><polygon points="${hexagon(x, y, 24, 27)}" fill="url(#m${i})"/><polygon points="${hexagon(x + 2.5, y + 2.8, 19, 21.4)}" fill="${deep}"/><path d="${ICONS[badge.icon] ?? ICONS.star}" transform="translate(${x + 6} ${y + 7.5}) scale(0.5)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${timesChip(badge, x + 24, y, 12, [pale, deep], t.bg)}<text x="${x + 36}" y="${y + 12}" font-size="14" font-weight="600" fill="${t.body}">${clip(badge.name, 19)}</text><text x="${x + 36}" y="${y + 26}" font-size="11.5" fill="${t.muted}">${clip(badge.note, 23)}</text>`;
+					return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><g class="medal" style="animation-delay:${(2 + i * 0.15).toFixed(2)}s"><polygon points="${hexagon(x, y, 24, 27)}" fill="url(#m${i})"/><polygon points="${hexagon(x + 2.5, y + 2.8, 19, 21.4)}" fill="${deep}"/><path d="${ICONS[badge.icon] ?? ICONS.star}" transform="translate(${x + 6} ${y + 7.5}) scale(0.5)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${timesChip(badge, x + 24, y, 12, [pale, deep], t.bg)}</g><text x="${x + 36}" y="${y + 12}" font-size="14" font-weight="600" fill="${t.body}">${clip(badge.name, 19)}</text><text x="${x + 36}" y="${y + 26}" font-size="11.5" fill="${t.muted}">${clip(badge.note, 23)}</text>`;
 				})
 			: html`<text x="${listX}" y="${lowY + 44}" font-size="14" fill="${t.body}">None yet.</text><text x="${listX}" y="${lowY + 64}" font-size="12" fill="${t.muted}">Longest streak so far: ${plural(longestStreak(user.days.counts), "day")}</text>`
 	}</g>`;
