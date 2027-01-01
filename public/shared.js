@@ -1226,10 +1226,10 @@ export function claimView({ available, user }, params) {
   const problem = params.get("problem") ?? "";
   const title = "Claim your profile";
   const error = Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : !user && !available ? CLAIM_PROBLEMS.off : undefined;
-  if (!user) return { title, error, notice: undefined, heading: "This profile", em: "is mine.", text: "Sign in with GitHub to claim your profile. It gets a mark, and you decide what happens with it. If you aren’t on the leaderboard yet, this adds you." };
+  if (!user) return { title, error, notice: undefined, heading: "Claim your profile", text: "Sign in with GitHub to claim your profile. If you aren’t on the leaderboard yet, signing in adds you." };
   if (!user.listed)
-    return { title: "You aren’t listed", error, notice: undefined, heading: "You aren’t", em: "on the list.", text: params.has("removed") ? "Your profile and its history are deleted. It can take up to an hour until every page shows it. Nobody else can add you again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
-  return { title: "Your profile", error, notice: params.has("given") ? "The badge is given." : params.has("taken") ? "The badge is taken away." : params.has("sent") ? "Check your inbox and confirm. If there is no email, look in the spam folder. We write to an address once a day at most." : undefined, heading: "Hello,", em: `${user.name ?? user.login}.`, text: `@${user.login} is claimed, and everyone can see that it’s yours.` };
+    return { title: "Profile not listed", error, notice: undefined, heading: "Profile not listed", text: params.has("removed") ? "Your profile and rank history were deleted. It can take up to an hour for every page to update. Only you can add your profile again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
+  return { title: "Your profile", error, notice: params.has("given") ? "Badge added." : params.has("taken") ? "Badge removed." : params.has("sent") ? "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day." : undefined, heading: "Your profile", text: `@${user.login} is claimed, and everyone can see that it’s yours.` };
 }
 
 /** The lines of each icon, in a box of 24 by 24. */
