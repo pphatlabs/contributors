@@ -386,6 +386,8 @@ h1 + .claimed { width: 18px; height: 18px; }
 .views a { display: inline-flex; align-items: center; min-height: calc(var(--target) - 4px); padding: 0 16px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 500; transition: background-color 150ms ease, color 150ms ease; }
 .views [aria-current] { background: var(--card); box-shadow: var(--ring); color: var(--text); }
 .views .btn { background: none; color: var(--muted); }
+/* The cards, in any order, so the space between them can't be up to each. */
+.sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .manage { display: grid; gap: 16px; }
 .manage > :is(.notice, .error) { min-height: 0; margin: 0; padding: 12px 16px; border-radius: 12px; background: rgb(85 207 255 / 0.12); color: var(--body); font-size: 13px; line-height: 20px; }
 .manage > .error { background: rgb(255 154 144 / 0.12); color: var(--bad); }
@@ -415,6 +417,8 @@ h1 + .claimed { width: 18px; height: 18px; }
 .arrange .held .grip { cursor: grabbing; }
 .medal { display: grid; flex: none; place-items: center; width: 32px; height: 36px; background: linear-gradient(150deg, var(--pale), var(--metal) 38%, var(--deep) 88%); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 .medal .icon { width: 16px; height: 16px; color: #fff; }
+.part { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: rgb(var(--ink) / 0.06); }
+.part .icon { width: 16px; height: 16px; }
 .arrange .what { display: grid; flex: 1; min-width: 0; }
 .arrange :is(b, small) { overflow: hidden; font-size: 13px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .arrange small { color: var(--muted); font-size: 12px; }
@@ -527,7 +531,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 .facts .icon { width: 14px; height: 14px; }
 
 /* One block. The gaps let the lines between the figures show through. */
-.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin-bottom: 24px; border: 1px solid var(--line); border-radius: 24px; background: var(--line); overflow: hidden; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--line); border-radius: 24px; background: var(--line); overflow: hidden; }
 .kpi { display: flex; flex-direction: column; gap: 4px; padding: 20px 18px; background: var(--kpi); }
 .kpi dt { color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
 .kpi dd:not(.note) { display: flex; align-items: center; gap: 6px; font-size: 24px; line-height: 32px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
@@ -537,7 +541,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 .kpi.accent { background: linear-gradient(135deg, #17262d, #1a1f24); }
 .kpi.accent dd:not(.note) { color: var(--accent); }
 .kpi .flame { width: 17px; height: 17px; color: inherit; }
-.kpis + .note { margin: -8px 0 20px; }
+.kpis + .note { margin-top: 12px; }
 .year { margin-bottom: 14px; }
 
 .scroll { overflow-x: auto; padding: 4px 4px 8px; margin: 0 -4px; scrollbar-width: thin; border-radius: 8px; }
@@ -560,14 +564,13 @@ h1 + .claimed { width: 18px; height: 18px; }
 .legend .cell:first-of-type { margin-left: 3px; }
 .legend .cell:last-of-type { margin-right: 3px; }
 
-.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; margin-top: 24px; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .card { position: relative; padding: 24px; }
 .card-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; margin-bottom: 20px; }
 .card-top b { margin-left: 4px; color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
 /* Columns take the pointer over their whole height and half the gap, so that small ones are easy to reach. */
 .card { container-type: inline-size; }
 
-.words, .near { margin-top: 24px; }
 .words p { max-width: 68ch; margin-top: 12px; color: var(--muted); }
 .near ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; margin: -8px; }
 .near a { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: var(--target); padding: 8px; border-radius: 14px; transition: background-color 150ms ease; }
@@ -575,7 +578,6 @@ h1 + .claimed { width: 18px; height: 18px; }
 .near b, .near small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .near small { color: var(--faint); font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; }
 
-.history { margin-top: 24px; }
 .history .card-top:last-child { margin-bottom: 0; }
 .history .pills { width: fit-content; max-width: 100%; }
 .history .pills button { border: 0; background: none; font-family: inherit; cursor: pointer; }
@@ -649,7 +651,6 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .earned small:has(+ progress), .earned small:has(+ .next) { margin-bottom: 14px; }
 .earned .next { margin-top: 7px; color: var(--faint); font-size: 11px; text-wrap: balance; }
 .earned small + .next { margin-top: auto; color: var(--metal); }
-.card:has(.earned) { margin-bottom: 24px; }
 /* The README, with cards to drag into it in a column to its right, and below it where there is no room. */
 .beside { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 28px; align-items: start; }
 :is(.shelf, .starters) { --gutter: 14px; margin-right: calc(-1 * var(--gutter)); overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 66px 40px; scrollbar-gutter: stable; }

@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, tabPath, userPath, userView } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, readmePageView, SITE, siteIconPath, tabPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { Account, UserDetail } from "../src/api"
@@ -72,6 +72,44 @@ function profileOf(user, profileOwner, managed) {
   ].filter(Boolean));
   const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
   const github = `https://github.com/${user.login}`;
+  /** The cards, which the owner can put in another order. @type {Record<ReturnType<typeof sectionsOf>[number]["id"], () => Child>} */
+  const cards = {
+    stats: () =>
+      h("div", {},
+        h("dl", { class: "kpis" },
+          user.periods.map((place) => kpi(place, user.tracked)),
+          h("div", { class: `kpi${streak ? " accent" : ""}` },
+            h("dt", {}, "Current streak"),
+            h("dd", {}, plural(streak, "day"), streak > 0 && icon("flame")),
+            h("dd", { class: "note" }, "Days in a row"))),
+        user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`)),
+    achievements: () =>
+      badges.length > 0 && h("section", { class: "card" },
+        h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
+        h("ul", { class: "earned" }, badges.map((badge) =>
+          h("li", { class: `${badge.metal}${badge.id === "project-contributor" || badge.id === "sponsor" ? " special-medal" : ""}` },
+            h("button", { type: "button", class: "badge-open", "aria-haspopup": "dialog", onclick: () => openBadge(user, badge) },
+              h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
+              h("span", { class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
+              h("small", {}, badge.note)))))),
+    calendar: () =>
+      h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
+    history: () =>
+      rankChart(user.history),
+    charts: () =>
+      h("div", { class: "columns" },
+        chart("By year", years),
+        chart("By month", months)),
+    about: () =>
+      h("section", { class: "card words" }, h("h2", {}, text.about.heading), text.about.text.map((line) => h("p", {}, line))),
+    nearby: () =>
+      user.nearby.users.length > 0 && h("section", { class: "card near" },
+        h("div", { class: "card-top" }, h("h2", {}, text.nearby), h("p", { class: "note" }, "Contributions in the past year")),
+        h("ul", {}, user.nearby.users.map((other) =>
+          h("li", {}, h("a", { href: userPath(other.login) },
+            avatar(other.avatar_url, 36),
+            h("span", {}, h("b", {}, other.name ?? other.login), h("small", {}, `Rank ${number(other.rank)} · ${number(other.count)}`))))))),
+  };
 
   return {
     title: managed ? CLAIM_TEXT.manage : title,
@@ -123,33 +161,7 @@ function profileOf(user, profileOwner, managed) {
               h("a", { href: tabPath(user.login, "manage"), "data-stay": true, "aria-current": managed && "page" }, CLAIM_TEXT.tabs.manage)),
             form("sign-out", h("button", { class: "btn" }, "Sign out"))),
           managed ? manage(managed, user, () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle)) : [
-            h("dl", { class: "kpis" },
-              user.periods.map((place) => kpi(place, user.tracked)),
-              h("div", { class: `kpi${streak ? " accent" : ""}` },
-                h("dt", {}, "Current streak"),
-                h("dd", {}, plural(streak, "day"), streak > 0 && icon("flame")),
-                h("dd", { class: "note" }, "Days in a row"))),
-            user.missing_years > 0 && h("p", { class: "note" }, `The total will go up: ${plural(user.missing_years, "earlier year")} still to be counted.`),
-            badges.length > 0 && h("section", { class: "card" },
-              h("div", { class: "card-top" }, h("h2", {}, "Achievements"), h("p", { class: "note" }, medalCount(badges))),
-              h("ul", { class: "earned" }, badges.map((badge) =>
-                h("li", { class: `${badge.metal}${badge.id === "project-contributor" || badge.id === "sponsor" ? " special-medal" : ""}` },
-                  h("button", { type: "button", class: "badge-open", "aria-haspopup": "dialog", onclick: () => openBadge(user, badge) },
-                    h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
-                    h("span", { class: "badge-name" }, h("b", {}, badge.name), badgeTimes(badge.times)),
-                    h("small", {}, badge.note)))))),
-            h("section", { class: "panel", "aria-label": "Daily contributions" }, year.node),
-            rankChart(user.history),
-            h("div", { class: "columns" },
-              chart("By year", years),
-              chart("By month", months)),
-            h("section", { class: "card words" }, h("h2", {}, text.about.heading), text.about.text.map((line) => h("p", {}, line))),
-            user.nearby.users.length > 0 && h("section", { class: "card near" },
-              h("div", { class: "card-top" }, h("h2", {}, text.nearby), h("p", { class: "note" }, "Contributions in the past year")),
-              h("ul", {}, user.nearby.users.map((other) =>
-                h("li", {}, h("a", { href: userPath(other.login) },
-                  avatar(other.avatar_url, 36),
-                  h("span", {}, h("b", {}, other.name ?? other.login), h("small", {}, `Rank ${number(other.rank)} · ${number(other.count)}`))))))),
+            h("div", { class: "sections" }, sectionsOf(user).map(({ id }) => cards[id]())),
             h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })))
           ])),
     ],
@@ -176,7 +188,10 @@ function manage({ weekly, creator }, user, editBorder) {
         h("button", { type: "button", class: "btn outline", "aria-haspopup": "dialog", onclick: editBorder }, CLAIM_TEXT.editBorder)),
       badges.length > 0 && h("section", { class: "stacked" },
         h("div", {}, h("h2", {}, "Achievements"), h("p", {}, CLAIM_TEXT.badges)),
-        arrange(badges)),
+        arrange("badges", "badge", badges.map(({ badge, shown }) => ({ ...badge, shown })))),
+      h("section", { class: "stacked" },
+        h("div", {}, h("h2", {}, "Cards on your profile"), h("p", {}, CLAIM_TEXT.sections)),
+        arrange("sections", "section", sectionsOf(user))),
       creator && h("section", { class: "stacked award" },
         h("div", {}, h("h2", {}, "Give a badge"), h("p", {}, CLAIM_TEXT.award)),
         form("award",
@@ -192,10 +207,12 @@ function manage({ weekly, creator }, user, editBorder) {
 }
 
 /**
- * The badges to show and their order. They move with the arrows, or by their grip, which works with a mouse and a finger.
- * @param {ReturnType<typeof arrangedBadges>} badges
+ * A list to put in order, with a switch for what can be hidden. Its rows move with the arrows, or by their grip, which works with a mouse and a finger.
+ * @param {"badges" | "sections"} action
+ * @param {string} field
+ * @param {{ id: string, name: string, note: string, icon: IconName, metal?: string, shown?: boolean }[]} items
  */
-function arrange(badges) {
+function arrange(action, field, items) {
   const save = /** @type {HTMLButtonElement} */ (h("button", { class: "btn outline", disabled: true }, "Save"));
   const list = h("ol", {});
   const changed = () => {
@@ -207,13 +224,13 @@ function arrange(badges) {
       down.disabled = !row.nextElementSibling;
     }
   };
-  list.append(...badges.map(({ badge, shown }, i) => {
+  list.append(...items.map(({ id, name, note, icon: sign, metal, shown }, i) => {
     /** @param {"up" | "down"} way */
     const arrow = (way) => h("button", {
       type: "button",
       class: "move",
-      "aria-label": `Move ${badge.name} ${way}`,
-      disabled: i === (way === "up" ? 0 : badges.length - 1),
+      "aria-label": `Move ${name} ${way}`,
+      disabled: i === (way === "up" ? 0 : items.length - 1),
       onclick: (/** @type {MouseEvent} */ event) => {
         step(way);
         // At the end of the list it can't be used again, so the other one gets the focus.
@@ -237,14 +254,14 @@ function arrange(badges) {
       },
       onlostpointercapture: () => row.classList.remove("held"),
     }, icon("grip"));
-    const row = h("li", { class: badge.metal },
-      h("input", { type: "hidden", name: "badge", value: badge.id }),
+    const row = h("li", { class: metal },
+      h("input", { type: "hidden", name: field, value: id }),
       grip,
-      h("i", { class: "medal" }, icon(badge.icon)),
-      h("span", { class: "what" }, h("b", {}, badge.name), h("small", {}, badge.note)),
+      h("i", { class: metal ? "medal" : "part" }, icon(sign)),
+      h("span", { class: "what" }, h("b", {}, name), h("small", {}, note)),
       arrow("up"),
       arrow("down"),
-      h("span", { class: "toggle" }, h("input", { type: "checkbox", name: "show", value: badge.id, checked: shown, "aria-label": `Show ${badge.name}` }), h("i")));
+      shown !== undefined && h("span", { class: "toggle" }, h("input", { type: "checkbox", name: "show", value: id, checked: shown, "aria-label": `Show ${name}` }), h("i")));
     /** Moves the neighbor, not the row, which would lose the pointer and the focus. @param {"up" | "down"} way */
     const step = (way) => {
       const other = way === "up" ? row.previousElementSibling : row.nextElementSibling;
@@ -255,7 +272,7 @@ function arrange(badges) {
     };
     return row;
   }));
-  return h("form", { method: "post", action: "/claim/badges", class: "arrange", onchange: changed }, list, save);
+  return h("form", { method: "post", action: `/claim/${action}`, class: "arrange", onchange: changed }, list, save);
 }
 
 /** @param {number[]} targets */

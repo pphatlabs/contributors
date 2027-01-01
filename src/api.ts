@@ -136,6 +136,8 @@ export interface UserDetail extends Person {
 	border_year: string | null;
 	/** Which badges the owner hides, and the order they chose, by id. Null if they never chose. */
 	badge_choice: BadgeChoice | null;
+	/** The order of the cards on the profile, by the ids in SECTIONS. Null if the owner never chose. */
+	sections: string[] | null;
 	days: Days;
 	/** The most days in a row ever seen, also before the past year. */
 	best_streak: number;
