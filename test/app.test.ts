@@ -476,6 +476,26 @@ describe("rank history", () => {
 		expect(await saved()).toHaveLength(6);
 	});
 
+	it("saves the top 3 of each country when a month and a year end", async () => {
+		const ago = (counts: Record<number, number>) => Array.from({ length: 366 }, (_, i) => counts[365 - i] ?? 0);
+		const kh = (id: number, counts: Record<number, number>) => ({ id, login: `k${id}`, days: ago(counts), location: "Cambodia" });
+		// With ann's 5 of yesterday, 6 people in Cambodia did something in December. On 1 January 2026, k13 did the most.
+		const more = [kh(11, { 1: 50 }), kh(12, { 31: 50 }), kh(13, { 1: 10, 365: 1000 }), kh(14, { 1: 5 }), kh(15, { 1: 1 }), kh(16, { 0: 999 })];
+		// Alone in Japan, so first of too few.
+		accounts.push(...more, { id: 20, login: "jo", days: ago({ 1: 5000 }), location: "Tokyo, Japan" });
+		for (const { login } of [...more, { login: "jo" }]) await submit(login);
+		await runAt("2027-01-01T00:00:00Z");
+		const places = async () => (await env.DB.prepare("SELECT github_id, period, rank FROM country_places ORDER BY period, github_id").all()).results;
+		expect(await places()).toEqual([
+			{ github_id: 11, period: "2026", rank: 2 }, { github_id: 12, period: "2026", rank: 2 }, { github_id: 13, period: "2026", rank: 1 },
+			{ github_id: 11, period: "2026-12", rank: 1 }, { github_id: 12, period: "2026-12", rank: 1 }, { github_id: 13, period: "2026-12", rank: 3 },
+		]);
+		expect((await get("/api/users/k13")).country_places).toEqual([{ period: "2026", country: "KH", rank: 1 }, { period: "2026-12", country: "KH", rank: 3 }]);
+		// Only the 1st ends a month.
+		await runAt("2027-01-02T00:00:00Z");
+		expect(await places()).toHaveLength(6);
+	});
+
 	it("keeps the longest streak, also once it is longer than the calendar", async () => {
 		const best = async () => (await get("/api/users/ann")).best_streak;
 		// Every day the calendar has, and on.
@@ -531,7 +551,10 @@ describe("rank history", () => {
 		await save("2027-02-01", 1, 0); // A Monday and the 1st, but nothing done.
 		await save("2027-03-01", 4); // A Monday and the 1st.
 		expect((await get("/api/users/ann")).finishes).toEqual({ "24h": { count: 5, best: 2 }, "7d": { count: 3, best: 2 }, "1m": { count: 2, best: 4 }, "1y": { count: 1, best: 5 } });
-		expect(await (await send("/users/ann")).text()).toContain("<b>Weekly top 10 ×3</b><small>Best: rank 2</small>");
+		const profile = await (await send("/users/ann")).text();
+		expect(profile).toContain('<em class="times">×3</em></span><b>Weekly top 10<span class="sr">, 3 times</span></b><small>Best: rank 2</small>');
+		// Earned once, so no count.
+		expect(profile).toContain('<i></i></span><b>Yearly top 10</b>');
 		// The card has all of them, on two lines if there are more than 5.
 		const card = async () => (await send("/users/ann/cards/activity.svg")).text();
 		const linesOf = (svg: string) => [...svg.matchAll(/<polygon points="[\d.]+,([\d.]+) [^>]* fill="url/g)].map(([, y]) => y);
@@ -1332,6 +1355,7 @@ describe("claiming a profile", () => {
 	it("takes someone off for good, until they come back themselves", async () => {
 		const save = () => worker.scheduled({ scheduledTime: Date.parse("2026-12-28T00:00:00Z") } as ScheduledController, env);
 		await save();
+		await env.DB.prepare("INSERT INTO country_places VALUES (1, '2026-12', 'KH', 1)").run();
 		const { cookie } = await signIn(ann);
 		await send("/users/ann/preview.jpg");
 		expect(await env.CARDS.get("1")).toBe("picture");
@@ -1340,6 +1364,7 @@ describe("claiming a profile", () => {
 		expect(await env.CARDS.get("1")).toBeNull();
 		expect(logins(await get("/api/users"))).toEqual(["bob"]);
 		expect(await env.DB.prepare("SELECT 1 FROM rank_history WHERE github_id = 1").first()).toBeNull();
+		expect(await env.DB.prepare("SELECT 1 FROM country_places WHERE github_id = 1").first()).toBeNull();
 
 		// Nobody can add them, and signing in alone doesn't either.
 		const refused = await submit("ann");

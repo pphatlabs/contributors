@@ -51,6 +51,13 @@ export interface RankDay {
 	ranks: Record<Period, number>;
 }
 
+/** A UTC month (2026-03) or year (2026) that someone ended in the top 3 of their country. */
+export interface CountryPlace {
+	period: string;
+	country: string;
+	rank: number;
+}
+
 /** How often someone was in the top 10 when a day, week, month or year ended, and their best rank then. */
 export type Finishes = Record<Exclude<Period, "total">, { count: number; best: number | null }>;
 
@@ -101,6 +108,8 @@ export interface UserDetail extends Person {
 	/** The last days that were saved, oldest first. */
 	history: RankDay[];
 	finishes: Finishes;
+	/** Oldest first. */
+	country_places: CountryPlace[];
 	/** Who stands just above and below over the past year: in the user's country, or among everyone if `country` is null. */
 	nearby: { country: string | null; users: (Person & { count: number; rank: number })[] };
 }

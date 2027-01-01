@@ -98,7 +98,7 @@ export async function accountOf(env: Env, session: Session | null): Promise<Acco
 export async function leave(db: D1Database, { github_id }: Session) {
 	await db.batch([
 		db.prepare("INSERT OR IGNORE INTO removed (github_id, removed_at) VALUES (?, ?)").bind(github_id, Date.now()),
-		...["users", "rank_history", "claims", "email_links", "awards"].map((table) => db.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(github_id)),
+		...["users", "rank_history", "country_places", "claims", "email_links", "awards"].map((table) => db.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(github_id)),
 		db.prepare("UPDATE subscribers SET github_id = NULL WHERE github_id = ?").bind(github_id),
 	]);
 	forget();

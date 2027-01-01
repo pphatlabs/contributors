@@ -118,8 +118,8 @@ export const claimedMark = ({ login, claimed }) => claimed && h("span", { class:
 /** An achievement. @param {import("./shared.js").Badge} badge @param {Props} [props] @param {Child[]} more */
 export const badgeCard = (badge, props = {}, ...more) =>
   h("li", { class: badge.metal, ...props },
-    h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon))),
-    h("b", {}, badge.name),
+    h("span", { class: "trophy", "aria-hidden": "true" }, h("i", {}, icon(badge.icon)), !!badge.times && h("em", { class: "times" }, `×${number(badge.times)}`)),
+    h("b", {}, badge.name, !!badge.times && h("span", { class: "sr" }, `, ${number(badge.times)} times`)),
     h("small", {}, badge.note),
     badge.next && h("progress", { value: badge.next.share, max: 1, "aria-label": "Progress to the next level" }),
     h("small", { class: "next" }, levelText(badge)),

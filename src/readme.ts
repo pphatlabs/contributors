@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -86,6 +86,18 @@ function weeksOf({ start, counts }: UserDetail["days"], weeks = WEEKS) {
 	return { cells: levels.slice(from).map((level, i) => ({ column: Math.floor(i / 7), row: i % 7, level })), shown };
 }
 
+/**
+ * How often a badge was earned, as a chip on the upper right corner of its medal, which ends at `right` and starts
+ * at `top`. Nothing if it was earned once.
+ */
+function timesChip(badge: { times?: number }, right: number, top: number, height: number, [pale, deep]: [string, string], bg: string) {
+	if (!badge.times) return "";
+	const text = `×${number(badge.times)}`;
+	const width = Math.round(height * 0.62 * text.length + height * 0.5);
+	const x = right + height * 0.55 - width;
+	return html`<rect x="${x}" y="${top - height * 0.45}" width="${width}" height="${height}" rx="${height / 2}" fill="${pale}" stroke="${bg}" stroke-width="2"/><text x="${x + width / 2}" y="${top - height * 0.45 + height * 0.73}" font-size="${Math.round(height * 0.68)}" font-weight="700" text-anchor="middle" fill="${deep}">${text}</text>`;
+}
+
 /** The ones to show: what the creator gave first, then the best metals. */
 function bestOf(badges: ReturnType<typeof badgesOf>, most = 5) {
 	const order = Object.keys(METALS);
@@ -143,7 +155,7 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 					const [metal, deep, pale] = METALS[badge.metal] ?? METALS.bronze!;
 					const x = listX + Math.floor(i / 3) * (columnWidth + columnGap);
 					const y = lowY + 24 + (i % 3) * 32;
-					return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><polygon points="${hexagon(x, y, 24, 27)}" fill="url(#m${i})"/><polygon points="${hexagon(x + 2.5, y + 2.8, 19, 21.4)}" fill="${deep}"/><path d="${ICONS[badge.icon] ?? ICONS.star}" transform="translate(${x + 6} ${y + 7.5}) scale(0.5)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="${x + 36}" y="${y + 12}" font-size="14" font-weight="600" fill="${t.body}">${clip(badge.name, 19)}</text><text x="${x + 36}" y="${y + 26}" font-size="11.5" fill="${t.muted}">${clip(badge.note, 23)}</text>`;
+					return html`<defs><linearGradient id="m${i}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pale}"/><stop offset="0.45" stop-color="${metal}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs><polygon points="${hexagon(x, y, 24, 27)}" fill="url(#m${i})"/><polygon points="${hexagon(x + 2.5, y + 2.8, 19, 21.4)}" fill="${deep}"/><path d="${ICONS[badge.icon] ?? ICONS.star}" transform="translate(${x + 6} ${y + 7.5}) scale(0.5)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${timesChip(badge, x + 24, y, 12, [pale, deep], t.bg)}<text x="${x + 36}" y="${y + 12}" font-size="14" font-weight="600" fill="${t.body}">${clip(badge.name, 19)}</text><text x="${x + 36}" y="${y + 26}" font-size="11.5" fill="${t.muted}">${clip(badge.note, 23)}</text>`;
 				})
 			: html`<text x="${listX}" y="${lowY + 44}" font-size="14" fill="${t.body}">None yet.</text><text x="${listX}" y="${lowY + 64}" font-size="12" fill="${t.muted}">Longest streak so far: ${plural(longestStreak(user.days.counts), "day")}</text>`
 	}</g>`;
@@ -1703,7 +1715,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 		const level = badge.next
 			? html`<text x="${right}" y="39" font-size="12" text-anchor="end" fill="${t.muted}">${levelText(badge)}</text><rect x="${right - wide}" y="50" width="${wide}" height="5" rx="2.5" fill="${t.line}"/><rect x="${right - wide}" y="50" width="${Math.max(5, Math.round(wide * badge.next.share))}" height="5" rx="2.5" fill="${color}"/>`
 			: html`<rect x="${right - wide}" y="32" width="${wide}" height="24" rx="12" fill="${color}" fill-opacity="0.16"/><text x="${right - wide / 2}" y="48" font-size="12" font-weight="600" text-anchor="middle" fill="${color}">${levelText(badge)}</text>`;
-		return smallFrame(SMALL_CARD, t, [metal, deep, pale], `${badge.name}: ${badge.note}`, html`<polygon points="${hexagon(16, 18, 47, 52)}" fill="url(#m)"/><polygon points="${hexagon(20.5, 23, 38, 42)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, 28.7, 33.2, 0.9, "#ffffff")}<text x="${x}" y="40" font-size="16" font-weight="600" fill="${t.text}">${clip(badge.name, 20)}</text><text x="${x}" y="60" font-size="13" fill="${t.muted}">${clip(badge.note, 26)}</text>${level}`);
+		return smallFrame(SMALL_CARD, t, [metal, deep, pale], `${badgeTitle(badge)}: ${badge.note}`, html`<polygon points="${hexagon(16, 18, 47, 52)}" fill="url(#m)"/><polygon points="${hexagon(20.5, 23, 38, 42)}" fill="${deep}"/>${sign(ICONS[badge.icon] ?? ICONS.star!, 28.7, 33.2, 0.9, "#ffffff")}${timesChip(badge, 63, 18, 17, [pale, deep], t.bg)}<text x="${x}" y="40" font-size="16" font-weight="600" fill="${t.text}">${clip(badge.name, 20)}</text><text x="${x}" y="60" font-size="13" fill="${t.muted}">${clip(badge.note, 26)}</text>${level}`);
 	}
 	const plain: [string, string, string] = [t.accent, t.accent, t.accent];
 	const disc = (icon: string) => html`<circle cx="39.5" cy="44" r="23" fill="${t.accent}" fill-opacity="0.14"/>${sign(icon, 28.7, 33.2, 0.9, t.accent)}`;

@@ -128,6 +128,7 @@ export const isAward = (value) => typeof value === "string" && Object.hasOwn(AWA
  * @property {string} note
  * @property {{ share: number, text: string }} [next] How near the next metal is, from 0 to 1. Not for gold.
  * @property {boolean} [given] By the creator of the site.
+ * @property {number} [times] How often it was earned, if more than once. Shown beside the medal, not in the name.
  */
 
 /** The achievements for ending a period in the top 10. @type {[keyof UserDetail["finishes"], string][]} */
@@ -154,8 +155,9 @@ export function badgesOf(user) {
    * @param {(step: number) => string} name
    * @param {string} note
    * @param {(step: number) => string} goal
+   * @param {number} [times]
    */
-  const add = (id, label, icon, value, steps, name, note, goal) => {
+  const add = (id, label, icon, value, steps, name, note, goal, times = 1) => {
     const lower = steps[0] < steps[2];
     const at = steps.findIndex((step) => (lower ? value > 0 && value <= step : value >= step));
     if (at < 0) return;
@@ -165,17 +167,31 @@ export function badgesOf(user) {
       metal: MEDALS[at],
       name: name(steps[at]),
       ...(at > 0 && { next: { share: lower ? next / value : value / next, text: `${["Gold", "Silver"][at - 1]}: ${goal(next)}` } }),
+      ...(times > 1 && { times }),
     });
   };
   // Everyone has a rank, but only contributions earn it. 0 stands for none.
   const ranked = (/** @type {number} */ rank) => (year.count > 0 ? rank : 0);
   for (const [period, name] of FINISHES) {
     const { count, best } = user.finishes[period];
-    if (best) add(`top-${period}`, `${name} top 10`, "crown", best, [1, 3, 10], () => `${name} top 10 ×${number(count)}`, `Best: rank ${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`));
+    if (best) add(`top-${period}`, `${name} top 10`, "crown", best, [1, 3, 10], () => `${name} top 10`, `Best: rank ${best}`, (step) => (step === 1 ? "number 1" : `top ${step}`), count);
   }
   // Being first of two says little, and neither do people who don't contribute.
   if (user.country && user.country_rank && user.country_active >= 5)
     add("country", `Rank in ${countryName(user.country)}`, "pin", ranked(user.country_rank), [1, 2, 3], (step) => `#${step} in ${countryName(/** @type {string} */ (user.country))}`, `Of ${number(user.country_tracked)} people`, (step) => `#${step}`);
+  // The months that ended with them first in their country, and the years in its top 3, with the best rank and when.
+  for (const monthly of [true, false]) {
+    const ended = user.country_places.filter(({ period, rank }) => (period.length === 7) === monthly && (!monthly || rank === 1));
+    if (!ended.length) continue;
+    const best = Math.min(...ended.map(({ rank }) => rank));
+    const at = ended.filter(({ rank }) => rank === best);
+    const place = countryName(/** @type {typeof at[number]} */ (at.at(-1)).country);
+    // Such as "Mar, May 2026 · Jan 2027".
+    const when = monthly
+      ? [...Map.groupBy(at, ({ period }) => period.slice(0, 4))].map(([year, months]) => `${months.map(({ period }) => new Date(`${period}-01T00:00:00Z`).toLocaleString("en", { month: "short", timeZone: "UTC" })).join(", ")} ${year}`).join(" · ")
+      : at.map(({ period }) => period).join(", ");
+    add(monthly ? "country-month" : "country-year", `${monthly ? "Monthly" : "Yearly"} rank in ${place}`, "pin", best, [1, 2, 3], (step) => `${monthly ? "Monthly" : "Yearly"} #${step}`, `${place} · ${when}`, (step) => `#${step}`, at.length);
+  }
   add("streak", "Longest streak", "flame", streak, [365, 100, 30], (step) => `${step}-day streak`, `Longest: ${plural(streak, "day")}`, (step) => `${step} days`);
   add("contributions", "Contributions", "commit", total.count, [50_000, 10_000, 1_000], (step) => `${step / 1000}K contributions`, `${number(total.count)} in total`, (step) => `${step / 1000}K`);
   add("years", "Years active", "joined", active, [10, 5, 3], (step) => `${step} years active`, `${plural(active, "year")} so far`, (step) => `${step} years`);
@@ -202,6 +218,9 @@ export function statsOf(user) {
     { id: "current-streak", label: "Current streak", icon: "flame", name: plural(currentStreak(user.days.counts), "day"), note: "Current streak" },
   ];
 }
+
+/** The name with how often it was earned, where there is no room beside the medal, such as "Weekly top 10 ×3". @param {Badge} badge */
+export const badgeTitle = ({ name, times }) => (times ? `${name} ×${number(times)}` : name);
 
 /** The line at the foot of a badge. @param {Badge} badge */
 export const levelText = ({ next, given }) => (next ? next.text : given ? "Special" : "Highest level");
@@ -283,7 +302,7 @@ function readmeView(user) {
       ].flatMap((line) => line || []),
       date: `As of ${day(user.refreshed_at, { day: "numeric", month: "long", year: "numeric" })}`,
     },
-    achievements: { heading: "Achievements", list: badges.map(({ metal, name, note }) => `${EMOJI[metal]} **${name}**: ${note}`) },
+    achievements: { heading: "Achievements", list: badges.map((badge) => `${EMOJI[badge.metal]} **${badgeTitle(badge)}**: ${badge.note}`) },
     repos: {
       heading: "Top repositories",
       list: user.top_repos.flatMap((repo) => {

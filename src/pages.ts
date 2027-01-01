@@ -386,7 +386,7 @@ ${user.nearby.users.length > 0 && html`<section class="card near"><div class="ca
 }
 
 const achievements = (badges: ReturnType<typeof userView>["badges"]) =>
-	html`<ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}"><span class="trophy" aria-hidden="true"><i></i></span><b>${badge.name}</b><small>${badge.note}</small>${badge.next && html`<progress value="${badge.next.share}" max="1" aria-label="Progress to the next level"></progress>`}<small class="next">${levelText(badge)}</small></li>`)}</ul>`;
+	html`<ul class="earned">${badges.map((badge) => html`<li class="${badge.metal}"><span class="trophy" aria-hidden="true"><i></i>${badge.times && html`<em class="times">×${number(badge.times)}</em>`}</span><b>${badge.name}${badge.times && html`<span class="sr">, ${number(badge.times)} times</span>`}</b><small>${badge.note}</small>${badge.next && html`<progress value="${badge.next.share}" max="1" aria-label="Progress to the next level"></progress>`}<small class="next">${levelText(badge)}</small></li>`)}</ul>`;
 
 /** The README for someone's GitHub profile, to copy, with what they earned and their numbers beside it. */
 export async function readmePage(db: D1Database, login: string, segment: string): Promise<Page> {
