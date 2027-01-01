@@ -1,3 +1,4 @@
+import { SECTIONS } from "../public/shared.js";
 import type { Account, Award, BadgeChoice, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
@@ -161,6 +162,12 @@ export async function setBadges(db: D1Database, { github_id }: Session, order: s
 	};
 	await db.prepare("UPDATE claims SET badges = ? WHERE github_id = ?").bind(JSON.stringify(choice), github_id).run();
 	return true;
+}
+
+/** Saves the order of the cards on the claimed user's profile. */
+export async function setSections(db: D1Database, { github_id }: Session, order: string[]): Promise<boolean> {
+	if (!order.length || new Set(order).size !== order.length || !order.every((id) => SECTIONS.some((section) => section.id === id))) return false;
+	return Boolean(await db.prepare("UPDATE claims SET sections = ? WHERE github_id = ? RETURNING github_id").bind(JSON.stringify(order), github_id).first());
 }
 
 /** Takes someone off the leaderboard for good, with their history. They stay signed in, so that they can undo it. */

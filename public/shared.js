@@ -174,6 +174,23 @@ export function arrangedBadges(user) {
   return earnedBadges(user).sort((a, b) => at(a) - at(b)).map((badge) => ({ badge, shown: !hidden.includes(badge.id) }));
 }
 
+/** The cards on a profile, in the order they have until its owner chooses another. */
+export const SECTIONS = /** @type {const} */ ([
+  { id: "stats", name: "Contributions and ranks", note: "From 24h to total, and the streak", icon: "bars" },
+  { id: "achievements", name: "Achievements", note: "The ones you show", icon: "award" },
+  { id: "calendar", name: "Past year", note: "Every day on a calendar", icon: "joined" },
+  { id: "history", name: "Rank history", note: "Your place, day by day", icon: "trophy" },
+  { id: "charts", name: "By year and by month", note: "Two charts side by side", icon: "layout" },
+  { id: "about", name: "About", note: "Your numbers in words", icon: "idcard" },
+  { id: "nearby", name: "Ranked near you", note: "Who stands next to you", icon: "people" },
+]);
+/** In their order on this profile. One that is newer than the choice comes last. @param {UserDetail} user */
+export function sectionsOf(user) {
+  const order = user.sections ?? [];
+  const at = (/** @type {string} */ id) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return [...SECTIONS].sort((a, b) => at(a.id) - at(b.id));
+}
+
 /** What everyone sees of it. @param {UserDetail} user @returns {Badge[]} */
 export const badgesOf = (user) =>
   arrangedBadges(user).filter(({ shown }) => shown).map(({ badge }) => (user.badge_choice ? { ...badge, placed: true } : badge));
@@ -1276,7 +1293,7 @@ export const PRIVACY = [
     heading: "If you claim your profile",
     text: [
       "You sign in at GitHub, which tells us your account number and username. We get no access to your code, your email address or anything private, and don’t keep the key that GitHub gives us.",
-      "We store that the profile is claimed, and when, and which border and achievements you choose to show. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
+      "We store that the profile is claimed, and when, and how you set up your profile: its border, its achievements and the order of its cards. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
       "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, you can undo the link at any time.",
     ],
   },
@@ -1310,6 +1327,7 @@ const CLAIM_PROBLEMS = {
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
   border: "That border isn’t unlocked. Earn a country Yearly #1 finish to choose it.",
+  sections: "The order wasn’t saved. Reload the page and try again.",
   badges: "The achievements weren’t saved. Reload the page and try again.",
   nobody: "Nobody with that name is on the leaderboard.",
   country: BANNED,
@@ -1323,6 +1341,7 @@ export const CLAIM_TEXT = {
   claim: "Claim this profile",
   manage: "Manage your profile",
   badges: "Choose what everyone sees on your profile and README cards, and in what order. New ones come last.",
+  sections: "Put them in the order everyone sees. One with nothing to show is left out.",
   tabs: { overview: "Overview", manage: "Manage" },
   border: "Use the default border, follow your newest country Yearly #1 win, or choose any year you’ve earned.",
   editBorder: "Edit border",
@@ -1368,13 +1387,14 @@ export function claimView({ available, user, profile }, params) {
 /** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params */
 export function manageView(params) {
   const problem = params.get("problem") ?? "";
-  const done = ["sent", "border", "badges", "given", "taken"].find((key) => params.has(key));
+  const done = ["sent", "border", "badges", "sections", "given", "taken"].find((key) => params.has(key));
   return {
     error: Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : undefined,
     notice: done && {
       sent: "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day.",
       border: "Profile border saved.",
       badges: "Achievements saved.",
+      sections: "Order of the cards saved.",
       given: "Badge added.",
       taken: "Badge removed.",
     }[done],

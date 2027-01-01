@@ -1407,7 +1407,7 @@ describe("claiming a profile", () => {
 		// The profile, with what its owner can do in place of the numbers.
 		expect(mine.text).toContain("<h1>bob</h1>");
 		expect(mine.text).toContain('<a href="/users/bob?tab=manage" aria-current="page">Manage</a>');
-		expect(mine.text).not.toContain("Rank history");
+		expect(mine.text).not.toContain('class="card history"');
 		expect(mine.text).toContain('<meta name="robots" content="noindex');
 		expect(mine.response.headers.get("Cache-Control")).toContain("no-store");
 		// Where the forms lead back to, with what became of them.
@@ -1545,6 +1545,20 @@ describe("claiming a profile", () => {
 		for (const ids of [[], ["streak", "streak"], ["<b>"], Array.from({ length: 41 }, (_, i) => `b${i}`)]) expect((await save(ids, ids)).headers.get("Location")).toBe("/claim?problem=badges");
 		expect((await save(["streak"], ["streak"], "")).headers.get("Location")).toBe("/claim");
 		expect(await names()).toEqual(["Contributor", "Claimed profile"]);
+	});
+
+	it("lets an owner put the cards of their profile in order", async () => {
+		const { cookie } = await signIn(ann);
+		const found = async () => [...(await (await send("/users/ann")).text()).matchAll(/<(?:dl class="(kpis)"|section class="card (history|words|near)")/g)].map((match) => match[1] ?? match[2]);
+		const save = (ids: string[], Cookie = cookie) =>
+			send("/claim/sections", { method: "POST", redirect: "manual", headers: { Cookie, Origin: "https://example.com" }, body: new URLSearchParams(ids.map((id) => ["section", id])) });
+		expect(await found()).toEqual(["kpis", "history", "words", "near"]);
+		expect((await save(["nearby", "about", "calendar", "history", "stats"])).headers.get("Location")).toBe("/claim?sections");
+		// What the choice doesn't name comes last.
+		expect(await found()).toEqual(["near", "words", "history", "kpis"]);
+		for (const ids of [[], ["stats", "stats"], ["stats", "other"]]) expect((await save(ids)).headers.get("Location")).toBe("/claim?problem=sections");
+		expect((await save(["stats"], "")).headers.get("Location")).toBe("/claim");
+		expect(await found()).toEqual(["near", "words", "history", "kpis"]);
 	});
 
 	it("keeps no secrets that would let someone in", async () => {
@@ -1771,7 +1785,7 @@ describe("claiming a profile", () => {
 		expect(cookieIn(response, "session")).toContain("Max-Age=0");
 		expect((await account(cookie)).user).toBeNull();
 		await signIn(ann);
-		await worker.scheduled({ scheduledTime: Date.now() + 8 * 86_400_000 - ((Date.now() + 8 * 86_400_000) % 3_600_000) } as ScheduledController, env);
+		await worker.scheduled({ scheduledTime: Math.floor(Date.now() / 3_600_000) * 3_600_000 + 8 * 86_400_000 } as ScheduledController, env);
 		expect(await count("sessions")).toBe(0);
 	});
 
