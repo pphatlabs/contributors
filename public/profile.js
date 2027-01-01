@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { badgeDetail, CLAIM_TEXT, listPath, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
+import { badgeDetail, CLAIM_TEXT, countryName, listPath, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, readmePageView, SITE, siteIconPath, userPath, userView } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -177,100 +177,75 @@ function animateProfileCounts(targets) {
   });
 }
 
-/** @param {UserDetail} user @param {string[]} years @param {string | null} newestYear @param {number | null} newestStyle */
+/**
+ * The border picker: the profile photo in the chosen border on top, then every border to choose from, each drawn
+ * around the same photo, so what is picked is what the profile will show.
+ * @param {UserDetail} user @param {string[]} years @param {string | null} newestYear @param {number | null} newestStyle
+ */
 function openBorderCollection(user, years, newestYear, newestStyle) {
   document.querySelector("dialog.border-dialog")?.remove();
-  const isDefault = user.border_year === "default" || (user.border_year === null && years.length === 0);
-  const activeYear = isDefault ? null : user.border_year ?? newestYear;
-  const activeStyle = isDefault ? null : user.border_year === null ? newestStyle : Number(user.border_year) % 12;
-  const previewTitle = h("b", {}, isDefault ? "Default border" : user.border_year === null ? `Newest win · ${activeYear}` : `Yearly #1 · ${activeYear}`);
-  const previewRing = h("span", {
-    class: isDefault ? "border-live-preview default-border" : "ring yearly-winner border-preview border-live-preview",
-    "data-year": activeYear,
-    "data-style": activeStyle,
-    "aria-hidden": "true",
-  }, avatar(user.avatar_url, 76, { alt: "" }));
-  const previewNote = h("small", {}, isDefault ? "Simple profile outline." : user.border_year === null ? "Automatically follows your newest win." : "Country Yearly #1 border.");
+  const place = user.country ? countryName(user.country) : "your country";
+  // What is saved now, as the value of its choice: "default", "" for the newest win, or a year.
+  const saved = user.border_year === "default" || (user.border_year === null && years.length === 0) ? "default" : user.border_year ?? "";
+  /** @param {string} value */
+  const describe = (value) =>
+    value === "default"
+      ? { title: "Default", note: "A simple outline.", year: undefined, style: undefined }
+      : value === ""
+        ? { title: `Newest win · ${newestYear}`, note: "Changes by itself when you win another year.", year: newestYear ?? undefined, style: newestStyle ?? undefined }
+        : { title: `Yearly #1 · ${value}`, note: `For ending ${value} first in ${place}.`, year: value, style: Number(value) % 12 };
+  // Eager, as a dialog's images would otherwise wait to be scrolled to.
+  /** @param {string | undefined} year @param {number | undefined} style @param {number} size */
+  const ringed = (year, style, size) =>
+    h("span", { class: `border-preview ${year ? "ring yearly-winner" : "default-border"}`, "data-year": year, "data-style": style, "aria-hidden": "true" }, avatar(user.avatar_url, size, { alt: "", eager: true }));
+
+  const previewTitle = h("b", { id: "border-dialog-choice" });
+  const previewNote = h("small", {});
+  const preview = h("span", { class: "border-hero-photo" });
+  const save = /** @type {HTMLButtonElement} */ (h("button", { class: "btn primary", disabled: true }, "Save border"));
+  /** @param {string} value */
+  const show = (value) => {
+    const { title, note, year, style } = describe(value);
+    previewTitle.textContent = title;
+    previewNote.textContent = note;
+    preview.replaceChildren(ringed(year, style, 96));
+    save.disabled = value === saved;
+    save.textContent = value === saved ? "Saved" : "Save border";
+  };
+
+  /** @param {string} value */
+  const choice = (value) => {
+    const { title, year, style } = describe(value);
+    const input = h("input", { type: "radio", name: "border_year", value, checked: value === saved, onchange: () => show(value) });
+    return h("label", { class: "border-choice" }, input, ringed(year, style, 52), h("b", {}, value === "" ? "Newest win" : value === "default" ? title : year), value === saved && h("small", {}, "In use"));
+  };
+  const group = (/** @type {string} */ heading, /** @type {Child[]} */ ...items) => h("div", { class: "border-group" }, h("h3", {}, heading), h("div", { class: "border-grid" }, ...items));
+
   const dialog = h("dialog", {
     class: "border-dialog",
     "aria-labelledby": "border-dialog-title",
     onclick: (/** @type {MouseEvent} */ event) => { if (event.target === dialog) dialog.close(); },
     onclose: () => dialog.remove(),
   },
-    h("div", { class: "border-dialog-head" },
-      h("div", {},
-        h("h2", { id: "border-dialog-title" }, "Border collection"),
-        h("p", {}, "Choose the default, follow your newest win, or use an earned border.")),
-      h("button", { type: "button", class: "border-dialog-close", "aria-label": "Close", onclick: () => dialog.close() }, icon("close"))),
     h("form", { method: "post", action: "/claim/border" },
-      h("div", { class: "border-dialog-layout" },
-      h("nav", { class: "border-sidebar", "aria-label": "Border categories" },
-        h("span", { class: "border-sidebar-title" }, "Collection"),
-        borderCategory("All", "all", years.length + (years.length ? 1 : 0) + 1, true),
-        borderCategory("Default", "default", 1),
-        years.length > 0 && borderCategory("Automatic", "automatic", 1),
-        years.length > 0 && borderCategory("Yearly #1", "yearly", years.length)),
-      h("fieldset", { class: "border-collection" },
+      h("header", { class: "border-hero" },
+        preview,
+        h("div", {}, h("h2", { id: "border-dialog-title" }, "Profile border"), previewTitle, previewNote),
+        h("button", { type: "button", class: "border-dialog-close", "aria-label": "Close", onclick: () => dialog.close() }, icon("close"))),
+      h("fieldset", { class: "border-collection", "aria-describedby": "border-dialog-choice" },
         h("legend", { class: "sr" }, "Choose a profile border"),
-        borderChoice("default", "Default", "Simple profile outline", undefined, undefined, isDefault, "default"),
-        years.length > 0 && borderChoice("", "Newest win", "Automatically use your latest win", newestYear ?? years.at(-1), newestStyle ?? Number(years.at(-1)) % 12, user.border_year === null, "automatic"),
-        years.map((year) => borderChoice(year, `Yearly #1 · ${year}`, "Country winner", year, Number(year) % 12, user.border_year === year, "yearly"))),
-      h("div", { class: "border-live" }, previewRing, h("span", {}, "Selected border", previewTitle, previewNote))),
+        group("Standard", choice("default"), years.length > 0 && choice("")),
+        years.length > 0
+          ? group(`Earned · ${years.length}`, ...years.map((year) => choice(year)))
+          : group("Earned", h("div", { class: "border-locked" },
+              h("span", { class: "border-preview default-border", "aria-hidden": "true" }, icon("crown")),
+              h("span", {}, h("b", {}, "Yearly #1 borders"), h("small", {}, `End a year first in ${place} to unlock one in its own color.`))))),
       h("div", { class: "actions" },
         h("button", { type: "button", class: "btn", onclick: () => dialog.close() }, "Cancel"),
-        h("button", { class: "btn primary" }, "Save border"))));
-  const choices = /** @type {HTMLLabelElement[]} */ ([...dialog.querySelectorAll(".border-choice")]);
-  /** @param {HTMLInputElement} selected */
-  const updatePreview = (selected) => {
-    if (selected.value === "default") {
-      previewTitle.textContent = "Default border";
-      previewNote.textContent = "Simple profile outline.";
-      previewRing.className = "border-live-preview default-border";
-      previewRing.removeAttribute("data-year");
-      previewRing.removeAttribute("data-style");
-      return;
-    }
-    previewTitle.textContent = selected.value ? `Yearly #1 · ${selected.value}` : `Newest win · ${selected.dataset.year}`;
-    previewNote.textContent = selected.value ? "Country Yearly #1 border." : "Automatically follows your newest win.";
-    previewRing.className = "ring yearly-winner border-preview border-live-preview";
-    previewRing.setAttribute("data-year", selected.dataset.year ?? "");
-    previewRing.setAttribute("data-style", selected.dataset.style ?? "");
-  };
-  dialog.querySelectorAll('input[name="border_year"]').forEach((input) => {
-    input.addEventListener("change", () => updatePreview(/** @type {HTMLInputElement} */ (input)));
-  });
-  dialog.querySelectorAll("[data-border-filter]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const filter = /** @type {HTMLButtonElement} */ (button).dataset.borderFilter;
-      dialog.querySelectorAll("[data-border-filter]").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-      for (const choice of choices) choice.hidden = filter !== "all" && choice.dataset.category !== filter;
-      const checked = /** @type {HTMLInputElement | null} */ (dialog.querySelector('input[name="border_year"]:checked'));
-      if (checked?.closest("label")?.hidden) {
-        const firstVisible = /** @type {HTMLInputElement | undefined} */ (choices.find((choice) => !choice.hidden)?.querySelector('input[name="border_year"]') ?? undefined);
-        if (firstVisible) {
-          firstVisible.checked = true;
-          updatePreview(firstVisible);
-        }
-      }
-    });
-  });
+        save)));
+  show(saved);
   document.getElementById("main")?.append(dialog);
   dialog.showModal();
-}
-
-/** @param {string} title @param {string} filter @param {number} count @param {boolean} [active] */
-function borderCategory(title, filter, count, active = false) {
-  return h("button", { type: "button", "data-border-filter": filter, "aria-pressed": active },
-    h("span", {}, title), h("small", {}, String(count)));
-}
-
-/** @param {string} value @param {string} title @param {string} note @param {string | undefined} year @param {number | undefined} style @param {boolean} checked @param {"default" | "automatic" | "yearly"} category */
-function borderChoice(value, title, note, year, style, checked, category) {
-  return h("label", { class: "border-choice", "data-category": category },
-    h("input", { type: "radio", name: "border_year", value, checked, "data-year": year, "data-style": style }),
-    h("span", { class: `border-preview${category === "default" ? " default-border" : " ring yearly-winner"}`, "data-year": year, "data-style": style, "aria-hidden": "true" },
-      h("span", { class: "border-preview-center" }, "1")),
-    h("span", { class: "border-choice-copy" }, h("b", {}, title), h("small", {}, note)));
 }
 
 /** Opens an achievement with its summary and full timeline, like GitHub's. @param {UserDetail} user @param {import("./shared.js").Badge} badge */
