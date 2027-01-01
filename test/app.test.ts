@@ -551,7 +551,10 @@ describe("rank history", () => {
 		await save("2027-02-01", 1, 0); // A Monday and the 1st, but nothing done.
 		await save("2027-03-01", 4); // A Monday and the 1st.
 		expect((await get("/api/users/ann")).finishes).toEqual({ "24h": { count: 5, best: 2 }, "7d": { count: 3, best: 2 }, "1m": { count: 2, best: 4 }, "1y": { count: 1, best: 5 } });
-		expect(await (await send("/users/ann")).text()).toContain("<b>Weekly top 10 ×3</b><small>Best: rank 2</small>");
+		const profile = await (await send("/users/ann")).text();
+		expect(profile).toContain('<em class="times">×3</em></span><b>Weekly top 10<span class="sr">, 3 times</span></b><small>Best: rank 2</small>');
+		// Earned once, so no count.
+		expect(profile).toContain('<i></i></span><b>Yearly top 10</b>');
 		// The card has all of them, on two lines if there are more than 5.
 		const card = async () => (await send("/users/ann/cards/activity.svg")).text();
 		const linesOf = (svg: string) => [...svg.matchAll(/<polygon points="[\d.]+,([\d.]+) [^>]* fill="url/g)].map(([, y]) => y);

@@ -483,6 +483,10 @@ h1 + .claimed { width: 24px; height: 24px; }
 .trophy i, .trophy i::before, .trophy i::after { clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 .trophy i::before { content: ""; position: absolute; inset: 6px; background: linear-gradient(330deg, color-mix(in srgb, var(--metal) 72%, var(--deep)), color-mix(in srgb, var(--deep) 72%, #000)); }
 .trophy i::after { content: ""; position: absolute; inset: 6px; background: linear-gradient(118deg, rgb(255 255 255 / 0.2) 42%, transparent 42.5%); }
+/* How often it was earned, on the medal's upper right corner. */
+.trophy { position: relative; }
+.trophy .times { position: absolute; top: -4px; right: -14px; min-width: 24px; padding: 0 7px; border-radius: 999px; background: linear-gradient(150deg, var(--pale), var(--metal)); box-shadow: 0 0 0 2px var(--card), 0 2px 6px rgb(0 0 0 / 0.35); color: color-mix(in srgb, var(--deep) 70%, #000); font-family: inherit; font-size: 12px; font-weight: 700; font-style: normal; line-height: 20px; font-variant-numeric: tabular-nums; text-align: center; }
+.beside .trophy .times { top: -6px; right: -12px; font-size: 11px; line-height: 18px; }
 .trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; color: #fff; filter: drop-shadow(0 1.5px 1px rgb(0 0 0 / 0.45)); }
 .earned b { color: var(--text); font-size: 14px; line-height: 19px; text-wrap: balance; }
 .earned small { margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 17px; }

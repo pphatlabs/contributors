@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import zones from "../public/new-year/zones.json";
-import { ACTIVITY, badgesOf, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
+import { ACTIVITY, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, isCardRow, listPath, longestStreak, markdownView, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -47,15 +47,16 @@ describe("what the Worker and the browser share", () => {
 
 	it("gives the months ended first in the country, and the years ended in its top 3", () => {
 		const places = (...list: [string, number][]) =>
-			badgesOf({ awards: [], tracked: 120, country: null, years: {}, days: { start: "", counts: [] }, best_streak: 0, finishes: NO_FINISHES, periods: [], country_places: list.map(([period, rank]) => ({ period, country: "KH", rank })) } as unknown as Parameters<typeof badgesOf>[0]).map(({ id, metal, name, note, next }) => ({ id, metal, name, note, next: next?.text }));
+			badgesOf({ awards: [], tracked: 120, country: null, years: {}, days: { start: "", counts: [] }, best_streak: 0, finishes: NO_FINISHES, periods: [], country_places: list.map(([period, rank]) => ({ period, country: "KH", rank })) } as unknown as Parameters<typeof badgesOf>[0]).map(({ id, metal, name, note, next, times }) => ({ id, metal, name, note, next: next?.text, times }));
 		// Only the months at #1 count, grouped by year.
 		expect(places(["2026-02", 2], ["2026-03", 1], ["2026-05", 1], ["2026-12", 1], ["2027-01", 3], ["2027-02", 1])).toEqual([
-			{ id: "country-month", metal: "gold", name: "Monthly #1 ×4", note: "Cambodia · Mar, May, Dec 2026 · Feb 2027", next: undefined },
+			{ id: "country-month", metal: "gold", name: "Monthly #1", note: "Cambodia · Mar, May, Dec 2026 · Feb 2027", next: undefined, times: 4 },
 		]);
-		expect(places(["2026", 2])).toEqual([{ id: "country-year", metal: "silver", name: "Yearly #2 · 2026", note: "In Cambodia", next: "Gold: #1" }]);
+		// Earned once, so no count.
+		expect(places(["2026", 2])).toEqual([{ id: "country-year", metal: "silver", name: "Yearly #2", note: "Cambodia · 2026", next: "Gold: #1", times: undefined }]);
 		// Second and third in a month give nothing.
 		expect(places(["2026-06", 3], ["2026-07", 2], ["2026", 1], ["2027", 1])).toEqual([
-			{ id: "country-year", metal: "gold", name: "Yearly #1 ×2", note: "Cambodia · 2026, 2027", next: undefined },
+			{ id: "country-year", metal: "gold", name: "Yearly #1", note: "Cambodia · 2026, 2027", next: undefined, times: 2 },
 		]);
 		expect(places()).toEqual([]);
 	});
@@ -69,9 +70,13 @@ describe("what the Worker and the browser share", () => {
 			return badgesOf(user).find(({ name }) => name.startsWith("Weekly"));
 		};
 		// The rank now, 40, takes nothing away.
-		expect(weekly(3, 6)).toEqual({ id: "top-7d", label: "Weekly top 10", icon: "crown", metal: "bronze", name: "Weekly top 10 ×3", note: "Best: rank 6", next: { share: 0.5, text: "Silver: top 3" } });
-		expect(weekly(1, 2)).toMatchObject({ metal: "silver", name: "Weekly top 10 ×1", next: { share: 0.5, text: "Gold: number 1" } });
-		expect(weekly(1200, 1)).toEqual({ id: "top-7d", label: "Weekly top 10", icon: "crown", metal: "gold", name: "Weekly top 10 ×1,200", note: "Best: rank 1" });
+		expect(weekly(3, 6)).toEqual({ id: "top-7d", label: "Weekly top 10", icon: "crown", metal: "bronze", name: "Weekly top 10", note: "Best: rank 6", next: { share: 0.5, text: "Silver: top 3" }, times: 3 });
+		// Once, so no count.
+		expect(weekly(1, 2)).toEqual({ id: "top-7d", label: "Weekly top 10", icon: "crown", metal: "silver", name: "Weekly top 10", note: "Best: rank 2", next: { share: 0.5, text: "Gold: number 1" } });
+		expect(weekly(1200, 1)).toEqual({ id: "top-7d", label: "Weekly top 10", icon: "crown", metal: "gold", name: "Weekly top 10", note: "Best: rank 1", times: 1200 });
+		// Where there is no medal to put it on, such as the README's list, the count goes after the name.
+		expect(badgeTitle(weekly(1200, 1)!)).toBe("Weekly top 10 ×1,200");
+		expect(badgeTitle(weekly(1, 2)!)).toBe("Weekly top 10");
 		// In the top 10, but the week isn't over.
 		expect(weekly(0, null, 4)).toBeUndefined();
 	});
