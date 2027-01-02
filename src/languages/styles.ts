@@ -12,6 +12,7 @@
 // Bento
 // Magazine
 // Retro
+export { retro } from "./retro";
 // Chaos
 // 3D product
 // Radar

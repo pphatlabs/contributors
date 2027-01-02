@@ -628,6 +628,7 @@ const LANGUAGE_STYLES = {
   // Bento
   // Magazine
   // Retro
+  retro: "The space age of the 1970s",
   // Chaos
   // 3D product
   // Radar
