@@ -630,6 +630,7 @@ const LANGUAGE_STYLES = {
   // Retro
   // Chaos
   // 3D product
+  product: "A box and its spec sheet",
   // Radar
   // Pixel art
   // Diagram
