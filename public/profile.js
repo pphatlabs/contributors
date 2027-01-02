@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, readmePageView, SITE, siteIconPath, tabPath, userPath, userView, wonYear } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, shownText, readmePageView, SITE, siteIconPath, tabPath, userPath, userView, wonYear } from "./shared.js";
 
 /**
  * @import { Account, UserDetail } from "../src/api"
@@ -172,58 +172,62 @@ function profileOf(user, profileOwner, managed) {
 function manage({ weekly, creator }, user, editBorder) {
   const badges = arrangedBadges(user);
   const { error, notice } = manageView(new URLSearchParams(location.search));
+  const { yearlyBorder, yearlyStyle, yearlyTitle } = userView(user);
+  const who = () => h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" });
+  const giveOrTake = () => [h("button", { class: "btn outline" }, "Give"), h("button", { class: "btn danger", name: "take", value: "1" }, "Take away")];
   return h("div", { class: "manage" },
     error && h("p", { class: "error", role: "alert" }, error),
     notice && h("p", { class: "notice", role: "status" }, notice),
-    h("div", { class: "card settings" },
-      h("section", {},
-        h("div", {}, h("h2", {}, "Your rank by email", weekly && [" ", h("span", { class: "on" }, "On")]), h("p", {}, weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly)),
-        weekly
-          ? form("stop-weekly", h("button", { class: "btn outline" }, "Turn off"))
-          : form("weekly",
-            h("input", { type: "email", name: "email", required: true, maxlength: 254, placeholder: "you@example.com", autocomplete: "email", "aria-label": "Email address" }),
-            h("button", { class: "btn outline" }, "Get it"))),
-      h("section", {},
-        h("div", {}, h("h2", {}, "Profile border"), h("p", {}, CLAIM_TEXT.border)),
-        h("button", { type: "button", class: "btn outline", "aria-haspopup": "dialog", onclick: editBorder }, CLAIM_TEXT.editBorder)),
-      badges.length > 0 && h("section", { class: "stacked" },
-        h("div", {}, h("h2", {}, "Achievements"), h("p", {}, CLAIM_TEXT.badges)),
-        arrange("badges", "badge", badges.map(({ badge, shown }) => ({ ...badge, shown })))),
-      h("section", { class: "stacked" },
-        h("div", {}, h("h2", {}, "Cards on your profile"), h("p", {}, CLAIM_TEXT.sections)),
-        arrange("sections", "section", sectionsOf(user))),
-      creator && h("section", { class: "stacked award" },
-        h("div", {}, h("h2", {}, "Give a badge"), h("p", {}, CLAIM_TEXT.award)),
-        form("award",
-          h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" }),
-          h("select", { name: "award", "aria-label": "Badge" }, Object.entries(AWARDS).map(([award, { name }]) => h("option", { value: award }, name))),
-          h("button", { class: "btn outline" }, "Give"),
-          h("button", { class: "btn danger", name: "take", value: "1" }, "Take away"))),
-      creator && h("section", { class: "stacked award" },
-        h("div", {}, h("h2", {}, "Give a border"), h("p", {}, CLAIM_TEXT.giveBorder)),
-        form("give-border",
-          h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" }),
-          h("select", { name: "year", "aria-label": "Year of the border" }, borderYears().map((year) => h("option", { value: year }, year))),
-          h("button", { class: "btn outline" }, "Give"),
-          h("button", { class: "btn danger", name: "take", value: "1" }, "Take away")))),
-    h("div", { class: "card settings danger-zone" },
-      h("h2", {}, "Danger zone"),
-      h("section", {},
-        h("div", {}, h("h3", {}, "Leave the leaderboard"), h("p", {}, CLAIM_TEXT.leave)),
-        form("remove", h("label", {}, h("input", { type: "checkbox", required: true }), " I want to leave"), h("button", { class: "btn danger" }, "Remove me")))));
+    h("section", { class: "card tile" },
+      h("header", {},
+        ringed(user, yearlyBorder ?? undefined, yearlyStyle ?? undefined, 48),
+        h("div", {}, h("h2", {}, "Profile border"), h("small", {}, yearlyBorder ? yearlyTitle : CLAIM_TEXT.defaultBorder))),
+      h("p", {}, CLAIM_TEXT.border),
+      h("button", { type: "button", class: "btn outline", "aria-haspopup": "dialog", onclick: editBorder }, CLAIM_TEXT.editBorder)),
+    h("section", { class: "card tile" },
+      h("header", {},
+        h("i", { class: "part" }, icon("envelope")),
+        h("div", {}, h("h2", {}, "Your rank by email"), h("small", { class: weekly && "on" }, weekly ? CLAIM_TEXT.weeklyState.on : CLAIM_TEXT.weeklyState.off))),
+      h("p", {}, weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly),
+      weekly
+        ? form("stop-weekly", h("button", { class: "btn outline" }, "Turn off"))
+        : form("weekly",
+          h("input", { type: "email", name: "email", required: true, maxlength: 254, placeholder: "you@example.com", autocomplete: "email", "aria-label": "Email address" }),
+          h("button", { class: "btn outline" }, "Get it"))),
+    badges.length > 0 && arrange("badges", "badge", "Achievements", CLAIM_TEXT.badges, badges.map(({ badge, shown }) => ({ ...badge, shown }))),
+    arrange("sections", "section", "Cards on your profile", CLAIM_TEXT.sections, sectionsOf(user)),
+    creator && h("section", { class: "card creator-tools" },
+      h("header", {}, h("h2", {}, "Creator tools"), h("span", { class: "chip" }, CLAIM_TEXT.creator)),
+      h("div", { class: "tools" },
+        h("div", {}, h("h3", {}, "Give a badge"), h("p", {}, CLAIM_TEXT.award),
+          form("award", who(), h("select", { name: "award", "aria-label": "Badge" }, Object.entries(AWARDS).map(([award, { name }]) => h("option", { value: award }, name))), giveOrTake())),
+        h("div", {}, h("h3", {}, "Give a border"), h("p", {}, CLAIM_TEXT.giveBorder),
+          form("give-border", who(), h("select", { name: "year", "aria-label": "Year of the border" }, borderYears().map((year) => h("option", { value: year }, year))), giveOrTake())))),
+    h("section", { class: "card danger-zone" },
+      h("div", {}, h("h2", {}, "Leave the leaderboard"), h("p", {}, CLAIM_TEXT.leave)),
+      form("remove", h("label", {}, h("input", { type: "checkbox", required: true }), " I want to leave"), h("button", { class: "btn danger" }, "Remove me"))));
 }
+
+/** Their photo in the border of a year, or in the default one. Eager, as a dialog's images would otherwise wait to be scrolled to. @param {UserDetail} user @param {string | undefined} year @param {number | undefined} style @param {number} size */
+const ringed = (user, year, style, size) =>
+  h("span", { class: `border-preview ${year ? "ring yearly-winner" : "default-border"}`, "data-year": year, "data-style": style, "aria-hidden": "true" }, avatar(user.avatar_url, size, { alt: "", eager: true }));
 
 /**
  * A list to put in order, with a switch for what can be hidden. Its rows move with the arrows, or by their grip, which works with a mouse and a finger.
  * @param {"badges" | "sections"} action
  * @param {string} field
+ * @param {string} title
+ * @param {string} text
  * @param {{ id: string, name: string, note: string, icon: IconName, metal?: string, shown?: boolean }[]} items
  */
-function arrange(action, field, items) {
-  const save = /** @type {HTMLButtonElement} */ (h("button", { class: "btn outline", disabled: true }, "Save"));
+function arrange(action, field, title, text, items) {
+  const save = /** @type {HTMLButtonElement} */ (h("button", { class: "btn primary", disabled: true }, "Save"));
   const list = h("ol", {});
+  const count = h("span", { class: "chip", role: "status" });
+  const recount = () => { count.textContent = shownText(list.querySelectorAll(".toggle :checked").length, items.length); };
   const changed = () => {
     save.disabled = false;
+    recount();
     // The first can't go up, nor the last down.
     for (const row of list.children) {
       const [up, down] = /** @type {NodeListOf<HTMLButtonElement>} */ (row.querySelectorAll(".move"));
@@ -279,7 +283,10 @@ function arrange(action, field, items) {
     };
     return row;
   }));
-  return h("form", { method: "post", action: `/claim/${action}`, class: "arrange", onchange: changed }, list, save);
+  recount();
+  return h("form", { method: "post", action: `/claim/${action}`, class: "card arrange", onchange: changed },
+    h("header", {}, h("div", {}, h("h2", {}, title, items.some(({ shown }) => shown !== undefined) && [" ", count]), h("p", {}, text)), save),
+    list);
 }
 
 /** @param {number[]} targets */
@@ -323,7 +330,7 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
     value === "default"
       ? { title: "Default", note: "A simple outline.", year: undefined, style: undefined }
       : value === ""
-        ? { title: `Newest · ${newestYear}`, note: "Changes by itself when you earn another year.", year: newestYear ?? undefined, style: newestStyle ?? undefined }
+        ? { title: `Newest · ${newestYear}`, note: "Changes by itself when you get a newer one.", year: newestYear ?? undefined, style: newestStyle ?? undefined }
         : {
               ...(wonYear(user, value)
                 ? { title: `Yearly #1 · ${value}`, note: `For ending ${value} first in ${place}.` }
@@ -333,10 +340,6 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
               year: value,
               style: Number(value) % 12,
             };
-  // Eager, as a dialog's images would otherwise wait to be scrolled to.
-  /** @param {string | undefined} year @param {number | undefined} style @param {number} size */
-  const ringed = (year, style, size) =>
-    h("span", { class: `border-preview ${year ? "ring yearly-winner" : "default-border"}`, "data-year": year, "data-style": style, "aria-hidden": "true" }, avatar(user.avatar_url, size, { alt: "", eager: true }));
 
   const previewTitle = h("b", { id: "border-dialog-choice" });
   const previewNote = h("small", {});
@@ -347,7 +350,7 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
     const { title, note, year, style } = describe(value);
     previewTitle.textContent = title;
     previewNote.textContent = note;
-    preview.replaceChildren(ringed(year, style, 96));
+    preview.replaceChildren(ringed(user, year, style, 96));
     save.disabled = value === saved;
     save.textContent = value === saved ? "Saved" : "Save border";
   };
@@ -356,7 +359,7 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
   const choice = (value) => {
     const { title, year, style } = describe(value);
     const input = h("input", { type: "radio", name: "border_year", value, checked: value === saved, onchange: () => show(value) });
-    return h("label", { class: "border-choice" }, input, ringed(year, style, 52), h("b", {}, value === "" ? "Newest" : value === "default" ? title : year), value === saved && h("small", {}, "In use"));
+    return h("label", { class: "border-choice" }, input, ringed(user, year, style, 52), h("b", {}, value === "" ? "Newest" : value === "default" ? title : year), value === saved && h("small", {}, "In use"));
   };
   const group = (/** @type {string} */ heading, /** @type {Child[]} */ ...items) => h("div", { class: "border-group" }, h("h3", {}, heading), h("div", { class: "border-grid" }, ...items));
 
@@ -375,7 +378,7 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
         h("legend", { class: "sr" }, "Choose a profile border"),
         group("Standard", choice("default"), years.length > 0 && choice("")),
         years.length > 0
-          ? group(`Earned · ${years.length}`, ...years.map((year) => choice(year)))
+          ? group(`Your borders · ${years.length}`, ...years.map((year) => choice(year)))
           : group("Earned", h("div", { class: "border-locked" },
               h("span", { class: "border-preview default-border", "aria-hidden": "true" }, icon("crown")),
               h("span", {}, h("b", {}, "Yearly #1 borders"), h("small", {}, `End a year first in ${place} to unlock one in its own color.`))))),
