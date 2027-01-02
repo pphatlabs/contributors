@@ -172,10 +172,10 @@ export async function setBadges(db: D1Database, { github_id }: Session, order: s
 	return true;
 }
 
-/** Saves the order of the cards on the claimed user's profile. */
-export async function setSections(db: D1Database, { github_id }: Session, order: string[]): Promise<boolean> {
-	if (!order.length || new Set(order).size !== order.length || !order.every((id) => SECTIONS.some((section) => section.id === id))) return false;
-	return Boolean(await db.prepare("UPDATE claims SET sections = ? WHERE github_id = ? RETURNING github_id").bind(JSON.stringify(order), github_id).first());
+/** Saves the order of the cards on the claimed user's profile, and which of them show. At least one has to. */
+export async function setSections(db: D1Database, { github_id }: Session, order: string[], shown: string[]): Promise<boolean> {
+	if (!order.length || new Set(order).size !== order.length || !order.every((id) => SECTIONS.some((section) => section.id === id)) || !order.some((id) => shown.includes(id))) return false;
+	return Boolean(await db.prepare("UPDATE claims SET sections = ? WHERE github_id = ? RETURNING github_id").bind(JSON.stringify(order.map((id) => (shown.includes(id) ? id : `-${id}`))), github_id).first());
 }
 
 /** Takes someone off the leaderboard for good, with their history. They stay signed in, so that they can undo it. */

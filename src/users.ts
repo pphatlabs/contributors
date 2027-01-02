@@ -164,6 +164,8 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 	const all = await everyoneWith(db, row.github_id);
 	const [history, finishes, country_places, { awards, project_lover, given_borders }, profile] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
+	// Such as ["stats", "-about"]. A hidden card has a minus before it, and keeps its place.
+	const sections: string[] | null = profile?.sections ? JSON.parse(profile.sections) : null;
 	const selectedBorder = profile?.border_year;
 	const claim_border = profile && profile.claimed_at < CLAIM_BORDER.before ? CLAIM_BORDER.year : null;
 	const border_year = selectedBorder === "default"
@@ -205,7 +207,8 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		claim_border,
 		given_borders,
 		badge_choice: profile?.badges ? JSON.parse(profile.badges) : null,
-		sections: profile?.sections ? JSON.parse(profile.sections) : null,
+		sections: sections?.map((id) => id.replace(/^-/, "")) ?? null,
+		hidden_sections: sections?.filter((id) => id.startsWith("-")).map((id) => id.slice(1)) ?? [],
 		history,
 		finishes,
 		country_places,

@@ -161,7 +161,7 @@ function profileOf(user, profileOwner, managed) {
               h("a", { href: tabPath(user.login, "manage"), "data-stay": true, "aria-current": managed && "page" }, CLAIM_TEXT.tabs.manage)),
             form("sign-out", h("button", { class: "btn" }, "Sign out"))),
           managed ? manage(managed, user, () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle)) : [
-            h("div", { class: "sections" }, sectionsOf(user).map(({ id }) => cards[id]())),
+            h("div", { class: "sections" }, sectionsOf(user).filter(({ shown }) => shown).map(({ id }) => cards[id]())),
             h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })))
           ])),
     ],
@@ -224,7 +224,14 @@ function arrange(action, field, title, text, items) {
   const save = /** @type {HTMLButtonElement} */ (h("button", { class: "btn primary", disabled: true }, "Save"));
   const list = h("ol", {});
   const count = h("span", { class: "chip", role: "status" });
-  const recount = () => { count.textContent = shownText(list.querySelectorAll(".toggle :checked").length, items.length); };
+  const recount = () => {
+    const on = /** @type {NodeListOf<HTMLInputElement>} */ (list.querySelectorAll(".toggle :checked"));
+    count.textContent = shownText(on.length, items.length);
+    if (action !== "sections") return;
+    // A profile needs at least one card. Not `disabled`, as the form wouldn't send it then.
+    for (const input of list.querySelectorAll(".toggle input")) input.removeAttribute("aria-disabled");
+    if (on.length === 1) on[0].setAttribute("aria-disabled", "true");
+  };
   const changed = () => {
     save.disabled = false;
     recount();
@@ -272,7 +279,7 @@ function arrange(action, field, title, text, items) {
       h("span", { class: "what" }, h("b", {}, name), h("small", {}, note)),
       arrow("up"),
       arrow("down"),
-      shown !== undefined && h("span", { class: "toggle" }, h("input", { type: "checkbox", name: "show", value: id, checked: shown, "aria-label": `Show ${name}` }), h("i")));
+      shown !== undefined && h("span", { class: "toggle" }, h("input", { type: "checkbox", name: "show", value: id, checked: shown, "aria-label": `Show ${name}`, onclick: (/** @type {MouseEvent} */ event) => { if (/** @type {Element} */ (event.currentTarget).hasAttribute("aria-disabled")) event.preventDefault(); } }), h("i")));
     /** Moves the neighbor, not the row, which would lose the pointer and the focus. @param {"up" | "down"} way */
     const step = (way) => {
       const other = way === "up" ? row.previousElementSibling : row.nextElementSibling;

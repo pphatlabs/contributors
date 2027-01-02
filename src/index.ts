@@ -288,7 +288,7 @@ app.post("/claim/:action", async (c) => {
 			const body = await c.req.parseBody({ all: true }).catch(() => ({}) as Record<string, unknown>);
 			const ids = (value: unknown) => [value].flat().filter((id) => typeof id === "string");
 			const what = c.req.param("action");
-			const saved = what === "badges" ? await setBadges(DB, session, ids(body.badge), ids(body.show)) : await setSections(DB, session, ids(body.section));
+			const saved = what === "badges" ? await setBadges(DB, session, ids(body.badge), ids(body.show)) : await setSections(DB, session, ids(body.section), ids(body.show));
 			return c.redirect(saved ? `/claim?${what}` : `/claim?problem=${what}`, 303);
 		}
 		case "stop-weekly":
