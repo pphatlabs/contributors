@@ -24,6 +24,7 @@ export { retro } from "./retro";
 // Chaos
 export { chaos } from "./chaos";
 // 3D product
+export { product } from "./product";
 // Radar
 // Pixel art
 // Diagram

@@ -640,6 +640,7 @@ const LANGUAGE_STYLES = {
   // Chaos
   chaos: "Loud stickers, all over the place",
   // 3D product
+  product: "A box and its spec sheet",
   // Radar
   // Pixel art
   // Diagram
