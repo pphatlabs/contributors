@@ -8,6 +8,7 @@
 // Desk
 // Glass
 // Neubrutalism
+export { neubrutalism } from "./neubrutalism";
 // Blocks
 // Bento
 // Magazine

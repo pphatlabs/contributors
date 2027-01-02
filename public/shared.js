@@ -624,6 +624,7 @@ const LANGUAGE_STYLES = {
   // Desk
   // Glass
   // Neubrutalism
+  neubrutalism: "Loud blocks, hard shadows",
   // Blocks
   // Bento
   // Magazine
