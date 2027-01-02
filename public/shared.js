@@ -621,6 +621,7 @@ export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TAC
 const LANGUAGE_STYLES = {
   // Cyberpunk
   // Tactile
+  tactile: "A screen and faders",
   // Desk
   // Glass
   // Neubrutalism

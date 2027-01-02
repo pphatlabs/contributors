@@ -5,6 +5,7 @@
 
 // Cyberpunk
 // Tactile
+export { tactile } from "./tactile";
 // Desk
 // Glass
 // Neubrutalism
