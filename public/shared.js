@@ -1066,7 +1066,7 @@ export const unfit = (person, { claimed, country, least }) =>
 /** Why someone was skipped. */
 export const SKIPPED = {
   nobody: "not on the leaderboard",
-  claimed: "hasn’t claimed their profile",
+  claimed: "profile not claimed",
   country: "not in that country",
   year: "too few contributions",
   none: "didn’t have it",
@@ -1474,6 +1474,12 @@ export const CLAIM_TEXT = {
     hasNone: "Has no badge or border from you yet",
     skipped: "Won’t get it:",
     change: "Change",
+    another: "Add another person",
+    clear: "Clear",
+    most: "the most at once",
+    full: `That is the most at once: ${GIVE_LIMIT} people.`,
+    /** @param {number} n */
+    drop: (n) => `Remove ${number(n)} who won’t get it`,
   },
   sure: { give: "Give this to everyone on the leaderboard who fits the terms?", take: "Take this away from everyone who has it?" },
   terms: {

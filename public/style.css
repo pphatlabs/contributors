@@ -488,22 +488,38 @@ h1 + .claimed { width: 18px; height: 18px; }
 .finder { display: grid; gap: 10px; }
 .finder > p:empty { display: none; }
 /* Who is picked, and who can be. */
-.picked { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
-.picked:empty { display: none; }
-.picked li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-left: 6px; border-radius: 20px; background: rgb(var(--ink) / 0.05); box-shadow: inset 0 0 0 1px var(--line); }
-.picked .unfit { background: rgb(255 154 144 / 0.1); }
+.picked { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 2px; max-height: 284px; padding: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.24) transparent; list-style: none; }
+.crowd { border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.crowd header { flex-wrap: wrap; gap: 4px; min-height: 44px; padding: 4px 6px 4px 16px; box-shadow: inset 0 -1px 0 0 var(--line); }
+.crowd header b { margin-right: auto; font-size: 13px; font-weight: 500; }
+.crowd header button { min-height: var(--target); padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+.crowd header button:hover { background: rgb(var(--ink) / 0.07); color: var(--text); }
+.crowd header button:first-of-type { color: var(--bad); }
+.picked li { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding-left: 10px; border-radius: 10px; }
+.picked li > span { flex: 1; min-width: 0; white-space: nowrap; }
+.picked li:not(.recipient):hover { background: rgb(var(--ink) / 0.04); }
 .picked .unfit small { color: var(--bad); }
-.picked button { display: grid; place-items: center; width: var(--target); height: 40px; border: 0; border-radius: 20px; background: none; color: var(--muted); cursor: pointer; }
+.picked .unfit:not(.recipient) .avatar { opacity: 0.5; }
+.picked button { display: grid; flex: none; place-items: center; width: var(--target); height: var(--target); border: 0; border-radius: 10px; background: none; color: var(--faint); cursor: pointer; }
+.picked li:not(.recipient) button:hover { background: rgb(var(--ink) / 0.08); color: var(--text); }
 .picked button .icon { width: 14px; height: 14px; }
+/* A box to tick for each person, as more than one can be picked. */
+.options li > .tick { display: grid; place-items: center; width: 18px; height: 18px; margin-right: 2px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px rgb(var(--ink) / 0.24); }
+.options .tick .icon { width: 12px; height: 12px; color: transparent; }
+.options [aria-selected="true"] > .tick { background: var(--accent); box-shadow: none; }
+.options [aria-selected="true"] > .tick .icon { color: var(--card); }
 .find-person { position: relative; }
 .find-person > .icon { position: absolute; top: 50%; left: 15px; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
 .manage .find-person input { width: 100%; padding-left: 40px; }
-.give .picked .avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; }
+.give .picked .avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; }
 :is(.picked, .term) :is(b, small) { display: block; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 18px; text-overflow: ellipsis; }
 :is(.picked, .term) small { color: var(--muted); font-size: 12px; font-weight: 400; }
 /* One person, in full. */
-.picked:has(.recipient) { display: grid; max-width: 460px; }
-.manage .picked .recipient { gap: 14px; padding: 12px 12px 12px 14px; border-radius: 18px; }
+.crowd.lone { max-width: 460px; box-shadow: none; }
+.lone header { display: none; }
+.lone .picked { max-height: none; padding: 0; }
+.manage .picked .recipient { gap: 14px; padding: 12px 12px 12px 14px; border-radius: 18px; background: rgb(var(--ink) / 0.05); box-shadow: inset 0 0 0 1px var(--line); }
+.manage .picked .recipient.unfit { background: rgb(255 154 144 / 0.1); }
 .recipient > div { flex: 1; min-width: 0; }
 .picked .recipient b { font-size: 14px; line-height: 20px; }
 .picked .recipient small { overflow-wrap: anywhere; }
@@ -517,7 +533,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 .options.people b { font-weight: 500; }
 .options.people small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .options.people .flag { font-size: 15px; }
-:is(.recipient, .people) .claimed { width: 14px; height: 14px; margin-left: 5px; vertical-align: -2px; }
+:is(.picked, .people) .claimed { width: 14px; height: 14px; margin-left: 5px; vertical-align: -2px; }
 /* A line for each of the terms, with what sets it at the end. */
 .manage .give .terms { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .manage .term { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 6px 0; cursor: pointer; }
