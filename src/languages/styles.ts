@@ -11,6 +11,7 @@
 // Blocks
 // Bento
 // Magazine
+export { magazine } from "./magazine";
 // Retro
 // Chaos
 // 3D product

@@ -627,6 +627,7 @@ const LANGUAGE_STYLES = {
   // Blocks
   // Bento
   // Magazine
+  magazine: "A headline and a table",
   // Retro
   // Chaos
   // 3D product
