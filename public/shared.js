@@ -622,6 +622,7 @@ const LANGUAGE_STYLES = {
   // Cyberpunk
   cyberpunk: "Sharp, yellow and glitched",
   // Tactile
+  tactile: "A screen and faders",
   // Desk
   // Glass
   // Neubrutalism

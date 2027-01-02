@@ -6,6 +6,7 @@
 // Cyberpunk
 export { cyberpunk } from "./cyberpunk";
 // Tactile
+export { tactile } from "./tactile";
 // Desk
 // Glass
 // Neubrutalism
