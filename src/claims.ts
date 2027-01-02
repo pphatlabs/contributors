@@ -2,7 +2,7 @@ import { SECTIONS } from "../public/shared.js";
 import type { Account, Award, BadgeChoice, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
-import { addUser, Banned, CLAIM_BORDER, CREATOR, findUser, Removed, standingOf } from "./users";
+import { addUser, Banned, CLAIM_BORDER, CREATOR, findUser, GIVEN_BORDER, Removed, standingOf } from "./users";
 
 /** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
 
@@ -139,19 +139,19 @@ export async function claimOf(env: Env, session: Session | null, login: string):
 /** Whether this signed-in person owns the claimed profile at this address. */
 export const ownsClaimedProfile = (session: Session | null, login: string) => session?.listed?.toLowerCase() === login.toLowerCase();
 
-/** Saves the default profile border, or one the claimed user earned: with a country Yearly #1, or with their claim. */
+/** Saves the default profile border, or one the claimed user has: from a country Yearly #1, their claim or the creator of the site. */
 export async function setProfileBorder(db: D1Database, { github_id }: Session, borderYear: string | null): Promise<boolean> {
 	if (borderYear !== null && borderYear !== "default" && !/^\d{4}$/.test(borderYear)) return false;
 	const saved = await db.prepare(`UPDATE claims
 		SET border_year = ?
 		WHERE github_id = ?
-		AND (? IS NULL OR ? = 'default' OR (? = ? AND claimed_at < ?) OR EXISTS (
+		AND (? IS NULL OR ? = 'default' OR (? = ? AND claimed_at < ?) OR EXISTS (SELECT 1 FROM awards WHERE awards.github_id = claims.github_id AND award = ?) OR EXISTS (
 			SELECT 1 FROM users
 			JOIN country_places ON country_places.github_id = users.github_id AND country_places.country = users.country
 			WHERE users.github_id = claims.github_id AND country_places.period = ? AND length(country_places.period) = 4 AND country_places.rank = 1
 		))
 		RETURNING github_id`)
-		.bind(borderYear, github_id, borderYear, borderYear, borderYear, CLAIM_BORDER.year, CLAIM_BORDER.before, borderYear)
+		.bind(borderYear, github_id, borderYear, borderYear, borderYear, CLAIM_BORDER.year, CLAIM_BORDER.before, GIVEN_BORDER + borderYear, borderYear)
 		.first<{ github_id: number }>();
 	return Boolean(saved);
 }
@@ -217,9 +217,9 @@ export async function forgetSessions(db: D1Database, now: Date) {
 	}
 }
 
-/** Gives someone a badge, or takes it away. Only for the creator of the site. False if nobody has that name. */
-export async function setAward(db: D1Database, session: Session, login: string, award: Award, give: boolean) {
-	if (session.github_id !== CREATOR) throw new Error("Only the creator gives badges");
+/** Gives someone a badge, or the border of a year, or takes it away. Only for the creator of the site. False if nobody has that name. */
+export async function setAward(db: D1Database, session: Session, login: string, award: Award | `${typeof GIVEN_BORDER}${string}`, give: boolean) {
+	if (session.github_id !== CREATOR) throw new Error("Only the creator gives badges and borders");
 	const user = await findUser(db, login);
 	if (!user) return false;
 	await (give

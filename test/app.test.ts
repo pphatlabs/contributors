@@ -1580,6 +1580,39 @@ describe("claiming a profile", () => {
 		expect(await (await send("/users/ann")).text()).toContain('data-year="2024"');
 	});
 
+	it("lets only the creator give a border, which its owner can choose", async () => {
+		await env.DB.prepare("DELETE FROM country_places").run();
+		const bob = async () => (await send("/api/users/bob")).json<{ given_borders: string[]; border_year: string | null }>();
+		const page = async () => (await send("/users/bob")).text();
+		const { cookie: other } = await signIn({ id: 2, login: "bob" });
+		await env.DB.prepare("UPDATE claims SET claimed_at = ? WHERE github_id = 2").bind(Date.UTC(2027, 0, 1)).run();
+		await act("give-border", other, { username: "bob", year: "2025" });
+		expect((await bob()).given_borders).toEqual([]);
+		expect(await (await send("/users/bob?tab=manage", { headers: { Cookie: other } })).text()).not.toContain("Give a border");
+
+		const creator = { id: 65520537, login: "maker" };
+		accounts.push(creator);
+		const { cookie } = await signIn(creator);
+		const manage = await (await send("/users/maker?tab=manage", { headers: { Cookie: cookie } })).text();
+		expect(manage).toContain("Give a border");
+		expect(manage).toContain('<option value="2008">2008</option>');
+		const give = async (fields: Record<string, string>) => (await act("give-border", cookie, fields)).headers.get("Location");
+		for (const year of ["2007", "9999", "default", ""]) expect(await give({ username: "bob", year })).toBe("/claim?problem=nobody");
+		expect(await give({ username: "nobody", year: "2025" })).toBe("/claim?problem=nobody");
+		expect(await give({ username: "@BOB", year: "2025" })).toBe("/claim?border-given");
+		expect(await give({ username: "bob", year: "2020" })).toBe("/claim?border-given");
+		expect(await bob()).toMatchObject({ given_borders: ["2020", "2025"], awards: [], border_year: null });
+		expect(await page()).toContain('data-year="2025" data-style="9" title="Given by TopContributor · 2025"');
+
+		expect((await act("border", other, { border_year: "2020" })).headers.get("Location")).toBe("/claim?border");
+		expect(await page()).toContain('data-year="2020"');
+		expect((await act("border", other, { border_year: "2021" })).headers.get("Location")).toBe("/claim?problem=border");
+		// Without it, the newest one left shows.
+		expect(await give({ username: "bob", year: "2020", take: "1" })).toBe("/claim?border-taken");
+		expect(await bob()).toMatchObject({ given_borders: ["2025"], border_year: null });
+		expect(await page()).toContain('data-year="2025"');
+	});
+
 	it("gives the border of 2026 to everyone who claimed before 2027, without calling it a win", async () => {
 		const { cookie } = await signIn(ann);
 		const claimedAt = (time: number) => env.DB.prepare("UPDATE claims SET claimed_at = ? WHERE github_id = 1").bind(time).run();
