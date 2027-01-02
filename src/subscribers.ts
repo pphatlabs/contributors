@@ -1,6 +1,6 @@
 import type { MailProblem } from "./api";
 import { topWeeks } from "./feed";
-import { confirmMail, linkMail, weeklyMail, type Mail, type Standing } from "./mail";
+import { confirmMail, giftMail, linkMail, weeklyMail, type Mail, type Receiver, type Standing } from "./mail";
 
 /** The domain has to be verified in Resend. */
 const FROM = "TopContributor <weekly@topcontributor.dev>";
@@ -8,8 +8,9 @@ const FROM = "TopContributor <weekly@topcontributor.dev>";
 /**
  * Resend's free plan sends 100 emails per UTC day and 3,000 a month. The two kinds share them, so that a rush of
  * new subscribers can't hold up the weekly email. If there are more readers than fit in a day, the rest get it
- * on the days after: up to 490 a week. With a paid plan, raise both.
+ * on the days after: up to 490 a week. Emails about gifts get what the two leave. With a paid plan, raise all.
  */
+const DAILY = 100;
 const CONFIRMS = 25;
 const WEEKLY = 70;
 /** How many addresses one person can ask per day to get their rank. */
@@ -57,6 +58,9 @@ async function sendOne(env: Env, to: string, mail: Mail) {
 	if (env.RESEND_API_KEY) await deliver(env.RESEND_API_KEY, [{ to, ...mail }]);
 	else console.log(`No RESEND_API_KEY, so this email was not sent.\nTo: ${to}\nSubject: ${mail.subject}\n\n${mail.text}`);
 }
+
+/** The "Unsubscribe" button of mail programs, which Gmail and Yahoo ask for. */
+const leaving = (origin: string, token: string) => ({ "List-Unsubscribe": `<${origin}/unsubscribe?token=${token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
 
 /** Why no email that asks for a confirmation can be sent now, if so. */
 async function blocked(env: Env, origin: string, now: number): Promise<MailProblem | null> {
@@ -204,8 +208,7 @@ export async function sendWeekly(env: Env, now: Date, origin: string) {
 				readers.map(async ({ email, token, github_id }) => ({
 					to: email,
 					...(await weeklyMail(origin, token, { places, before, me: github_id === null ? undefined : standings.get(github_id) })),
-					// The "Unsubscribe" button of mail programs, which Gmail and Yahoo ask for.
-					headers: { "List-Unsubscribe": `<${origin}/unsubscribe?token=${token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+					headers: leaving(origin, token),
 				})),
 			),
 		);
@@ -215,5 +218,29 @@ export async function sendWeekly(env: Env, now: Date, origin: string) {
 		console.log(JSON.stringify({ message: "weekly email sent", week, readers: readers.length }));
 	} catch (error) {
 		console.error(JSON.stringify({ message: "weekly email not sent", error: String(error) }));
+	}
+}
+
+/**
+ * Tells people what they were given, as far as today's emails go, and says how many it told. Null if that failed.
+ * Never throws: they have the gift either way. Earlier ones of the same day aren't counted. If Resend refuses for
+ * that, the weekly email goes out on the day after.
+ */
+export async function tellOfGifts(env: Env, receivers: Receiver[], terms: Parameters<typeof giftMail>[2], origin: string): Promise<number | null> {
+	if (!receivers.length) return 0;
+	const now = Date.now();
+	try {
+		if (!env.RESEND_API_KEY && new URL(origin).hostname !== "localhost") throw new Error("RESEND_API_KEY is not set");
+		const weekly = await env.DB.prepare("SELECT COUNT(*) AS count FROM subscribers WHERE confirmed_at IS NOT NULL AND (week < ? OR sent_at >= ?)")
+			.bind(mondayOf(now), midnight(now))
+			.first<{ count: number }>();
+		const told = receivers.slice(0, DAILY - CONFIRMS - Math.min(WEEKLY, weekly!.count));
+		const mails = await Promise.all(told.map(async (receiver) => ({ to: receiver.email, ...(await giftMail(origin, receiver, terms)), headers: leaving(origin, receiver.token) })));
+		if (env.RESEND_API_KEY) await deliver(env.RESEND_API_KEY, mails);
+		else for (const mail of mails) await sendOne(env, mail.to, mail);
+		return told.length;
+	} catch (error) {
+		console.error(JSON.stringify({ message: "gift email not sent", error: String(error) }));
+		return null;
 	}
 }

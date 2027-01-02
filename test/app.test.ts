@@ -1963,6 +1963,63 @@ describe("claiming a profile", () => {
 			expect((await env.DB.prepare("SELECT award FROM awards WHERE award <> 'lover'").all()).results).toEqual([]);
 		});
 
+		describe("by email", () => {
+			/** They confirmed their address, and had this week's email. */
+			const reads = (id: number, email: string, more: { confirmed?: number | null; week?: string } = {}) =>
+				env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week, github_id) VALUES (?, ?, 1, ?, ?, ?)")
+					.bind(email, `token-${email}`, more.confirmed === undefined ? 1 : more.confirmed, more.week ?? "2999-01-01", id)
+					.run();
+
+			it("tells who gets their rank by email what is new for them", async () => {
+				await reads(2, "bob@example.com");
+				await reads(1, "ann@example.com", { confirmed: null });
+				const went = await give({ to: "several", username: "ann,bob", gift: ["sponsor", "border-2025"], reason: "Winner <b>of</b> 2027", until: day(3), mail: "1" });
+				expect([went.get("given"), went.get("mailed"), went.has("unmailed")]).toEqual(["ann,bob", "1", false]);
+				expect(await pageOf(`/users/maker?${went}`, cookie)).toContain("Given to @ann and @bob. 1 email sent.");
+				expect(mails).toHaveLength(1);
+				const [mail] = mails;
+				expect(mail).toMatchObject({ to: "bob@example.com", subject: "2 gifts for you", headers: { "List-Unsubscribe": "<https://example.com/unsubscribe?token=token-bob@example.com>" } });
+				expect(mail!.html).toContain("Winner &lt;b&gt;of&lt;/b&gt; 2027");
+				expect(mail!.html).toContain('href="https://example.com/users/bob"');
+				for (const text of ["- Sponsor: ", "- Border of 2025: ", "Reason: Winner <b>of</b> 2027", "Until ", "/unsubscribe?token=token-bob@example.com"]) expect(mail!.text).toContain(text);
+
+				// What they had already isn't news.
+				await give({ username: "bob", gift: ["sponsor", "early"], accept: "1", mail: "1" });
+				expect(mails[1]!.subject).toBe("A gift for you: Early member");
+				expect(mails[1]!.text).not.toContain("Sponsor");
+				expect(mails[1]!.text).toContain("Accept or decline: https://example.com/claim\n");
+				const again = await give({ username: "bob", gift: "sponsor", mail: "1" });
+				expect(again.get("mailed")).toBe("0");
+				expect(await pageOf(`/users/maker?${again}`, cookie)).toContain("No email sent");
+				expect(mails).toHaveLength(2);
+			});
+
+			it("sends none unless asked to, nor when it is taken away", async () => {
+				await reads(2, "bob@example.com");
+				expect((await give({ username: "bob", gift: "sponsor" })).has("mailed")).toBe(false);
+				expect((await give({ username: "bob", gift: "sponsor", take: "1", mail: "1" })).has("mailed")).toBe(false);
+				expect(mails).toHaveLength(0);
+			});
+
+			it("keeps the gift when the email fails", async () => {
+				await reads(2, "bob@example.com");
+				resend = () => new Response("", { status: 429 });
+				const went = await give({ username: "bob", gift: "sponsor", mail: "1" });
+				expect([went.get("given"), went.get("mailed")]).toEqual(["bob", "failed"]);
+				expect(await pageOf(`/users/maker?${went}`, cookie)).toContain("couldn’t be sent");
+				expect((await bob()).awards).toEqual(["sponsor"]);
+			});
+
+			it("leaves room for the weekly email and the confirmations", async () => {
+				// 70 wait for the weekly email, which leaves 5 of the day's 100.
+				for (let i = 0; i < 70; i++) await reads(i < 8 ? 2 : 900 + i, `r${i}@example.com`, { week: "2020-01-06" });
+				const went = await give({ to: "all", gift: "sponsor", mail: "1" });
+				expect([went.get("mailed"), went.get("unmailed")]).toEqual(["5", "3"]);
+				expect(mails).toHaveLength(5);
+				expect(await pageOf(`/users/maker?${went}`, cookie)).toContain("5 emails sent. 3 emails not sent, as today’s are used up.");
+			});
+		});
+
 		it("waits until they accept it, and only they see that", async () => {
 			const went = await give({ username: "bob", gift: ["sponsor", "early"], reason: "<i>Thanks", accept: "1" });
 			expect(went.has("waits")).toBe(true);

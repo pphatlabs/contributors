@@ -1338,7 +1338,7 @@ export function mailView(pathname, params) {
   if (pathname.startsWith("/claim")) {
     if (params.has("done")) return { title: "Your rank by email", heading: "Your rank is", em: "on its way.", text: "It is in the next weekly email, on Monday or in the days after." };
     if (!token) return { title: "Link expired", heading: "This link has", em: "expired.", text: "Sign in and enter the address again, and we’ll send a new one." };
-    return { title: "Confirm your rank by email", heading: "One last", em: "click.", text: "Confirm that you want this person’s rank in the weekly email to your address. If you aren’t subscribed yet, this also subscribes you.", form: { action: `/claim/email/confirm?token=${encodeURIComponent(token)}`, button: "Confirm" } };
+    return { title: "Confirm your rank by email", heading: "One last", em: "click.", text: "Confirm that you want this person’s rank in the weekly email to your address, and an email when they are given a badge or border. If you aren’t subscribed yet, this also subscribes you.", form: { action: `/claim/email/confirm?token=${encodeURIComponent(token)}`, button: "Confirm" } };
   }
   if (pathname.startsWith("/unsubscribe")) {
     if (params.has("done")) return { title: "Unsubscribed", heading: "You’re", em: "unsubscribed.", text: "Your email address is deleted. You won’t get the weekly top 10 anymore." };
@@ -1370,7 +1370,7 @@ export const PRIVACY_PAGE = {
   title: "Privacy Policy · TopContributor",
   description: "What TopContributor stores about people on the leaderboard and about subscribers to the weekly email, who else sees it, and how to have it deleted.",
   subtitle: "What we store, why, and how to have it deleted.",
-  updated: "2027-01-01",
+  updated: "2027-01-02",
 };
 
 /** Keep it true: if what the Worker stores or sends changes, change this and the date above. @type {{ heading: string, text: string[] }[]} */
@@ -1378,7 +1378,7 @@ export const PRIVACY = [
   {
     heading: "If you subscribe to the weekly email",
     text: [
-      "We store your email address, when you subscribed and confirmed it, and which email you got last and when. We use them only to send you the week’s top 10, and we never sell or share them for advertising.",
+      "We store your email address, when you subscribed and confirmed it, and which email you got last and when. We use them only to send you the week’s top 10 and, if you asked for your rank in it, to tell you about a badge or border we gave you. We never sell or share them for advertising.",
       "You only get it after you confirm your address. An address that isn’t confirmed is deleted within 8 days.",
       "Every weekly email has an unsubscribe link. Using it deletes your address from our database at once.",
     ],
@@ -1397,7 +1397,7 @@ export const PRIVACY = [
     text: [
       "You sign in at GitHub, which tells us your account number and username. We get no access to your code, your email address or anything private, and don’t keep the key that GitHub gives us.",
       "We store that the profile is claimed, and when, and how you set up your profile: its border, its achievements and the order of its cards. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
-      "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, you can undo the link at any time.",
+      "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, we also write to it when we give you a badge or border. You can undo the link at any time, which ends both.",
     ],
   },
   {
@@ -1457,8 +1457,8 @@ export const CLAIM_TEXT = {
   editBorder: "Edit border",
   reset: "Reset",
   resetTitle: "Back to the default order, with everything on",
-  weekly: "Your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
-  weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
+  weekly: "Your own rank and count every Monday, next to the top 10, and an email when we give you a badge or border. We ask the address to confirm first.",
+  weeklyOn: "Your rank and count are in your email every Monday, next to the top 10. We also write when we give you a badge or border.",
   weeklyState: { on: "On, every Monday", off: "Off" },
   creator: "Only you see this",
   give: "Give away",
@@ -1498,6 +1498,8 @@ export const CLAIM_TEXT = {
     reasonNote: "Everyone can read it, in the badge’s pop-up.",
     accept: "They have to accept it",
     acceptNote: "It waits on their Manage tab, and shows nowhere until they do.",
+    mail: "Tell them by email",
+    mailNote: "Only reaches who gets their rank by email. We know nobody else’s address.",
   },
   offer: "A gift for you",
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
@@ -1548,11 +1550,17 @@ function givenText(params) {
   const many = (/** @type {string} */ key) => (/^\d{1,9}$/.test(params.get(key) ?? "") ? Number(params.get(key)) : undefined);
   const [all, unfitting, lost] = [many("all"), many("unfit"), many("lost")];
   const waits = params.has("waits") ? " It shows once they accept it on their Manage tab, unless they had it already." : "";
-  if (all !== undefined) return `${all ? `Given to ${plural(all, "person", "people")}.${waits}` : "Nobody got it."}${unfitting ? ` ${plural(unfitting, "person doesn’t", "people don’t")} fit the terms.` : ""}`;
+  const [mailed, unmailed] = [many("mailed"), many("unmailed")];
+  const mail = [
+    params.get("mailed") === "failed" && " The email about it couldn’t be sent.",
+    mailed !== undefined && (mailed ? ` ${plural(mailed, "email")} sent.` : unmailed ? "" : " No email sent: no known address, or nothing new for them."),
+    unmailed && ` ${plural(unmailed, "email")} not sent, as today’s are used up.`,
+  ].filter(Boolean).join("");
+  if (all !== undefined) return `${all ? `Given to ${plural(all, "person", "people")}.${waits}` : "Nobody got it."}${mail}${unfitting ? ` ${plural(unfitting, "person doesn’t", "people don’t")} fit the terms.` : ""}`;
   if (lost !== undefined) return lost ? `Taken away from ${plural(lost, "person", "people")}.` : "Nothing changed. Nobody had it.";
   const skipped = list("skipped").map((entry) => entry.split(":")).filter(([, why]) => Object.hasOwn(SKIPPED, why ?? ""));
   return [
-    given.length > 0 && `Given to ${and.format(given.map(mention))}.${waits}`,
+    given.length > 0 && `Given to ${and.format(given.map(mention))}.${waits}${mail}`,
     taken.length > 0 && `Taken away from ${and.format(taken.map(mention))}.`,
     skipped.length > 0 && `${given.length || taken.length ? "" : "Nothing changed. "}Skipped: ${skipped.map(([login, why]) => `${mention(login)} (${SKIPPED[/** @type {keyof typeof SKIPPED} */ (why)]})`).join(", ")}.`,
   ].filter(Boolean).join(" ");

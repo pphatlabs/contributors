@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { avatarUrl, countryName, day, number, plural, userPath } from "../public/shared.js";
+import { AWARDS, avatarUrl, countryName, day, GIVEN_BORDER, giftName, isAward, number, plural, untilText, userPath } from "../public/shared.js";
 import type { Place } from "./feed";
 
 /** What the emails look like and say. src/subscribers.ts sends them. */
@@ -24,7 +24,7 @@ const clean = (text: string) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\
 const button = (href: string, label: string) =>
 	html`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#ffffff" style="border-radius:26px"><a href="${href}" style="display:inline-block;padding:14px 26px;${FONT};font-size:14px;line-height:16px;font-weight:600;color:#0d0d0d;text-decoration:none">${label}</a></td></tr></table>`;
 
-/** What both emails share: the logo above, the reason for the email below. */
+/** What all emails share: the logo above, the reason for the email below. */
 async function frame({ origin, title, preview, main, foot }: { origin: string; title: string; preview: string; main: unknown; foot: unknown }) {
 	return clean(
 		String(await html`${raw("<!doctype html>")}
@@ -79,7 +79,7 @@ ${button(href, "Confirm my email")}
 export async function linkMail(origin: string, token: string, login: string): Promise<Mail> {
 	const subject = "Confirm your rank by email";
 	const href = `${origin}/claim/email?token=${token}`;
-	const ask = `@${login} on GitHub wants their own rank in the weekly email to this address, next to the top 10.`;
+	const ask = `@${login} on GitHub wants their own rank in the weekly email to this address, next to the top 10, and an email when they are given a badge or border.`;
 	const ignore = "If this isn’t you, ignore this email. Nothing changes without your confirmation, and this request is deleted within 8 days.";
 	return {
 		subject,
@@ -189,6 +189,81 @@ ${others.length > 0 && html`<tr><td height="12" style="height:12px;font-size:0;l
 					return `${place.rank}. ${nameOf(place)} (@${place.login}${place.country ? `, ${countryName(place.country)}` : ""}): ${plural(place.count, "contribution")}${step ? ` [${step.text}]` : ""}`;
 				})
 				.join("\n")}\n\nThe full leaderboard: ${origin}/\n\n${span}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
+		),
+	};
+}
+
+/** Someone who was given something, and whose address is known. */
+export interface Receiver {
+	email: string;
+	/** Of their subscription. */
+	token: string;
+	login: string;
+	name: string | null;
+	avatar_url: string;
+	gifts: string[];
+}
+
+/** Each badge's medal: its color in public/style.css, and a sign on it, as text and not as the colorful emoji. */
+const SIGNS: Record<keyof typeof AWARDS, { sign: string; face: string; ink: string }> = {
+	sponsor: { sign: "\u2665\ufe0e", face: "#ff8fb1", ink: "#5c1230" },
+	early: { sign: "\u2605\ufe0e", face: "#b69cff", ink: "#2d1a66" },
+};
+
+/** The color of a year's border in public/style.css, hsl(year % 12 * 30deg 90% 72%), which not every mail program knows. */
+function borderColor(year: number) {
+	const channel = (n: number) => {
+		const k = (n + year % 12) % 12;
+		return Math.round(255 * (0.72 - 0.252 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0");
+	};
+	return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
+/** Tells someone what they were given. `accept` if it waits until they agree. */
+export async function giftMail(origin: string, { token, login, name, avatar_url, gifts }: Receiver, { reason, until, accept }: { reason: string | null; until: string | null; accept: boolean }): Promise<Mail> {
+	const one = gifts.length === 1;
+	const subject = one ? `A gift for you: ${giftName(gifts[0]!)}` : `${gifts.length} gifts for you`;
+	const unsubscribe = `${origin}/unsubscribe?token=${token}`;
+	// It sends owners on to their Manage tab, and lets everyone else sign in first.
+	const href = accept ? `${origin}/claim` : origin + userPath(login);
+	const label = accept ? "Accept or decline" : "See your profile";
+	const it = one ? "it" : "them";
+	const intro = `${name?.trim() || login}, TopContributor gave you ${one ? "something" : `${gifts.length} things`} for your profile.`;
+	const next = accept
+		? `Nobody else sees ${it} until you accept. Sign in with GitHub as @${login} to choose.`
+		: `${one ? "It’s" : "They’re"} on your profile already.${gifts.some((gift) => !isAward(gift)) ? " You can pick your border on the Manage tab." : ""}`;
+	const noteOf = (gift: string) => (isAward(gift) ? "A badge, first on your profile" : "A border around your photo");
+	const look = (gift: string) => {
+		if (!isAward(gift)) return html`<img src="${avatarUrl(avatar_url, 46)}" width="46" height="46" alt="" style="display:block;padding:3px;border:3px solid ${borderColor(Number(gift.slice(GIVEN_BORDER.length)))};border-radius:50%">`;
+		const { sign, face, ink } = SIGNS[gift];
+		return html`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="58" height="58" align="center" valign="middle" bgcolor="${face}" style="width:58px;height:58px;border-radius:18px;background-color:${face};font-family:Arial,sans-serif;font-size:30px;line-height:58px;color:${ink}">${sign}</td></tr></table>`;
+	};
+	const why = "You get this because you asked for your rank by email. Unsubscribing ends both, and deletes your address.";
+
+	return {
+		subject: clean(subject),
+		html: await frame({
+			origin,
+			title: subject,
+			preview: reason ?? next,
+			main: html`<tr><td class="pad" bgcolor="#181818" style="padding:36px 28px;background-color:#181818;border-radius:24px">
+<h1 class="big" style="margin:0;${FONT};font-size:36px;line-height:40px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">${one ? "A gift" : `${gifts.length} gifts`} <span style="${SERIF};letter-spacing:0">for you.</span></h1>
+<p style="margin:16px 0 12px;${FONT};font-size:16px;line-height:25px;color:#cfcfcf">${intro}</p>
+<table ${TABLE}>${gifts.map((gift, i) => {
+				const line = i ? "border-top:1px solid #292929;" : "";
+				return html`<tr>
+<td width="74" valign="middle" style="${line}padding:14px 0">${look(gift)}</td>
+<td valign="middle" style="${line}padding:14px 0;${FONT};font-size:13px;line-height:19px;color:${MUTED}"><span style="font-size:18px;line-height:25px;font-weight:600;color:#ffffff">${giftName(gift)}</span><br>${noteOf(gift)}</td>
+</tr>`;
+			})}</table>
+${(reason || until) && html`<table ${TABLE} style="margin-top:10px"><tr><td bgcolor="#222222" style="padding:16px 18px;background-color:#222222;border-radius:16px;${FONT};font-size:15px;line-height:23px;color:#ededed;word-break:break-word">${reason}${reason && until && raw("<br>")}${until && html`<span style="font-size:13px;line-height:20px;color:${MUTED}">${untilText(until)}</span>`}</td></tr></table>`}
+<p style="margin:20px 0 24px;${FONT};font-size:15px;line-height:23px;color:#cfcfcf">${next}</p>
+${button(href, label)}
+</td></tr>`,
+			foot: html`${why}<br>${link(unsubscribe, "Unsubscribe")} &nbsp;·&nbsp; ${link(`${origin}/privacy`, "Privacy policy")}`,
+		}),
+		text: clean(
+			`${intro}\n\n${gifts.map((gift) => `- ${giftName(gift)}: ${noteOf(gift)}`).join("\n")}\n\n${reason ? `Reason: ${reason}\n` : ""}${until ? `${untilText(until)}\n` : ""}${reason || until ? "\n" : ""}${next}\n\n${label}: ${href}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
 		),
 	};
 }

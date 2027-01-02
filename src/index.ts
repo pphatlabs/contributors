@@ -14,10 +14,11 @@ import { NotFound, RateLimited } from "./github";
 import { llmsFull } from "./llms-full";
 import { saveRanks, winnerYears, winnersOf } from "./history";
 import { siteIcon } from "./icon";
+import type { Receiver } from "./mail";
 import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, readmePage, send, sitemap, userPage, winnersPage } from "./pages";
 import { isTheme, readmeCard, smallCard } from "./readme";
 import { STORY, story } from "./story";
-import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
+import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, tellOfGifts, unsubscribe } from "./subscribers";
 import { addUser, Banned, CREATOR, dayOf, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -263,7 +264,7 @@ function readGift(body: Record<string, unknown>) {
 	// Nothing to check when it is taken away.
 	if (!take && ((country && !isCountry(country)) || !/^\d{0,7}$/.test(least) || (until && !isDayToCome(until)))) return "terms";
 	const terms = { claimed: body.claimed !== undefined, country: country || null, least: Number(least), until: until || null, reason: [...text(body.reason)].slice(0, REASON_LIMIT).join("") || null, accept: body.accept !== undefined };
-	return { logins: everyone ? null : logins, gifts, take, terms };
+	return { logins: everyone ? null : logins, gifts, take, terms, mail: body.mail !== undefined };
 }
 /** Such as 2027-01-31, and not before today. */
 const isDayToCome = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && dayOf(Date.parse(text)) === text && text >= dayOf(Date.now());
@@ -296,17 +297,24 @@ app.post("/claim/:action", async (c) => {
 			if (session.github_id !== CREATOR) return c.redirect("/claim", 303);
 			const form = readGift(await c.req.parseBody({ all: true }).catch(() => ({}) as Record<string, unknown>));
 			if (typeof form === "string") return c.redirect(`/claim?tab=give&problem=${form}`, 303);
+			/** Emails them about it, if asked to, and says how that went. */
+			const told = async (receivers: Receiver[]) => {
+				if (!form.mail) return {};
+				const mailed = await tellOfGifts(c.env, receivers, form.terms, originOf(c.req.url));
+				return { mailed: String(mailed ?? "failed"), ...(mailed !== null && mailed < receivers.length && { unmailed: String(receivers.length - mailed) }) };
+			};
 			if (!form.logins) {
 				if (form.take) return c.redirect(`/claim?tab=give&lost=${await takeFromAll(DB, session, form.gifts)}`, 303);
-				const { done, skipped } = await giveAway(DB, session, null, form.gifts, form.terms);
-				return c.redirect(`/claim?tab=give&all=${done.length}&unfit=${skipped.length}${done.length && form.terms.accept ? "&waits" : ""}`, 303);
+				const { done, skipped, receivers } = await giveAway(DB, session, null, form.gifts, form.terms);
+				return c.redirect(`/claim?${new URLSearchParams({ tab: "give", all: String(done.length), unfit: String(skipped.length), ...(done.length && form.terms.accept && { waits: "" }), ...(done.length && (await told(receivers))) })}`, 303);
 			}
-			const { done, skipped } = await (form.take ? takeAway(DB, session, form.logins, form.gifts) : giveAway(DB, session, form.logins, form.gifts, form.terms));
+			const { done, skipped, receivers } = form.take ? { ...(await takeAway(DB, session, form.logins, form.gifts)), receivers: null } : await giveAway(DB, session, form.logins, form.gifts, form.terms);
 			const params = new URLSearchParams({
 				tab: "give",
 				...(done.length && { [form.take ? "taken" : "given"]: done.join() }),
 				...(done.length && !form.take && form.terms.accept && { waits: "" }),
 				...(skipped.length && { skipped: skipped.map((one) => one.join(":")).join() }),
+				...(done.length && receivers && (await told(receivers))),
 			});
 			return c.redirect(`/claim?${params}`, 303);
 		}

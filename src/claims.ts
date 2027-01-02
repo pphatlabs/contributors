@@ -2,6 +2,7 @@ import { SECTIONS, unfit } from "../public/shared.js";
 import type { SKIPPED, Terms } from "../public/shared.js";
 import type { Account, BadgeChoice, MailProblem } from "./api";
 import { forget } from "./board";
+import type { Receiver } from "./mail";
 import { askToLink, hex } from "./subscribers";
 import { addUser, awardsOf, Banned, CLAIM_BORDER, CREATOR, dayOf, findUser, Removed, standingOf } from "./users";
 
@@ -247,8 +248,8 @@ const onlyCreator = (session: Session) => {
 	if (session.github_id !== CREATOR) throw new Error("Only the creator gives badges and borders");
 };
 
-/** Gives people badges and borders, if they fit the terms. Giving one again changes its terms, and never makes someone accept what they already have. Without names, it goes to everyone. Only for the creator of the site. */
-export async function giveAway(db: D1Database, session: Session, logins: string[] | null, gifts: string[], terms: Terms & { until: string | null; reason: string | null; accept: boolean }): Promise<Outcome> {
+/** Gives people badges and borders, if they fit the terms. Giving one again changes its terms, and never makes someone accept what they already have. Without names, it goes to everyone. `receivers` are those with a known address, and what is new for them. Only for the creator of the site. */
+export async function giveAway(db: D1Database, session: Session, logins: string[] | null, gifts: string[], terms: Terms & { until: string | null; reason: string | null; accept: boolean }): Promise<Outcome & { receivers: Receiver[] }> {
 	onlyCreator(session);
 	const people = await peopleNamed(db, logins);
 	const skipped: Outcome["skipped"] = [];
@@ -258,17 +259,29 @@ export async function giveAway(db: D1Database, session: Session, logins: string[
 		if (why) skipped.push([person?.login ?? login, why]);
 		return why ? [] : [person!];
 	});
+	const receivers = new Map<string, Receiver>();
 	if (got.length) {
-		await db.batch([
+		const ids = JSON.stringify(got.map((person) => person.github_id));
+		const [, fresh] = await db.batch<Omit<Receiver, "gifts"> & { gift: string }>([
 			// What has ended but is still there would count as something they have.
 			db.prepare("DELETE FROM awards WHERE until < ?").bind(dayOf(Date.now())),
+			// Only who asked for their rank by email has an address here.
+			db.prepare(`SELECT s.email, s.token, u.login, u.name, u.avatar_url, g.value AS gift FROM subscribers s JOIN users u USING (github_id), json_each(?) g
+				WHERE s.confirmed_at IS NOT NULL AND s.github_id IN (SELECT value FROM json_each(?))
+				AND NOT EXISTS (SELECT 1 FROM awards a WHERE a.github_id = s.github_id AND a.award = g.value) ORDER BY s.id, g.key`)
+				.bind(JSON.stringify(gifts), ids),
 			db.prepare(`INSERT INTO awards (github_id, award, given_at, until, reason, pending)
 				SELECT u.github_id, g.value, ?, ?, ?, ? FROM users u, json_each(?) g WHERE u.github_id IN (SELECT value FROM json_each(?))
 				ON CONFLICT (github_id, award) DO UPDATE SET until = excluded.until, reason = excluded.reason, pending = min(pending, excluded.pending)`)
-				.bind(Date.now(), terms.until, terms.reason, Number(terms.accept), JSON.stringify(gifts), JSON.stringify(got.map((person) => person.github_id))),
+				.bind(Date.now(), terms.until, terms.reason, Number(terms.accept), JSON.stringify(gifts), ids),
 		]);
+		for (const { gift, ...person } of fresh!.results) {
+			const known = receivers.get(person.email);
+			if (known) known.gifts.push(gift);
+			else receivers.set(person.email, { ...person, gifts: [gift] });
+		}
 	}
-	return { done: got.map((person) => person.login), skipped };
+	return { done: got.map((person) => person.login), skipped, receivers: [...receivers.values()] };
 }
 
 /** Takes badges and borders away from people, also what they have yet to accept. Only for the creator of the site. */
