@@ -1,8 +1,9 @@
-import { GIVEN_BORDER, SECTIONS } from "../public/shared.js";
-import type { Account, Award, BadgeChoice, MailProblem } from "./api";
+import { SECTIONS, unfit } from "../public/shared.js";
+import type { SKIPPED, Terms } from "../public/shared.js";
+import type { Account, BadgeChoice, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
-import { addUser, Banned, CLAIM_BORDER, CREATOR, findUser, Removed, standingOf } from "./users";
+import { addUser, awardsOf, Banned, CLAIM_BORDER, CREATOR, dayOf, findUser, Removed, standingOf } from "./users";
 
 /** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
 
@@ -114,13 +115,14 @@ export async function accountOf(env: Env, session: Session | null): Promise<Acco
 	const available = Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
 	if (!session) return { available, user: null };
 	// All at once: each question that waits for another is one more trip to the database.
-	const [row, weekly, standing] = await Promise.all([
+	const [row, weekly, standing, { offers }] = await Promise.all([
 		env.DB.prepare("SELECT users.login, users.name, users.avatar_url FROM users JOIN claims USING (github_id) WHERE github_id = ?").bind(session.github_id).first<{ login: string; name: string | null; avatar_url: string }>(),
 		env.DB.prepare("SELECT 1 FROM subscribers WHERE github_id = ? AND confirmed_at IS NOT NULL").bind(session.github_id).first(),
 		session.listed ? standingOf(env.DB, session.github_id) : { tracked: 0, periods: [] },
+		awardsOf(env.DB, session.github_id),
 	]);
 	const known = row ?? { login: session.login, name: null, avatar_url: `https://avatars.githubusercontent.com/u/${session.github_id}` };
-	return { available, user: { ...known, ...standing, listed: Boolean(row), creator: session.github_id === CREATOR, weekly: Boolean(weekly) } };
+	return { available, user: { ...known, ...standing, listed: Boolean(row), creator: session.github_id === CREATOR, weekly: Boolean(weekly), offers } };
 }
 
 /** What the page that claims this profile shows. Null if nobody has that name. */
@@ -142,16 +144,17 @@ export const ownsClaimedProfile = (session: Session | null, login: string) => se
 /** Saves the default profile border, or one the claimed user has: from a country Yearly #1, their claim or the creator of the site. */
 export async function setProfileBorder(db: D1Database, { github_id }: Session, borderYear: string | null): Promise<boolean> {
 	if (borderYear !== null && borderYear !== "default" && !/^\d{4}$/.test(borderYear)) return false;
+	const given = borderYear !== null && (await awardsOf(db, github_id)).given_borders.includes(borderYear);
 	const saved = await db.prepare(`UPDATE claims
 		SET border_year = ?
 		WHERE github_id = ?
-		AND (? IS NULL OR ? = 'default' OR (? = ? AND claimed_at < ?) OR EXISTS (SELECT 1 FROM awards WHERE awards.github_id = claims.github_id AND award = ?) OR EXISTS (
+		AND (? IS NULL OR ? = 'default' OR (? = ? AND claimed_at < ?) OR ? OR EXISTS (
 			SELECT 1 FROM users
 			JOIN country_places ON country_places.github_id = users.github_id AND country_places.country = users.country
 			WHERE users.github_id = claims.github_id AND country_places.period = ? AND length(country_places.period) = 4 AND country_places.rank = 1
 		))
 		RETURNING github_id`)
-		.bind(borderYear, github_id, borderYear, borderYear, borderYear, CLAIM_BORDER.year, CLAIM_BORDER.before, GIVEN_BORDER + borderYear, borderYear)
+		.bind(borderYear, github_id, borderYear, borderYear, borderYear, CLAIM_BORDER.year, CLAIM_BORDER.before, Number(given), borderYear)
 		.first<{ github_id: number }>();
 	return Boolean(saved);
 }
@@ -214,22 +217,78 @@ export async function linkEmail(env: Env, session: Session, email: string, origi
 /** They stay subscribed to the top 10. */
 export const unlinkEmail = (db: D1Database, { github_id }: Session) => db.prepare("UPDATE subscribers SET github_id = NULL WHERE github_id = ?").bind(github_id).run();
 
-export async function forgetSessions(db: D1Database, now: Date) {
+/** Deletes the sessions and the gifts that have ended. Both already count for nothing. In one batch, which is one of the 50 requests of a run. */
+export async function forgetEnded(db: D1Database, now: Date) {
 	try {
-		await db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now.getTime()).run();
+		await db.batch([
+			db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now.getTime()),
+			db.prepare("DELETE FROM awards WHERE until < ?").bind(dayOf(now.getTime())),
+		]);
 	} catch (error) {
-		console.error(JSON.stringify({ message: "old sessions not deleted", error: String(error) }));
+		console.error(JSON.stringify({ message: "old sessions and gifts not deleted", error: String(error) }));
 	}
 }
 
-/** Gives someone a badge, or the border of a year, or takes it away. Only for the creator of the site. False if nobody has that name. */
-export async function setAward(db: D1Database, session: Session, login: string, award: Award | `border-${string}`, give: boolean) {
+/** Finds people by their names, with what the terms of a gift ask about. By name in lower case. */
+async function peopleNamed(db: D1Database, logins: string[]) {
+	const { results } = await db.prepare(`SELECT u.github_id, u.login, u.country, u.c_1y AS year, c.github_id IS NOT NULL AS claimed FROM users u LEFT JOIN claims c USING (github_id)
+		WHERE u.login COLLATE NOCASE IN (SELECT value FROM json_each(?)) ORDER BY u.refreshed_at`).bind(JSON.stringify(logins)).all<{ github_id: number; login: string; country: string | null; year: number; claimed: number }>();
+	// A name can pass from one account to another. The newest wins, as in findUser.
+	return new Map(results.map((person) => [person.login.toLowerCase(), { ...person, claimed: Boolean(person.claimed) }]));
+}
+
+/** Who got something, or lost it, and who didn't and why, by the keys of SKIPPED. */
+interface Outcome {
+	done: string[];
+	skipped: [login: string, why: keyof typeof SKIPPED][];
+}
+
+const onlyCreator = (session: Session) => {
 	if (session.github_id !== CREATOR) throw new Error("Only the creator gives badges and borders");
-	const user = await findUser(db, login);
-	if (!user) return false;
-	await (give
-		? db.prepare("INSERT OR IGNORE INTO awards (github_id, award, given_at) VALUES (?, ?, ?)").bind(user.github_id, award, Date.now())
-		: db.prepare("DELETE FROM awards WHERE github_id = ? AND award = ?").bind(user.github_id, award)
-	).run();
-	return true;
+};
+
+/** Gives people badges and borders, if they fit the terms. Giving one again changes its terms, and never makes someone accept what they already have. Only for the creator of the site. */
+export async function giveAway(db: D1Database, session: Session, logins: string[], gifts: string[], terms: Terms & { until: string | null; reason: string | null; accept: boolean }): Promise<Outcome> {
+	onlyCreator(session);
+	const people = await peopleNamed(db, logins);
+	const skipped: Outcome["skipped"] = [];
+	const got = logins.flatMap((login) => {
+		const person = people.get(login.toLowerCase());
+		const why = person ? unfit(person, terms) : "nobody";
+		if (why) skipped.push([person?.login ?? login, why]);
+		return why ? [] : [person!];
+	});
+	if (got.length) {
+		await db.batch([
+			// What has ended but is still there would count as something they have.
+			db.prepare("DELETE FROM awards WHERE until < ?").bind(dayOf(Date.now())),
+			db.prepare(`INSERT INTO awards (github_id, award, given_at, until, reason, pending)
+				SELECT u.github_id, g.value, ?, ?, ?, ? FROM users u, json_each(?) g WHERE u.github_id IN (SELECT value FROM json_each(?))
+				ON CONFLICT (github_id, award) DO UPDATE SET until = excluded.until, reason = excluded.reason, pending = min(pending, excluded.pending)`)
+				.bind(Date.now(), terms.until, terms.reason, Number(terms.accept), JSON.stringify(gifts), JSON.stringify(got.map((person) => person.github_id))),
+		]);
+	}
+	return { done: got.map((person) => person.login), skipped };
+}
+
+/** Takes badges and borders away from people, also what they have yet to accept. Only for the creator of the site. */
+export async function takeAway(db: D1Database, session: Session, logins: string[], gifts: string[]): Promise<Outcome> {
+	onlyCreator(session);
+	const people = await peopleNamed(db, logins);
+	const { results } = await db.prepare("DELETE FROM awards WHERE github_id IN (SELECT value FROM json_each(?)) AND award IN (SELECT value FROM json_each(?)) RETURNING github_id")
+		.bind(JSON.stringify([...people.values()].map((person) => person.github_id)), JSON.stringify(gifts)).all<{ github_id: number }>();
+	const lost = new Set(results.map((row) => row.github_id));
+	const outcome: Outcome = { done: [], skipped: [] };
+	for (const login of logins) {
+		const person = people.get(login.toLowerCase());
+		if (person && lost.has(person.github_id)) outcome.done.push(person.login);
+		else outcome.skipped.push([person?.login ?? login, person ? "none" : "nobody"]);
+	}
+	return outcome;
+}
+
+/** Takes what they were given, or turns it down. False if it isn't waiting for them. */
+export async function answerGift(db: D1Database, { github_id }: Session, gift: string, accept: boolean) {
+	const waiting = "WHERE github_id = ? AND award = ? AND pending = 1 AND (until IS NULL OR until >= ?) RETURNING award";
+	return Boolean(await db.prepare(accept ? `UPDATE awards SET pending = 0 ${waiting}` : `DELETE FROM awards ${waiting}`).bind(github_id, gift, dayOf(Date.now())).first());
 }

@@ -97,6 +97,16 @@ export interface Social {
 	url: string;
 }
 
+/** Something that the creator of the site gave someone. */
+export interface Gift {
+	/** A badge, or a border such as "border-2025". */
+	gift: string;
+	/** Why they got it. */
+	reason: string | null;
+	/** The last day that it lasts, in UTC. Null: forever. */
+	until: string | null;
+}
+
 /** In the column `badges` of the table `claims`, as JSON. */
 export interface BadgeChoice {
 	order: string[];
@@ -140,6 +150,8 @@ export interface UserDetail extends Person {
 	claim_border: string | null;
 	/** The years of the borders that the creator of the site gave them. */
 	given_borders: string[];
+	/** The terms of those badges and borders. */
+	gifts: Gift[];
 	/** Which badges the owner hides, and the order they chose, by id. Null if they never chose. */
 	badge_choice: BadgeChoice | null;
 	/** The order of the cards on the profile, by the ids in SECTIONS. Null if the owner never chose. */
@@ -175,6 +187,8 @@ export interface Account {
 		creator: boolean;
 		/** Whether their own rank is in a weekly email. */
 		weekly: boolean;
+		/** What they were given and have yet to accept. Only they see it. */
+		offers: Gift[];
 		/** How many people are on the leaderboard, and where this one stands. Empty if they aren't listed. */
 		tracked: number;
 		periods: UserDetail["periods"];

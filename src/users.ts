@@ -1,5 +1,5 @@
-import type { Award, Period, Role, UserDetail, UserList } from "./api";
-import { currentStreak, GIVEN_BORDER, isAward, isBorderYear, longestStreak } from "../public/shared.js";
+import type { Gift, Period, Role, UserDetail, UserList } from "./api";
+import { currentStreak, GIVEN_BORDER, isAward, isGift, longestStreak } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf, isBanned } from "./country";
 import { fetchContributors, fetchStargazers, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
@@ -136,15 +136,24 @@ export async function standingOf(db: D1Database, id: number): Promise<Pick<UserD
 /** In the table `awards` too, but not in AWARDS, as GitHub's list of stars decides who has it and nobody can give it. */
 const LOVER = "lover";
 
-/** Only badges, so a profile works without. */
-async function awardsOf(db: D1Database, id: number): Promise<{ awards: Award[]; project_lover: boolean; given_borders: string[] }> {
+/** What someone was given, without what has ended, and what they have yet to accept. Only badges, so a profile works without. */
+export async function awardsOf(db: D1Database, id: number) {
 	try {
-		const { results } = await db.prepare("SELECT award FROM awards WHERE github_id = ?").bind(id).all<{ award: string }>();
-		const given = results.map(({ award }) => award);
-		return { awards: given.filter(isAward), project_lover: given.includes(LOVER), given_borders: given.filter((award) => award.startsWith(GIVEN_BORDER)).map((award) => award.slice(GIVEN_BORDER.length)).filter(isBorderYear).sort() };
+		// Every column, so that profiles also work before the newest migration.
+		const { results } = await db.prepare("SELECT * FROM awards WHERE github_id = ? ORDER BY award").bind(id).all<{ award: string; until?: string | null; reason?: string | null; pending?: number }>();
+		const live = results.filter(({ until }) => !until || until >= dayOf(Date.now()));
+		const gifts = (waiting: boolean): Gift[] => live.filter(({ award, pending }) => isGift(award) && Boolean(pending) === waiting).map(({ award, until, reason }) => ({ gift: award, reason: reason ?? null, until: until ?? null }));
+		const given = gifts(false);
+		return {
+			awards: given.map(({ gift }) => gift).filter(isAward),
+			project_lover: live.some(({ award }) => award === LOVER),
+			given_borders: given.filter(({ gift }) => !isAward(gift)).map(({ gift }) => gift.slice(GIVEN_BORDER.length)),
+			gifts: given,
+			offers: gifts(true),
+		};
 	} catch (error) {
 		console.error(JSON.stringify({ message: "awards not read", error: String(error) }));
-		return { awards: [], project_lover: false, given_borders: [] };
+		return { awards: [], project_lover: false, given_borders: [], gifts: [], offers: [] };
 	}
 }
 
@@ -160,7 +169,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		db.prepare("SELECT * FROM claims WHERE github_id = ?").bind(row.github_id).first<{ claimed_at: number; border_year: string | null; badges?: string | null; sections?: string | null }>(),
 	]);
 	const all = await everyoneWith(db, row.github_id);
-	const [history, finishes, country_places, { awards, project_lover, given_borders }, profile] = await reading;
+	const [history, finishes, country_places, { awards, project_lover, given_borders, gifts }, profile] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
 	// Such as ["stats", "-about"]. A hidden card has a minus before it, and keeps its place.
 	const sections: string[] | null = profile?.sections ? JSON.parse(profile.sections) : null;
@@ -204,6 +213,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		border_year,
 		claim_border,
 		given_borders,
+		gifts,
 		badge_choice: profile?.badges ? JSON.parse(profile.badges) : null,
 		sections: sections?.map((id) => id.replace(/^-/, "")) ?? null,
 		hidden_sections: sections?.filter((id) => id.startsWith("-")).map((id) => id.slice(1)) ?? [],
@@ -228,7 +238,7 @@ export class Removed extends Error {}
 export class Banned extends Error {}
 
 const DAY = 86_400_000;
-const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
+export const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
 const dateAfter = (day: string, days: number) => dayOf(Date.parse(day) + days * DAY);
 
 /**

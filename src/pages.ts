@@ -1,17 +1,17 @@
 import { html, raw } from "hono/html";
 import {
-	ALL_PERIODS, arrangedBadges, avatarUrl, AWARDS, badgesOf, bestRank, borderYears, CLAIM_TEXT, claimedBy, claimPath, claimView, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, GIVEN_BORDER, HOME, ICONS, isPeriod, levelText, listPath, listView, MAIL_STEPS, manageView, mailView, markdownView, medalCount, medalOf, missingUser, number, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REPO_URL, ROBOTS, ROLES, sectionsOf, shownText, SITE, statsOf, SUBSCRIBE_PAGE, tabPath, userPath,
+	ALL_PERIODS, arrangedBadges, avatarUrl, AWARDS, badgesOf, bestRank, borderYears, CLAIM_TEXT, claimedBy, claimPath, claimView, countryChoices, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, giftName, GIVEN_BORDER, HOME, ICONS, isAward, isPeriod, levelText, listPath, listView, MAIL_STEPS, manageView, mailView, markdownView, medalCount, medalOf, missingUser, number, offerText, ownTab, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REASON_LIMIT, REPO_URL, ROBOTS, ROLES, sectionsOf, shownText, SITE, statsOf, SUBSCRIBE_PAGE, tabPath, userPath,
 	userView, winnersPath, winnersView,
 } from "../public/shared.js";
 import type { MarkdownNode, ProfileCard } from "../public/shared.js";
-import type { Account, Period, Role, UserDetail } from "./api";
+import type { Account, Gift, Period, Role, UserDetail } from "./api";
 import { everyone } from "./board";
 import { cardAlt, cardPath, HEIGHT, WIDTH } from "./card";
 import { isCountry } from "./country";
 import { FEED } from "./feed";
 import { winnerYears, winnersOf } from "./history";
 import { hasStory, STORY } from "./story";
-import { getUser, listUsers, PAGE_SIZE } from "./users";
+import { dayOf, getUser, listUsers, PAGE_SIZE } from "./users";
 
 /** An answer of the API that goes along with the page, so that its script doesn't ask for it. */
 interface Sent {
@@ -343,21 +343,45 @@ ${countries.map(([code, count]) => `- [${countryName(code)}](${origin}/?country=
 const arrange = (action: string, field: string, title: string, text: string, items: { id: string; name: string; note: string; icon: IconName; metal?: string; shown?: boolean }[], chosen: boolean) =>
 	html`<form method="post" action="/claim/${action}" class="card arrange"><header><div><h2>${title}${items.some(({ shown }) => shown !== undefined) && html` <span class="chip">${shownText(items.filter(({ shown }) => shown).length, items.length)}</span>`}</h2><p>${text}</p></div><div class="acts"><button class="btn primary">Save</button>${chosen && html`<button class="btn reset" name="reset" value="1" title="${CLAIM_TEXT.resetTitle}">${CLAIM_TEXT.reset}</button>`}</div></header><ol>${items.map(({ id, name, note, icon: sign, metal, shown }, i) => html`<li${metal ? raw(` class="${metal}"`) : ""}><input type="hidden" name="${field}" value="${id}"><span class="grip">${icon("grip")}</span><i class="${metal ? "medal" : "part"}">${icon(sign)}</i><span class="what"><b>${name}</b><small>${note}</small></span><button type="button" class="move" aria-label="Move ${name} up"${i === 0 ? raw(" disabled") : ""}>${icon("up")}</button><button type="button" class="move" aria-label="Move ${name} down"${i === items.length - 1 ? raw(" disabled") : ""}>${icon("down")}</button>${shown !== undefined && html`<span class="toggle"><input type="checkbox" name="show" value="${id}" aria-label="Show ${name}"${shown ? raw(" checked") : ""}><i></i></span>`}</li>`)}</ol></form>`;
 
+const toggle = (name: string, label: string) => html`<span class="toggle"><input type="checkbox" name="${name}" value="1" aria-label="${label}"><i></i></span>`;
+/** What a gift looks like: the medal of a badge, or a ring in the color of a border. */
+const giftSign = (gift: string) => (isAward(gift) ? html`<i class="medal">${icon(AWARDS[gift].icon)}</i>` : html`<i class="border-preview ring yearly-winner" data-style="${Number(gift.slice(GIVEN_BORDER.length)) % 12}"></i>`);
+
+/** Something the owner was given and has yet to accept. */
+const offered = (offer: Gift) =>
+	html`<section class="card offer${isAward(offer.gift) ? ` ${AWARDS[offer.gift].metal}` : ""}">${giftSign(offer.gift)}<div><small>${CLAIM_TEXT.offer}</small><h2>${giftName(offer.gift)}</h2><p>${offerText(offer)}</p></div><form method="post" action="/claim/gift"><input type="hidden" name="gift" value="${offer.gift}"><button class="btn primary">Accept</button><button class="btn" name="decline" value="1">Decline</button></form></section>`;
+
+/** What the creator of the site can give people, and on what terms. The script turns the names into a list to pick from. */
+function giveAway() {
+	const { terms, to } = CLAIM_TEXT;
+	const row = (title: string, note: string, control: unknown) => html`<label class="term"><span><b>${title}</b>${note && html`<small>${note}</small>`}</span>${control}</label>`;
+	const gift = (id: string, look: string, text: unknown) => html`<label class="gift${look && ` ${look}`}"><input type="checkbox" name="gift" value="${id}">${giftSign(id)}${text}</label>`;
+	return html`<section class="card give"><header><h2>${CLAIM_TEXT.give}</h2><span class="chip">${CLAIM_TEXT.creator}</span></header><p>${CLAIM_TEXT.giveText}</p><form method="post" action="/claim/give">
+<fieldset class="who"><legend>Who</legend><div class="segment"><label><input type="radio" name="to" value="one" checked>${to.one}</label><label><input type="radio" name="to" value="several">${to.several}</label></div><input name="username" required maxlength="2500" placeholder="GitHub username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="GitHub username"><p>${CLAIM_TEXT.recipient.several}</p></fieldset>
+<fieldset><legend>Badges</legend>${Object.entries(AWARDS).map(([id, { name, note, metal }]) => gift(id, metal, html`<span><b>${name}</b><small>${note}</small></span>`))}</fieldset>
+<fieldset class="years"><legend>Borders</legend>${borderYears().map((year) => gift(GIVEN_BORDER + year, "", html`<b>${year}</b>`))}</fieldset>
+<fieldset class="terms"><legend>Terms</legend>
+${row(terms.claimed, "", toggle("claimed", terms.claimed))}
+${row(terms.country, "", html`<select name="country"><option value="">Any country</option>${countryChoices().map(({ code, name }) => html`<option value="${code}">${name}</option>`)}</select>`)}
+${row(terms.least, "", html`<input type="number" name="least" min="0" max="9999999" step="1" inputmode="numeric" placeholder="0">`)}
+${row(terms.until, terms.untilNote, html`<input type="date" name="until" min="${dayOf(Date.now())}">`)}
+${row(terms.reason, terms.reasonNote, html`<input name="reason" maxlength="${REASON_LIMIT}" placeholder="Winner of the New Year giveaway" autocomplete="off">`)}
+${row(terms.accept, terms.acceptNote, toggle("accept", terms.accept))}</fieldset>
+<div class="acts"><button class="btn primary">Give</button><button class="btn danger" name="take" value="1" formnovalidate>Take away</button></div></form></section>`;
+}
+
 /** What only the owner can do. */
-function manage({ weekly, creator }: NonNullable<Account["user"]>, user: UserDetail, params: URLSearchParams) {
+function manage({ weekly, creator, offers }: NonNullable<Account["user"]>, user: UserDetail, params: URLSearchParams) {
 	const badges = arrangedBadges(user);
 	const { yearlyBorder, yearlyStyle, yearlyTitle } = userView(user);
-	const { error, notice } = manageView(params);
+	const { error, notice } = manageView(params, creator);
 	return html`<div class="manage">${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}
+${ownTab(params, creator) === "give" ? giveAway() : html`${offers.map(offered)}
 <section class="card tile"><header><span class="border-preview ${yearlyBorder ? "ring yearly-winner" : "default-border"}"${yearlyBorder ? html` data-year="${yearlyBorder}" data-style="${yearlyStyle}"` : ""} aria-hidden="true">${avatar(user.avatar_url, 48, { eager: true })}</span><div><h2>Profile border</h2><small>${yearlyBorder ? yearlyTitle : CLAIM_TEXT.defaultBorder}</small></div></header><p>${CLAIM_TEXT.border}</p><button type="button" class="btn outline" aria-haspopup="dialog">${CLAIM_TEXT.editBorder}</button></section>
 <section class="card tile"><header><i class="part">${icon("envelope")}</i><div><h2>Your rank by email</h2><small${weekly ? raw(' class="on"') : ""}>${weekly ? CLAIM_TEXT.weeklyState.on : CLAIM_TEXT.weeklyState.off}</small></div></header><p>${weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly}</p>${weekly ? html`<form method="post" action="/claim/stop-weekly"><button class="btn outline">Turn off</button></form>` : html`<form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn outline">Get it</button></form>`}</section>
 ${badges.length > 0 && arrange("badges", "badge", "Achievements", CLAIM_TEXT.badges, badges.map(({ badge, shown }) => ({ ...badge, shown })), user.badge_choice !== null)}
 ${arrange("sections", "section", "Cards on your profile", CLAIM_TEXT.sections, sectionsOf(user), user.sections !== null)}
-${creator && html`<section class="card give"><header><h2>${CLAIM_TEXT.give}</h2><span class="chip">${CLAIM_TEXT.creator}</span></header><p>${CLAIM_TEXT.giveText}</p><form method="post" action="/claim/give"><div class="to"><span class="face">${icon("people")}</span><input name="username" required maxlength="100" placeholder="GitHub username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="GitHub username"><p role="status">${CLAIM_TEXT.recipient}</p></div>
-<fieldset><legend>Badges</legend>${Object.entries(AWARDS).map(([id, { name, note, icon: sign, metal }], i) => html`<label class="gift ${metal}"><input type="radio" name="gift" value="${id}" required${i === 0 ? raw(" checked") : ""}><i class="medal">${icon(sign)}</i><span><b>${name}</b><small>${note}</small></span></label>`)}</fieldset>
-<fieldset class="years"><legend>Borders</legend>${borderYears().map((year) => html`<label class="gift"><input type="radio" name="gift" value="${GIVEN_BORDER}${year}" required><i class="border-preview ring yearly-winner" data-style="${Number(year) % 12}"></i><b>${year}</b></label>`)}</fieldset>
-<div class="acts"><button class="btn primary">Give</button><button class="btn danger" name="take" value="1">Take away</button></div></form></section>`}
-<section class="card danger-zone"><div><h2>Leave the leaderboard</h2><p>${CLAIM_TEXT.leave}</p></div><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn danger">Remove me</button></form></section></div>`;
+<section class="card danger-zone"><div><h2>Leave the leaderboard</h2><p>${CLAIM_TEXT.leave}</p></div><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn danger">Remove me</button></form></section>`}</div>`;
 }
 
 /** Someone's profile. With an account, its owner manages it. */
@@ -367,6 +391,7 @@ export async function userPage(user: UserDetail | null, login: string, segment: 
 		return notFound(heading, title, text);
 	}
 	const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyTitle, ...text } = userView(user);
+	const at = account ? ownTab(params, account.user?.creator) : "overview";
 	const seen = { ...user, ...(profileOwner ? { profile_owner: true } : {}) };
 	const photo = avatar(user.avatar_url, 128, { alt: name, eager: true });
 	const best = user.history.length > 1 && bestRank(user.history, DEFAULT_PERIOD);
@@ -383,7 +408,7 @@ export async function userPage(user: UserDetail | null, login: string, segment: 
 
 	return {
 		status: 200,
-		title: account ? CLAIM_TEXT.manage : title,
+		title: at === "overview" ? title : at === "give" ? CLAIM_TEXT.give : CLAIM_TEXT.manage,
 		description: account ? SITE : description,
 		path: account ? undefined : path,
 		modified: user.refreshed_at,
@@ -449,7 +474,7 @@ ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <div class="standing">${text.countryPlace && html`<a class="country-place" aria-label="${text.countryRank}" href="${listPath({ country: user.country })}"><b>${text.countryPlace.rank}</b><span>${text.countryPlace.of}</span><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span></a>`}<div class="active-days"><p><span>Active days</span><b>${text.activeDays}</b></p><progress value="${active}" max="${user.days.counts.length || 1}" aria-label="Active days"></progress></div></div>
 <ul class="facts">${user.company && html`<li>${icon("company")}${user.company}</li>`}${text.location && html`<li>${icon("pin")}${text.location}</li>`}<li>${icon("joined")}<span>Joined <time datetime="${user.joined_at}">${text.joined}</time></span></li></ul>
 <div class="own"><a class="btn outline generate" href="${readmePath(user.login)}">${icon("repos")}${README_BUTTON}</a>${!profileOwner && html`<p class="mine">Is this you? <a href="${claimPath(user.login)}" rel="nofollow">${user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim}</a></p>`}</div></section>
-<div class="work">${profileOwner && html`<div class="views"><nav aria-label="Your profile"><a href="${tabPath(user.login, "overview")}"${account ? "" : raw(' aria-current="page"')}>${CLAIM_TEXT.tabs.overview}</a><a href="${tabPath(user.login, "manage")}"${account ? raw(' aria-current="page"') : ""}>${CLAIM_TEXT.tabs.manage}</a></nav><form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form></div>`}${account?.user ? manage(account.user, user, params) : html`<div class="sections">${sectionsOf(user).filter(({ shown }) => shown).map(({ id }) => cards[id])}</div>
+<div class="work">${profileOwner && html`<div class="views"><nav aria-label="Your profile">${(["overview", "manage", ...(user.role === "creator" ? ["give" as const] : [])] as const).map((tab) => html`<a href="${tabPath(user.login, tab)}"${tab === at ? raw(' aria-current="page"') : ""}>${CLAIM_TEXT.tabs[tab]}</a>`)}</nav><form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form></div>`}${account?.user ? manage(account.user, user, params) : html`<div class="sections">${sectionsOf(user).filter(({ shown }) => shown).map(({ id }) => cards[id])}</div>
 <p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p>`}</div></div>`,
 	};
 }

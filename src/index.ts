@@ -3,11 +3,11 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, HOME, isAward, isGift, isPeriod, PROFILE_CARDS, tabPath, winnersPath } from "../public/shared.js";
+import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, GIVE_LIMIT, HOME, isGift, isPeriod, ownTab, PROFILE_CARDS, REASON_LIMIT, tabPath, winnersPath } from "../public/shared.js";
 import type { Account, MailProblem, UserDetail } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
-import { accountOf, claimOf, comeBack, devSignIn, finishSignIn, forgetSessions, leave, linkEmail, ownsClaimedProfile, resetChoice, SESSION_DAYS, sessionOf, setAward, setBadges, setProfileBorder, setSections, signOut, startSignIn, unlinkEmail } from "./claims";
+import { accountOf, answerGift, claimOf, comeBack, devSignIn, finishSignIn, forgetEnded, giveAway, leave, linkEmail, ownsClaimedProfile, resetChoice, SESSION_DAYS, sessionOf, setBadges, setProfileBorder, setSections, signOut, startSignIn, takeAway, unlinkEmail } from "./claims";
 import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
@@ -18,7 +18,7 @@ import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, priva
 import { isTheme, readmeCard, smallCard } from "./readme";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
-import { addUser, Banned, CREATOR, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
+import { addUser, Banned, CREATOR, dayOf, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -200,7 +200,7 @@ app.post("/unsubscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
 app.get("/claim", async (c) => {
 	const session = await signedIn(c);
 	const { searchParams } = new URL(c.req.url);
-	if (session?.listed) return c.redirect(tabPath(session.listed, "manage", searchParams), 303);
+	if (session?.listed) return c.redirect(tabPath(session.listed, ownTab(searchParams, session.github_id === CREATOR), searchParams), 303);
 	return send(c.env.ASSETS, c.req.url, claimPage(await accountOf(c.env, session), searchParams));
 });
 // On localhost, DEV_LOGIN stands in for GitHub. See devSignIn.
@@ -239,6 +239,28 @@ app.get("/auth/github/callback", async (c) => {
 // Forms that change something for who is signed in, so other sites mustn't be able to send them.
 app.use("/claim/*", csrf(), bodyLimit({ maxSize: 2048 }));
 app.post("/claim/email/confirm", async (c) => c.redirect((await confirmLink(c.env.DB, c.req.query("token") ?? "")) ? "/claim/email?done" : "/claim/email", 303));
+/** What the creator filled in to give something, or the key in CLAIM_PROBLEMS of what is wrong with it. */
+function readGift(body: Record<string, unknown>) {
+	const all = (value: unknown) => [value].flat().filter((one) => typeof one === "string");
+	const text = (value: unknown) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "");
+	const names = all(body.username).flatMap((value) => value.split(/[\s,;]+/)).filter(Boolean);
+	const gifts = [...new Set(all(body.gift))];
+	if (!names.length || !gifts.length || !gifts.every(isGift)) return "gift";
+	const parsed = names.map(parseLogin);
+	if (!parsed.every((login) => login !== null)) return "name";
+	const logins = [...new Map(parsed.map((login) => [login.toLowerCase(), login])).values()];
+	if (body.to === "one" && logins.length > 1) return "one";
+	if (logins.length > GIVE_LIMIT) return "many";
+	const [country, least, until] = [text(body.country), text(body.least), text(body.until)];
+	const take = body.take !== undefined;
+	// Nothing to check when it is taken away.
+	if (!take && ((country && !isCountry(country)) || !/^\d{0,7}$/.test(least) || (until && !isDayToCome(until)))) return "terms";
+	const terms = { claimed: body.claimed !== undefined, country: country || null, least: Number(least), until: until || null, reason: [...text(body.reason)].slice(0, REASON_LIMIT).join("") || null, accept: body.accept !== undefined };
+	return { logins, gifts, take, terms };
+}
+/** Such as 2027-01-31, and not before today. */
+const isDayToCome = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && dayOf(Date.parse(text)) === text && text >= dayOf(Date.now());
+
 app.post("/claim/:action", async (c) => {
 	const session = await signedIn(c);
 	if (!session) return c.redirect("/claim", 303);
@@ -265,10 +287,22 @@ app.post("/claim/:action", async (c) => {
 		}
 		case "give": {
 			if (session.github_id !== CREATOR) return c.redirect("/claim", 303);
-			const { username, gift, take } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
-			const login = parseLogin(username);
-			if (!login || !isGift(gift) || !(await setAward(DB, session, login, gift, take === undefined))) return c.redirect("/claim?problem=nobody", 303);
-			return c.redirect(`/claim?${isAward(gift) ? "" : "border-"}${take === undefined ? "given" : "taken"}`, 303);
+			const form = readGift(await c.req.parseBody({ all: true }).catch(() => ({}) as Record<string, unknown>));
+			if (typeof form === "string") return c.redirect(`/claim?tab=give&problem=${form}`, 303);
+			const { done, skipped } = await (form.take ? takeAway(DB, session, form.logins, form.gifts) : giveAway(DB, session, form.logins, form.gifts, form.terms));
+			const params = new URLSearchParams({
+				tab: "give",
+				...(done.length && { [form.take ? "taken" : "given"]: done.join() }),
+				...(done.length && !form.take && form.terms.accept && { waits: "" }),
+				...(skipped.length && { skipped: skipped.map((one) => one.join(":")).join() }),
+			});
+			return c.redirect(`/claim?${params}`, 303);
+		}
+		case "gift": {
+			const { gift, decline } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+			const accept = decline === undefined;
+			if (!isGift(gift) || !(await answerGift(DB, session, gift, accept))) return c.redirect("/claim?problem=gone", 303);
+			return c.redirect(accept ? "/claim?accepted" : "/claim?declined", 303);
 		}
 		case "border": {
 			const { border_year } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
@@ -348,7 +382,7 @@ export default {
 		if (hourly) await saveRanks(env.DB, now);
 		// From the ranks saved above. One more request, which still fits in the 50 of a run.
 		if (hourly) await sendWeekly(env, now, HOME);
-		if (hourly) await forgetSessions(env.DB, now);
+		if (hourly) await forgetEnded(env.DB, now);
 		// Every other run: 144 pictures a day, which fits in the browser's 10 free minutes.
 		if (now.getUTCMinutes() % 10 < 5) await redrawCard(env, HOME);
 	},

@@ -1,6 +1,6 @@
 import { api, avatar, claimedMark, form, h, icon } from "./dom.js";
 import { missing, profile } from "./profile.js";
-import { CLAIM_TEXT, claimView, PRIVACY_PAGE, SITE, tabPath, userPath } from "./shared.js";
+import { CLAIM_TEXT, claimView, ownTab, PRIVACY_PAGE, SITE, tabPath, userPath } from "./shared.js";
 
 /**
  * @import { Account } from "../src/api"
@@ -29,7 +29,7 @@ export async function claimProfile(login, params, openAdd) {
 
 /** Their own profile, at the address of its Manage tab. @param {Account} account @param {string} login @param {URLSearchParams} params @param {OpenAdd} openAdd */
 function manage(account, login, params, openAdd) {
-  history.replaceState(history.state, "", tabPath(login, "manage", params));
+  history.replaceState(history.state, "", tabPath(login, ownTab(params, account.user?.creator), params));
   return profile(encodeURIComponent(login), openAdd, account);
 }
 
