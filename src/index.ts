@@ -237,8 +237,13 @@ app.get("/auth/github/callback", async (c) => {
 });
 
 // Forms that change something for who is signed in, so other sites mustn't be able to send them.
-app.use("/claim/*", csrf(), bodyLimit({ maxSize: 2048 }));
+// Room for the names of 50 people, with everything there is to give.
+app.use("/claim/*", csrf(), bodyLimit({ maxSize: 8192 }));
 app.post("/claim/email/confirm", async (c) => c.redirect((await confirmLink(c.env.DB, c.req.query("token") ?? "")) ? "/claim/email?done" : "/claim/email", 303));
+/** Where the forms on someone's own profile go. They only take what is sent, so who opens or reloads that address goes to the tab with the form. */
+const CLAIM_FORM = /^\/claim\/(remove|add|weekly|stop-weekly|give|gift|border|badges|sections|sign-out)$/;
+const formTab = (path: string) => (path === "/claim/give" ? "/claim?tab=give" : "/claim?tab=manage");
+
 /** What the creator filled in to give something, or the key in CLAIM_PROBLEMS of what is wrong with it. */
 function readGift(body: Record<string, unknown>) {
 	const all = (value: unknown) => [value].flat().filter((one) => typeof one === "string");
@@ -366,6 +371,7 @@ app.get("/sitemap.xml", async (c) => {
 		...(modified && { "Last-Modified": new Date(modified).toUTCString() }),
 	});
 });
+app.get("/claim/:action", (c, next) => (CLAIM_FORM.test(c.req.path) ? Promise.resolve(c.redirect(formTab(c.req.path), 303)) : next()));
 app.get("*", (c) => send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 
 app.onError(async (error, c) => {
@@ -373,6 +379,8 @@ app.onError(async (error, c) => {
 	if (error instanceof HTTPException) return error.getResponse();
 	console.error(JSON.stringify({ message: "request failed", path: c.req.path, error: error.message }));
 	if (c.req.path.startsWith("/api/")) return c.json({ error: "Something went wrong. Try again." }, 500);
+	// There is no page at that address to show it on.
+	if (c.req.method === "POST" && CLAIM_FORM.test(c.req.path)) return c.redirect(`${formTab(c.req.path)}&problem=error`, 303);
 	// The empty page: its scripts ask again, and say so if that fails too.
 	const frame = await c.env.ASSETS.fetch(new Request(new URL("/", c.req.url)));
 	return new Response(frame.body, { status: 500, headers: { ...Object.fromEntries(frame.headers), "Cache-Control": "no-store" } });

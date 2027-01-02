@@ -1438,6 +1438,7 @@ const CLAIM_PROBLEMS = {
   many: `Nothing was given. That is more than ${GIVE_LIMIT} people at once.`,
   terms: "Nothing was given. The last day can’t be in the past, and the contributions have to be a whole number.",
   gone: "That gift isn’t there any more.",
+  error: "Something went wrong. Check if it was saved, and try again in a moment.",
   country: BANNED,
   off: "Signing in isn’t available right now. Try again later.",
 };

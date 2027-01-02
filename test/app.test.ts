@@ -1899,6 +1899,32 @@ describe("claiming a profile", () => {
 			expect(await pageOf(`/users/maker?${gone}`, cookie)).toContain("Taken away from 3 people.");
 		});
 
+		it("goes back to the tab when a form fails, and when its address is opened", async () => {
+			await env.DB.prepare("ALTER TABLE awards RENAME TO awards_away").run();
+			try {
+				const went = await give({ username: "bob", gift: "sponsor" });
+				expect([went.get("tab"), went.get("problem")]).toEqual(["give", "error"]);
+				expect(await pageOf(`/users/maker?${went}`, cookie)).toContain("Something went wrong.");
+				expect((await act("gift", cookie, { gift: "sponsor" })).headers.get("Location")).toBe("/claim?tab=manage&problem=error");
+			} finally {
+				await env.DB.prepare("ALTER TABLE awards_away RENAME TO awards").run();
+			}
+			const open = async (path: string) => {
+				const response = await send(path, { redirect: "manual", headers: { Cookie: cookie } });
+				return [response.status, response.headers.get("Location")];
+			};
+			expect(await open("/claim/give")).toEqual([303, "/claim?tab=give"]);
+			expect(await open("/claim/badges")).toEqual([303, "/claim?tab=manage"]);
+			expect((await open("/claim/nothing"))[0]).toBe(404);
+		});
+
+		it("has room for the most people with the longest names, and everything there is", async () => {
+			const names = Array.from({ length: 50 }, (_, i) => `${"a".repeat(37)}${10 + i}`);
+			const gifts = ["sponsor", "early", ...Array.from({ length: 20 }, (_, i) => `border-${2008 + i}`).filter((gift) => Number(gift.slice(7)) <= new Date().getUTCFullYear())];
+			const went = await give({ to: "several", username: names, gift: gifts, reason: "\u1780".repeat(120) });
+			expect(went.get("skipped")?.split(",")).toHaveLength(50);
+		});
+
 		it("refuses a form that doesn't add up, and gives nothing", async () => {
 			const fine = { to: "one", username: "bob", gift: "sponsor" };
 			for (const [fields, problem] of [
