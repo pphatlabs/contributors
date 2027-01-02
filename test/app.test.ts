@@ -1708,8 +1708,8 @@ describe("claiming a profile", () => {
 	it("lets an owner put the cards of their profile in order", async () => {
 		const { cookie } = await signIn(ann);
 		const found = async () => [...(await (await send("/users/ann")).text()).matchAll(/<(?:dl class="(kpis)"|section class="card (history|words|near)")/g)].map((match) => match[1] ?? match[2]);
-		const save = (ids: string[], Cookie = cookie) =>
-			send("/claim/sections", { method: "POST", redirect: "manual", headers: { Cookie, Origin: "https://example.com" }, body: new URLSearchParams(ids.map((id) => ["section", id])) });
+		const save = (ids: string[], Cookie = cookie, show = ids) =>
+			send("/claim/sections", { method: "POST", redirect: "manual", headers: { Cookie, Origin: "https://example.com" }, body: new URLSearchParams([...ids.map((id) => ["section", id]), ...show.map((id) => ["show", id])]) });
 		expect(await found()).toEqual(["kpis", "history", "words", "near"]);
 		expect((await save(["nearby", "about", "calendar", "history", "stats"])).headers.get("Location")).toBe("/claim?sections");
 		// What the choice doesn't name comes last.
@@ -1717,6 +1717,28 @@ describe("claiming a profile", () => {
 		for (const ids of [[], ["stats", "stats"], ["stats", "other"]]) expect((await save(ids)).headers.get("Location")).toBe("/claim?problem=sections");
 		expect((await save(["stats"], "")).headers.get("Location")).toBe("/claim");
 		expect(await found()).toEqual(["near", "words", "history", "kpis"]);
+	});
+
+	it("lets an owner hide cards of their profile, but not all of them", async () => {
+		const { cookie } = await signIn(ann);
+		const save = async (show: string[], ids = ["nearby", "about", "calendar", "history", "stats"]) =>
+			(await send("/claim/sections", { method: "POST", redirect: "manual", headers: { Cookie: cookie, Origin: "https://example.com" }, body: new URLSearchParams([...ids.map((id) => ["section", id]), ...show.map((id) => ["show", id])]) })).headers.get("Location");
+		const page = async (path = "/users/ann") => (await send(path, { headers: { Cookie: cookie } })).text();
+		expect(await get("/api/users/ann")).toMatchObject({ sections: null, hidden_sections: [] });
+		expect(await page("/users/ann?tab=manage")).toContain("7 of 7 shown");
+
+		expect(await save(["calendar", "stats"])).toBe("/claim?sections");
+		expect(await get("/api/users/ann")).toMatchObject({ sections: ["nearby", "about", "calendar", "history", "stats"], hidden_sections: ["nearby", "about", "history"] });
+		const overview = await page();
+		expect(overview).toContain('<dl class="kpis"');
+		for (const gone of ["history", "words", "near"]) expect(overview).not.toContain(`<section class="card ${gone}`);
+		// They are still there to turn on again, in their place. The two that weren't named show.
+		const manage = await page("/users/ann?tab=manage");
+		expect(manage).toContain("4 of 7 shown");
+		expect(manage).toMatch(/name="show" value="about" aria-label="Show About">/);
+
+		for (const show of [[], ["other"]]) expect(await save(show)).toBe("/claim?problem=sections");
+		expect((await get("/api/users/ann")).hidden_sections).toEqual(["nearby", "about", "history"]);
 	});
 
 	it("keeps no secrets that would let someone in", async () => {

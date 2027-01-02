@@ -445,7 +445,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 .arrange .what { display: grid; flex: 1; min-width: 0; }
 .arrange :is(b, small) { overflow: hidden; font-size: 13px; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .arrange small { color: var(--muted); font-size: 12px; }
-.arrange li:has(.toggle input:not(:checked)) :is(.medal, .what) { opacity: 0.4; }
+.arrange li:has(.toggle input:not(:checked)) :is(.medal, .part, .what) { opacity: 0.4; }
 .move { display: grid; flex: none; place-items: center; width: var(--target); height: var(--target); margin-left: -8px; border: 0; border-radius: 8px; background: none; color: var(--muted); cursor: pointer; transition: background-color 150ms ease; }
 .move .icon { width: 16px; height: 16px; color: inherit; }
 .move:disabled { opacity: 0.3; cursor: default; }
@@ -456,6 +456,8 @@ h1 + .claimed { width: 18px; height: 18px; }
 .toggle i::before { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform 150ms ease, background-color 150ms ease; }
 .toggle :checked + i { background: var(--accent); }
 .toggle :checked + i::before { background: var(--card); transform: translateX(16px); }
+.toggle [aria-disabled] { cursor: default; }
+.toggle [aria-disabled] + i { opacity: 0.5; }
 .toggle :focus-visible + i { outline: 2px solid var(--body); outline-offset: 2px; }
 .arrange .btn:disabled { background: rgb(var(--ink) / 0.08); color: var(--body); cursor: default; }
 /* Apart from the rest, as it can't be undone in full. */

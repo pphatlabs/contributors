@@ -184,11 +184,11 @@ export const SECTIONS = /** @type {const} */ ([
   { id: "about", name: "About", note: "Your numbers in words", icon: "idcard" },
   { id: "nearby", name: "Ranked near you", note: "Who stands next to you", icon: "people" },
 ]);
-/** In their order on this profile. One that is newer than the choice comes last. @param {UserDetail} user */
+/** In their order on this profile, and whether they show. One that is newer than the choice comes last. @param {UserDetail} user */
 export function sectionsOf(user) {
   const order = user.sections ?? [];
   const at = (/** @type {string} */ id) => (order.includes(id) ? order.indexOf(id) : order.length);
-  return [...SECTIONS].sort((a, b) => at(a.id) - at(b.id));
+  return [...SECTIONS].sort((a, b) => at(a.id) - at(b.id)).map((section) => ({ ...section, shown: !user.hidden_sections?.includes(section.id) }));
 }
 
 /** What everyone sees of it. @param {UserDetail} user @returns {Badge[]} */
@@ -1351,7 +1351,7 @@ const CLAIM_PROBLEMS = {
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
   border: "That border isn’t unlocked. End a year first in your country to unlock it.",
-  sections: "The order wasn’t saved. Reload the page and try again.",
+  sections: "The cards weren’t saved. Keep at least one on, or reload the page and try again.",
   badges: "The achievements weren’t saved. Reload the page and try again.",
   nobody: "Nobody with that name is on the leaderboard.",
   country: BANNED,
@@ -1365,7 +1365,7 @@ export const CLAIM_TEXT = {
   claim: "Claim this profile",
   manage: "Manage your profile",
   badges: "Choose what everyone sees on your profile and README cards, and in what order. New ones come last.",
-  sections: "Put them in the order everyone sees. One with nothing to show is left out.",
+  sections: "Choose which ones everyone sees, and in what order. At least one stays on. One with nothing to show is left out.",
   tabs: { overview: "Overview", manage: "Manage" },
   border: "The ring around your photo. Pick the default, always your newest, or any year you have.",
   defaultBorder: "Default border",
@@ -1425,7 +1425,7 @@ export function manageView(params) {
       sent: "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day.",
       border: "Profile border saved.",
       badges: "Achievements saved.",
-      sections: "Order of the cards saved.",
+      sections: "Cards saved.",
       given: "Badge added.",
       taken: "Badge removed.",
       "border-given": "Border added.",

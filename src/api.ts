@@ -144,6 +144,8 @@ export interface UserDetail extends Person {
 	badge_choice: BadgeChoice | null;
 	/** The order of the cards on the profile, by the ids in SECTIONS. Null if the owner never chose. */
 	sections: string[] | null;
+	/** The cards that the owner hides, by the same ids. The API still has what is on them. */
+	hidden_sections: string[];
 	days: Days;
 	/** The most days in a row ever seen, also before the past year. */
 	best_streak: number;
