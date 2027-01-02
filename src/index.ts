@@ -7,7 +7,7 @@ import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, HOME, isAward, isBorder
 import type { Account, MailProblem, UserDetail } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
-import { accountOf, claimOf, comeBack, devSignIn, finishSignIn, forgetSessions, leave, linkEmail, ownsClaimedProfile, SESSION_DAYS, sessionOf, setAward, setBadges, setProfileBorder, setSections, signOut, startSignIn, unlinkEmail } from "./claims";
+import { accountOf, claimOf, comeBack, devSignIn, finishSignIn, forgetSessions, leave, linkEmail, ownsClaimedProfile, resetChoice, SESSION_DAYS, sessionOf, setAward, setBadges, setProfileBorder, setSections, signOut, startSignIn, unlinkEmail } from "./claims";
 import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
@@ -287,7 +287,11 @@ app.post("/claim/:action", async (c) => {
 		case "sections": {
 			const body = await c.req.parseBody({ all: true }).catch(() => ({}) as Record<string, unknown>);
 			const ids = (value: unknown) => [value].flat().filter((id) => typeof id === "string");
-			const what = c.req.param("action");
+			const what = c.req.param("action") as "badges" | "sections";
+			if (body.reset !== undefined) {
+				await resetChoice(DB, session, what);
+				return c.redirect("/claim?reset", 303);
+			}
 			const saved = what === "badges" ? await setBadges(DB, session, ids(body.badge), ids(body.show)) : await setSections(DB, session, ids(body.section), ids(body.show));
 			return c.redirect(saved ? `/claim?${what}` : `/claim?problem=${what}`, 303);
 		}

@@ -194,8 +194,8 @@ function manage({ weekly, creator }, user, editBorder) {
         : form("weekly",
           h("input", { type: "email", name: "email", required: true, maxlength: 254, placeholder: "you@example.com", autocomplete: "email", "aria-label": "Email address" }),
           h("button", { class: "btn outline" }, "Get it"))),
-    badges.length > 0 && arrange("badges", "badge", "Achievements", CLAIM_TEXT.badges, badges.map(({ badge, shown }) => ({ ...badge, shown }))),
-    arrange("sections", "section", "Cards on your profile", CLAIM_TEXT.sections, sectionsOf(user)),
+    badges.length > 0 && arrange("badges", "badge", "Achievements", CLAIM_TEXT.badges, badges.map(({ badge, shown }) => ({ ...badge, shown })), user.badge_choice !== null),
+    arrange("sections", "section", "Cards on your profile", CLAIM_TEXT.sections, sectionsOf(user), user.sections !== null),
     creator && h("section", { class: "card creator-tools" },
       h("header", {}, h("h2", {}, "Creator tools"), h("span", { class: "chip" }, CLAIM_TEXT.creator)),
       h("div", { class: "tools" },
@@ -219,8 +219,9 @@ const ringed = (user, year, style, size) =>
  * @param {string} title
  * @param {string} text
  * @param {{ id: string, name: string, note: string, icon: IconName, metal?: string, shown?: boolean }[]} items
+ * @param {boolean} chosen Whether there is a choice to reset.
  */
-function arrange(action, field, title, text, items) {
+function arrange(action, field, title, text, items, chosen) {
   const save = /** @type {HTMLButtonElement} */ (h("button", { class: "btn primary", disabled: true }, "Save"));
   const list = h("ol", {});
   const count = h("span", { class: "chip", role: "status" });
@@ -292,7 +293,9 @@ function arrange(action, field, title, text, items) {
   }));
   recount();
   return h("form", { method: "post", action: `/claim/${action}`, class: "card arrange", onchange: changed },
-    h("header", {}, h("div", {}, h("h2", {}, title, items.some(({ shown }) => shown !== undefined) && [" ", count]), h("p", {}, text)), save),
+    h("header", {}, h("div", {}, h("h2", {}, title, items.some(({ shown }) => shown !== undefined) && [" ", count]), h("p", {}, text)),
+      // Save comes first, as Enter in the form presses the first button.
+      h("div", { class: "acts" }, save, chosen && h("button", { class: "btn reset", name: "reset", value: "1", title: CLAIM_TEXT.resetTitle }, CLAIM_TEXT.reset))),
     list);
 }
 

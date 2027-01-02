@@ -1741,6 +1741,26 @@ describe("claiming a profile", () => {
 		expect((await get("/api/users/ann")).hidden_sections).toEqual(["nearby", "about", "history"]);
 	});
 
+	it("lets an owner reset their cards and achievements, each on its own", async () => {
+		const { cookie } = await signIn(ann);
+		const post = async (what: string, fields: string[][], Cookie = cookie) =>
+			(await send(`/claim/${what}`, { method: "POST", redirect: "manual", headers: { Cookie, Origin: "https://example.com" }, body: new URLSearchParams(fields) })).headers.get("Location");
+		const resets = async () => (await (await send("/users/ann?tab=manage", { headers: { Cookie: cookie } })).text()).match(/name="reset"/g)?.length ?? 0;
+		expect(await resets()).toBe(0);
+		await post("sections", [["section", "about"], ["section", "stats"], ["show", "about"]]);
+		await post("badges", [["badge", "claimed"]]);
+		expect(await resets()).toBe(2);
+
+		// The button sends the rest of the form too.
+		expect(await post("sections", [["section", "about"], ["show", "about"], ["reset", "1"]])).toBe("/claim?reset");
+		expect(await get("/api/users/ann")).toMatchObject({ sections: null, hidden_sections: [], badge_choice: { order: ["claimed"], hidden: ["claimed"] } });
+		expect(await resets()).toBe(1);
+		await post("badges", [["reset", "1"]], "");
+		expect((await get("/api/users/ann")).badge_choice).not.toBeNull();
+		await post("badges", [["reset", "1"]]);
+		expect((await get("/api/users/ann")).badge_choice).toBeNull();
+	});
+
 	it("keeps no secrets that would let someone in", async () => {
 		const { cookie } = await signIn(ann);
 		const { results } = await env.DB.prepare("SELECT * FROM sessions").all();
