@@ -335,6 +335,13 @@ describe("what the Worker and the browser share", () => {
 		expect(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" })).toContain('width="390"');
 		expect(md(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" }))).toContain("width=390 height=212");
 		expect(md(smallCardCode("ann", { id: "languages", label: "Top languages" }))).toContain("width=390 height=212");
+		// Its other styles have an address of their own. At first they had the one of the other cards.
+		const rings = smallCardCode("ann", { id: "language-rings", label: "Language rings" });
+		expect(rings).toContain("/users/ann/language/rings.svg?theme=dark");
+		for (const code of [rings, rings.replaceAll("/language/rings", "/cards/language-rings")]) {
+			expect(md(code)).toContain("<a class=mini href=/users/ann data-card=language-rings><img class=dark src=/users/ann/language/rings.svg?theme=dark");
+			expect(md(code)).toContain("width=390 height=212");
+		}
 		// The big ones, each in its own size. They stand alone.
 		for (const card of PROFILE_CARDS) {
 			const [big, ...others] = markdownView(cardCode("ann", card));

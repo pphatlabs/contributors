@@ -155,17 +155,21 @@ app.get("/users/:login/card.svg", async (c) => {
 		"X-Content-Type-Options": "nosniff",
 	});
 });
-// One of someone's achievements or numbers, for the same place, or the big card in another layout. The ids are in badgesOf, statsOf and PROFILE_CARDS.
-app.get("/users/:login/cards/:file{[a-z0-9-]+\\.svg}", async (c) => {
+/** A card by its id, which is in badgesOf, statsOf, PROFILE_CARDS or LANGUAGE_CARDS. */
+const sendCard = async (c: Context<{ Bindings: Env }>, login: string, id: string) => {
 	const theme = c.req.query("theme") ?? "dark";
-	const id = c.req.param("file").replace(".svg", "");
-	return c.body(await smallCard(c.env.DB, c.req.param("login"), id, isTheme(theme) ? theme : "dark"), 200, {
+	return c.body(await smallCard(c.env.DB, login, id, isTheme(theme) ? theme : "dark"), 200, {
 		"Content-Type": "image/svg+xml; charset=utf-8",
 		"Cache-Control": "public, max-age=3600",
 		"Content-Security-Policy": `default-src 'none'; ${PROFILE_CARDS.some((card) => card.id === id) ? "img-src data:; " : ""}style-src 'unsafe-inline'`,
 		"X-Content-Type-Options": "nosniff",
 	});
-});
+};
+// One of someone's achievements or numbers, for the same place, or the big card in another layout.
+// The rings and neon languages cards were here at first, as language-rings and language-neon, and READMEs may still ask for them.
+app.get("/users/:login/cards/:file{[a-z0-9-]+\\.svg}", (c) => sendCard(c, c.req.param("login"), c.req.param("file").replace(".svg", "")));
+// The languages card in another style.
+app.get("/users/:login/language/:file{[a-z0-9-]+\\.svg}", (c) => sendCard(c, c.req.param("login"), `language-${c.req.param("file").replace(".svg", "")}`));
 app.get("/users/:login/website-icon", (c) => siteIcon(c.env, c.req.param("login"), (work) => c.executionCtx.waitUntil(work)));
 app.get(STORY, async (c) => (await story(c.env.DB, originOf(c.req.url))) ?? send(c.env.ASSETS, c.req.url, notFound("Page not found")));
 app.on("GET", [`${STORY}/`, "/stories", "/stories/"], (c) => c.redirect(STORY, 301));
