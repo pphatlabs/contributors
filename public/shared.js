@@ -661,6 +661,7 @@ export const LANGUAGE_CARDS = [
   { id: LANGUAGES, label: "Top languages" },
   { id: LANGUAGE_RINGS, label: "Language rings" },
   { id: LANGUAGE_NEON, label: "Neon languages", note: NEON.note },
+  { id: "language-icons", label: "Language icons", note: "Soft tiles, with the share around each", style: "icons" },
   { id: "language-logos", label: "Language logos", note: "The logo of each, as large as its share", style: "logos" },
   ...PROFILE_CARDS.filter(({ id }) => id in LANGUAGE_STYLES).map(({ id, name }) => ({ id: `language-${id}`, label: `${name} languages`, note: LANGUAGE_STYLES[id], style: id })),
 ];
