@@ -626,6 +626,7 @@ const LANGUAGE_STYLES = {
   // Neubrutalism
   // Blocks
   // Bento
+  bento: "Tidy tiles, one fact each",
   // Magazine
   // Retro
   // Chaos

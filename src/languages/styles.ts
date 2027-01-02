@@ -10,6 +10,7 @@
 // Neubrutalism
 // Blocks
 // Bento
+export { bento } from "./bento";
 // Magazine
 // Retro
 // Chaos
