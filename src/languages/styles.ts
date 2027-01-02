@@ -7,6 +7,7 @@
 // Tactile
 // Desk
 // Glass
+export { glass } from "./glass";
 // Neubrutalism
 // Blocks
 // Bento

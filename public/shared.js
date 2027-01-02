@@ -623,6 +623,7 @@ const LANGUAGE_STYLES = {
   // Tactile
   // Desk
   // Glass
+  glass: "Frosted panes over color",
   // Neubrutalism
   // Blocks
   // Bento
