@@ -282,7 +282,7 @@ export async function giftMail(origin: string, { token, login, name, avatar_url,
 		const { sign, face, ink } = SIGNS[gift];
 		return html`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="58" height="58" align="center" valign="middle" bgcolor="${face}" style="width:58px;height:58px;border-radius:18px;background-color:${face};font-family:Arial,sans-serif;font-size:30px;line-height:58px;color:${ink}">${sign}</td></tr></table>`;
 	};
-	const why = "You get this because you accepted emails about badges and borders. Unsubscribing deletes your address.";
+	const why = "You get this because you accepted emails about badges and borders. Unsubscribing deletes your address, and your profile loses the verified badge.";
 
 	return {
 		subject: clean(subject),

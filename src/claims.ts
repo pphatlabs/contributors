@@ -1,7 +1,7 @@
 import { SECTIONS, unfit } from "../public/shared.js";
 import type { SKIPPED, Terms } from "../public/shared.js";
 import type { Account, BadgeChoice, MailProblem } from "./api";
-import { forget } from "./board";
+import { forget, VERIFIED } from "./board";
 import type { Receiver } from "./mail";
 import { askToLink, hex, parseEmail } from "./subscribers";
 import { addUser, awardsOf, Banned, CLAIM_BORDER, CREATOR, dayOf, findUser, Removed, standingOf } from "./users";
@@ -113,11 +113,13 @@ export async function finishSignIn(env: Env, origin: string, code: string, verif
 	return { token, banned: false, email: Boolean(email) };
 }
 
-/** Whether we may email someone about gifts: the address if so, and null if not. */
-export const answerGiftMail = (db: D1Database, github_id: number, email: string | null) =>
-	db.prepare("INSERT INTO gift_mail (github_id, email, token, answered_at) VALUES (?, ?, ?, ?) ON CONFLICT (github_id) DO UPDATE SET email = excluded.email, answered_at = excluded.answered_at")
+/** Whether we may email someone about gifts: the address if so, and null if not. The verified badge comes and goes with it. */
+export async function answerGiftMail(db: D1Database, github_id: number, email: string | null) {
+	await db.prepare("INSERT INTO gift_mail (github_id, email, token, answered_at) VALUES (?, ?, ?, ?) ON CONFLICT (github_id) DO UPDATE SET email = excluded.email, answered_at = excluded.answered_at")
 		.bind(github_id, email, hex(crypto.getRandomValues(new Uint8Array(24))), Date.now())
 		.run();
+	forget();
+}
 
 /** Whether to ask someone for that on their own profile. Not if GitHub's sign-in isn't set up, which the address comes from. */
 export const asksForEmail = (env: Env, session: Session) => !session.answered && Boolean(env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET);
@@ -159,7 +161,7 @@ export async function accountOf(env: Env, session: Session | null): Promise<Acco
 /** What the page that claims this profile shows. Null if nobody has that name. */
 export async function claimOf(env: Env, session: Session | null, login: string): Promise<Account | null> {
 	const [row, account] = await Promise.all([
-		env.DB.prepare("SELECT u.github_id, u.login, u.avatar_url, c.github_id IS NOT NULL AS claimed FROM users u LEFT JOIN claims c USING (github_id) WHERE u.login = ? COLLATE NOCASE")
+		env.DB.prepare(`SELECT u.github_id, u.login, u.avatar_url, ${VERIFIED} AS claimed FROM users u LEFT JOIN claims c USING (github_id) LEFT JOIN gift_mail m USING (github_id) WHERE u.login = ? COLLATE NOCASE`)
 			.bind(login)
 			.first<{ github_id: number; login: string; avatar_url: string; claimed: number }>(),
 		accountOf(env, session),
@@ -262,7 +264,7 @@ export async function forgetEnded(db: D1Database, now: Date) {
 
 /** Finds people by their names, or everyone, with what the terms of a gift ask about. By name in lower case. */
 async function peopleNamed(db: D1Database, logins: string[] | null) {
-	const { results } = await db.prepare(`SELECT u.github_id, u.login, u.country, u.c_1y AS year, c.github_id IS NOT NULL AS claimed FROM users u LEFT JOIN claims c USING (github_id)
+	const { results } = await db.prepare(`SELECT u.github_id, u.login, u.country, u.c_1y AS year, ${VERIFIED} AS claimed FROM users u LEFT JOIN claims c USING (github_id) LEFT JOIN gift_mail m USING (github_id)
 		${logins ? "WHERE u.login COLLATE NOCASE IN (SELECT value FROM json_each(?))" : ""} ORDER BY u.refreshed_at`).bind(...(logins ? [JSON.stringify(logins)] : [])).all<{ github_id: number; login: string; country: string | null; year: number; claimed: number }>();
 	// A name can pass from one account to another. The newest wins, as in findUser.
 	return new Map(results.map((person) => [person.login.toLowerCase(), { ...person, claimed: Boolean(person.claimed) }]));

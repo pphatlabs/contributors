@@ -1,4 +1,5 @@
 import type { MailProblem } from "./api";
+import { forget } from "./board";
 import { topWeeks } from "./feed";
 import { confirmMail, giftMail, linkMail, weeklyMail, type Mail, type Receiver, type Standing } from "./mail";
 
@@ -165,6 +166,8 @@ export async function unsubscribe(db: D1Database, token: string) {
 		// The answer stays, so that we don't ask again.
 		db.prepare("UPDATE gift_mail SET email = NULL WHERE token = ?").bind(token),
 	]);
+	// The verified badge goes with the address.
+	forget();
 }
 
 /** Where these people stood on that Monday, and on the one before. Who wasn't on the leaderboard then is left out. */
