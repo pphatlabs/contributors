@@ -1050,6 +1050,7 @@ describe("pages", () => {
 		expect(text).toContain("https://example.com/users/{username}/readme");
 		expect(text).toContain("https://example.com/users/{username}/card.svg");
 		expect(text).toContain("https://example.com/users/{username}/cards/{id}.svg");
+		expect(text).toContain("https://example.com/users/{username}/language/{style}.svg` (`rings`, `neon`");
 		expect(text).toContain("`country-month`");
 		expect(text).toContain("`country-year`");
 		expect(text).toContain("https://example.com/users/{username}/badge.svg");
@@ -2706,24 +2707,29 @@ describe("badges for READMEs", () => {
 		expect(studio).toMatch(/<small>20<\/small><\/summary><ul class="whole">/);
 		expect(studio).toContain("<b>Languages</b></span></button>");
 		expect(studio).toMatch(/<h2>Languages<\/h2><small>\d+<\/small><\/summary><ul class="whole"><li><img class="dark" src="\/users\/ann\/cards\/languages\.svg\?theme=dark" alt="" width="390" height="212" loading="lazy"><img class="light" [^>]*><b>Top languages<\/b><small>Go, Rust<\/small><\/li>/);
-		expect(studio).toContain('src="/users/ann/cards/language-rings.svg?theme=light" alt="" width="390" height="212" loading="lazy"><b>Language rings</b>');
-		for (const { id, label } of LANGUAGE_CARDS) expect(studio).toMatch(new RegExp(`/cards/${id}\\.svg\\?theme=light"[^>]*><b>${label}</b>`));
+		expect(studio).toContain('src="/users/ann/language/rings.svg?theme=light" alt="" width="390" height="212" loading="lazy"><b>Language rings</b>');
+		const addressOf = (id: string) => (id === "languages" ? "cards/languages" : id.replace("language-", "language/"));
+		for (const { id, label } of LANGUAGE_CARDS) expect(studio).toMatch(new RegExp(`/${addressOf(id)}\\.svg\\?theme=light"[^>]*><b>${label}</b>`));
 		// The same as rings, each as long as its share.
-		const rings = await (await send("/users/ann/cards/language-rings.svg")).text();
+		const rings = await (await send("/users/ann/language/rings.svg")).text();
 		expect(rings).toContain("<title>Top languages of @ann: Go 75%, Rust 25%</title>");
 		expect(rings).toContain(">In 4 repositories</text>");
 		for (const [color, length] of [["#00add8", "328.7"], ["#dea584", "58.5"]]) expect(rings).toMatch(new RegExp(`stroke="${color}"[^>]* stroke-dasharray="${length} `));
-		for (const login of ["ann", "bob", "cy"]) expect(await (await send(`/users/${login}/cards/language-rings.svg`)).text()).not.toMatch(/NaN|undefined|Infinity|false/);
-		expect(await text("/users/cy/cards/language-rings.svg")).toBe("Top languages of @cy: Languages will show here soon");
+		for (const login of ["ann", "bob", "cy"]) expect(await (await send(`/users/${login}/language/rings.svg`)).text()).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(await text("/users/cy/language/rings.svg")).toBe("Top languages of @cy: Languages will show here soon");
 		// In neon it is dark in both themes, and it stands still for who asked for that.
-		const neon = await (await send("/users/ann/cards/language-neon.svg?theme=light")).text();
-		expect(neon).toBe(await (await send("/users/ann/cards/language-neon.svg")).text());
+		const neon = await (await send("/users/ann/language/neon.svg?theme=light")).text();
+		expect(neon).toBe(await (await send("/users/ann/language/neon.svg")).text());
 		expect(neon).toContain('width="390" height="212"');
 		expect(neon).toContain("<title>Top languages of @ann: Go 75%, Rust 25%</title>");
 		expect(neon.match(/class="level"/g)).toHaveLength(2);
 		expect(neon).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
-		for (const login of ["ann", "bob", "cy"]) expect(await (await send(`/users/${login}/cards/language-neon.svg`)).text()).not.toMatch(/NaN|undefined|Infinity|false/);
-		expect(await text("/users/cy/cards/language-neon.svg")).toBe("Top languages of @cy: Languages will show here soon");
+		for (const login of ["ann", "bob", "cy"]) expect(await (await send(`/users/${login}/language/neon.svg`)).text()).not.toMatch(/NaN|undefined|Infinity|false/);
+		expect(await text("/users/cy/language/neon.svg")).toBe("Top languages of @cy: Languages will show here soon");
+		// Where both were at first, as READMEs may have it.
+		expect(await (await send("/users/ann/cards/language-rings.svg")).text()).toBe(rings);
+		expect(await (await send("/users/ann/cards/language-neon.svg")).text()).toBe(neon);
+		expect(await text("/users/ann/language/nothing.svg")).toBe("@ann: Not earned at the moment");
 		// Not among the stats as well.
 		expect(studio.match(/<b>Top languages<\/b>/g)).toHaveLength(1);
 		expect(await (await send("/users/cy/readme")).text()).not.toMatch(/Top languages|<h2>Languages/);
@@ -2731,7 +2737,7 @@ describe("badges for READMEs", () => {
 		// Every style has the same numbers and size, whoever it is about.
 		for (const { id } of LANGUAGE_CARDS) {
 			for (const [login, title] of [["ann", "Go 75%, Rust 25%"], ["bob", "A 30%, B 20%, &lt;b&gt; 10%, C 10%, Other 30%"], ["cy", "Languages will show here soon"]]) {
-				const styled = await (await ask(`/users/${login}/cards/${id}.svg?theme=light`)).text();
+				const styled = await (await ask(`/users/${login}/${addressOf(id)}.svg?theme=light`)).text();
 				expect(styled, id).toContain(`<title>Top languages of @${login}: ${title}</title>`);
 				expect(styled, id).toContain('width="390" height="212"');
 				expect(styled, id).not.toMatch(/NaN|undefined|Infinity|\bnull\b|>false|\[object/);
