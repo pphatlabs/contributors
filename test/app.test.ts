@@ -2668,9 +2668,11 @@ describe("badges for READMEs", () => {
 		const card = await response.text();
 		expect(card).toContain('width="390" height="212"');
 		expect(card).toContain("<title>Top languages of @ann: Go 75%, Rust 25%</title>");
-		expect(card).toContain(">3 repositories</text>");
-		expect(card).toContain(">1 repository</text>");
-		// Five lines at most, and the last has the rest.
+		expect(card).toContain(">Top language · 3 of 4 repositories</text>");
+		// A square for each repository, in GitHub's color for its language. Rust has one more in the legend.
+		const squares = (svg: string, color: string) => svg.split(`fill="${color}" stroke=`).length - 1;
+		expect([squares(card, "#00add8"), squares(card, "#dea584")]).toEqual([3, 2]);
+		// Five languages at most, and the last has the rest.
 		const many = await (await send("/users/bob/cards/languages.svg")).text();
 		expect(many).toContain("<title>Top languages of @bob: A 30%, B 20%, &lt;b&gt; 10%, C 10%, Other 30%</title>");
 		for (const one of [card, many]) expect(one).not.toMatch(/NaN|undefined|Infinity|false/);

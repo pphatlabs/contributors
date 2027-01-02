@@ -248,7 +248,20 @@ const COLORS: Record<string, string> = {
 /** For languages without a color here, so that those next to each other differ. */
 const SPARE = ["#55a5ff", "#b69cff", "#f0a873", "#ff8fb1", "#5fd0b5"];
 
-/** What someone's own public repositories are mainly written in. */
+/** Squares for `count` things, as large as fit in the room and at most 40 pixels, in columns from the left like the calendar. */
+function squaresIn(count: number, width: number, height: number) {
+	const gapOf = (size: number) => (size > 16 ? 5 : 3);
+	const fit = (size: number, room: number) => Math.floor((room + gapOf(size)) / (size + gapOf(size)));
+	let size = 40;
+	while (size > 4 && fit(size, height) * fit(size, width) < count) size--;
+	const step = size + gapOf(size);
+	// No more rows than needed, so that a few stand beside each other. They stay in the middle of the room.
+	const rows = Math.ceil(count / fit(size, width));
+	const top = Math.round((height - (rows * step - gapOf(size))) / 2);
+	return { size, spots: Array.from({ length: count }, (_, i) => [Math.floor(i / rows) * step, top + (i % rows) * step] as const) };
+}
+
+/** What someone's own public repositories are mainly written in: the top language, a square for each repository, and the other languages. */
 function languagesCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
 	const [left, right, most] = [20, TALL_CARD.width - 20, 5];
@@ -258,25 +271,24 @@ function languagesCard(user: UserDetail, theme: Theme): Promise<string> {
 	const list = [
 		...named.map(({ name, repos }, i) => ({ name, repos, color: COLORS[name] ?? SPARE[i]! })),
 		...(rest ? [{ name: "Other", repos: rest, color: t.muted }] : []),
-	].map((one) => ({ ...one, share: one.repos / all }));
-	const room = right - left;
-	let x = left;
-	const bar = list.map(({ share, color }) => {
-		const from = x;
-		x += share * room;
-		return html`<rect x="${from.toFixed(1)}" y="48" width="${(x - from).toFixed(1)}" height="8" fill="${color}"/>`;
-	});
-	const rows = list.map(({ name, repos, color, share }, i) => {
-		const y = 84 + i * 25;
-		return html`<circle cx="${left + 5}" cy="${y - 4.5}" r="5" fill="${color}" stroke="${t.line}"/><text x="${left + 19}" y="${y}" font-size="13.5" fill="${t.body}">${clip(name, 22)}</text><text x="${right - 56}" y="${y}" font-size="13" text-anchor="end" fill="${t.muted}">${plural(repos, "repository", "repositories")}</text><text x="${right}" y="${y}" font-size="14" font-weight="600" text-anchor="end" fill="${t.text}">${Math.round(share * 100)}%</text>`;
-	});
+	].map((one) => ({ ...one, share: `${Math.round((one.repos / all) * 100)}%` }));
+	const [first, ...others] = list;
 	const none = user.repos > 0 ? "Languages will show here soon" : "No public repositories yet";
-	const label = `Top languages of @${user.login}: ${list.length ? list.map(({ name, share }) => `${name} ${Math.round(share * 100)}%`).join(", ") : none}`;
-	return smallFrame(TALL_CARD, t, [t.accent, t.accent, t.accent], label, html`${sign(ICONS.code!, left, 17, 0.75, t.accent)}<text x="${left + 27}" y="31" font-size="16" font-weight="600" fill="${t.text}">Top languages</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${clip(user.login, 24)}</text>${
-		list.length
-			? html`<clipPath id="bar"><rect x="${left}" y="48" width="${room}" height="8" rx="4"/></clipPath><g clip-path="url(#bar)">${bar}</g>${rows}`
-			: html`<text x="${TALL_CARD.width / 2}" y="118" font-size="13.5" text-anchor="middle" fill="${t.muted}">${none}</text>`
-	}`);
+	const label = `Top languages of @${user.login}: ${first ? list.map(({ name, share }) => `${name} ${share}`).join(", ") : none}`;
+	const head = (text: string) => html`<text x="${left}" y="31" font-size="13" fill="${t.muted}">${text}</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${clip(user.login, 18)}</text>`;
+	if (!first) return smallFrame(TALL_CARD, t, [t.accent, t.accent, t.accent], label, html`${head("Top languages")}<text x="${TALL_CARD.width / 2}" y="118" font-size="13.5" text-anchor="middle" fill="${t.muted}">${none}</text>`);
+
+	// The squares get the room that the lines for the others leave.
+	const lines = Math.ceil(others.length / 2);
+	const { size, spots } = squaresIn(all, right - left, 108 - lines * 24);
+	const colors = list.flatMap(({ repos, color }) => Array<string>(repos).fill(color));
+	const squares = spots.map(([x, y], i) => html`<rect x="${left + x + 0.5}" y="${76.5 + y}" width="${size - 1}" height="${size - 1}" rx="${Math.min(8, size / 4)}" fill="${colors[i]}" stroke="${t.line}"/>`);
+	const column = (right - left + 24) / 2;
+	const legend = others.map(({ name, share, color }, i) => {
+		const [x, y] = [left + (i % 2) * column, 188 - (lines - 1 - Math.floor(i / 2)) * 24];
+		return html`<rect x="${x + 0.5}" y="${y - 9.5}" width="9" height="9" rx="2.5" fill="${color}" stroke="${t.line}"/><text x="${x + 17}" y="${y}" font-size="13" fill="${t.body}">${clip(name, 16)}</text><text x="${x + column - 24}" y="${y}" font-size="13" font-weight="600" text-anchor="end" fill="${t.text}">${share}</text>`;
+	});
+	return smallFrame(TALL_CARD, t, [first.color, first.color, first.color], label, html`${head(`Top language · ${number(first.repos)} of ${plural(all, "repository", "repositories")}`)}<text x="${left}" y="61" font-size="25" font-weight="700" fill="${t.text}">${clip(first.name, 18)}</text><text x="${right}" y="61" font-size="25" font-weight="700" text-anchor="end" fill="${t.text}">${first.share}</text>${squares}${legend}`);
 }
 
 /** The big card about what someone builds: a banner of their past year, who it is, and their top repositories. */
