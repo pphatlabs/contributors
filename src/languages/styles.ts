@@ -30,6 +30,7 @@ export { radar } from "./radar";
 // Pixel art
 export { pixel } from "./pixel";
 // Diagram
+export { diagram } from "./diagram";
 // Flow
 // Isometric
 

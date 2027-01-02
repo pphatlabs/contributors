@@ -646,6 +646,7 @@ const LANGUAGE_STYLES = {
   // Pixel art
   pixel: "The screen of an old game",
   // Diagram
+  diagram: "Boxes at work, joined by arrows",
   // Flow
   // Isometric
 };
