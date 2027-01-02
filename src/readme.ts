@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, earnedBadges, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, LANGUAGES, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, earnedBadges, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, LANGUAGE_NEON, LANGUAGE_RINGS, LANGUAGES, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -261,10 +261,9 @@ function squaresIn(count: number, width: number, height: number) {
 	return { size, spots: Array.from({ length: count }, (_, i) => [Math.floor(i / rows) * step, top + (i % rows) * step] as const) };
 }
 
-/** What someone's own public repositories are mainly written in: the top language, a square for each repository, and the other languages. */
-function languagesCard(user: UserDetail, theme: Theme): Promise<string> {
-	const t = THEMES[theme];
-	const [left, right, most] = [20, TALL_CARD.width - 20, 5];
+/** For each style of the card: five languages at most, where the last has the rest, and what to say if there are none. */
+function topLanguages(user: UserDetail, t: (typeof THEMES)[Theme]) {
+	const most = 5;
 	const all = user.languages.reduce((sum, { repos }) => sum + repos, 0);
 	const named = user.languages.slice(0, user.languages.length > most ? most - 1 : most);
 	const rest = all - named.reduce((sum, { repos }) => sum + repos, 0);
@@ -272,9 +271,77 @@ function languagesCard(user: UserDetail, theme: Theme): Promise<string> {
 		...named.map(({ name, repos }, i) => ({ name, repos, color: COLORS[name] ?? SPARE[i]! })),
 		...(rest ? [{ name: "Other", repos: rest, color: t.muted }] : []),
 	].map((one) => ({ ...one, share: `${Math.round((one.repos / all) * 100)}%` }));
-	const [first, ...others] = list;
 	const none = user.repos > 0 ? "Languages will show here soon" : "No public repositories yet";
-	const label = `Top languages of @${user.login}: ${first ? list.map(({ name, share }) => `${name} ${share}`).join(", ") : none}`;
+	const label = `Top languages of @${user.login}: ${list.length ? list.map(({ name, share }) => `${name} ${share}`).join(", ") : none}`;
+	return { all, list, none, label };
+}
+
+/** The same as rings around each other, the top language outside, each as long as its share. */
+function languageRings(user: UserDetail, theme: Theme): Promise<string> {
+	const t = THEMES[theme];
+	const { all, list, none, label } = topLanguages(user, t);
+	const [x, y, outer, inner, gap] = [104, 102, 84, 18, 4];
+	// Fewer rings are wider, up to a point.
+	const wide = Math.min(20, (outer - inner) / Math.max(1, list.length) - gap);
+	const rings = (list.length ? list : [{ repos: 0, color: t.muted }]).map(({ repos, color }, i) => {
+		const r = outer - wide / 2 - i * (wide + gap);
+		const round = 2 * Math.PI * r;
+		const part = all ? repos / all : 0;
+		// The round ends are part of the length. In pixels, as not everything that draws an SVG knows pathLength.
+		const dash = part === 1 ? round : Math.max(0.1, part * round - wide);
+		const turn = -90 + (part === 1 ? 0 : (wide / 2 / round) * 360);
+		// The thin edge keeps dark colors visible on the dark card.
+		const arc = (stroke: string, width: number) => html`<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="none" stroke="${stroke}" stroke-width="${width.toFixed(1)}" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${(round * 2).toFixed(1)}" transform="rotate(${turn.toFixed(1)} ${x} ${y})"/>`;
+		return html`<circle cx="${x}" cy="${y}" r="${r.toFixed(1)}" fill="none" stroke="${color}" stroke-opacity="0.16" stroke-width="${wide.toFixed(1)}"/>${part > 0 && html`${arc(t.muted, wide)}${arc(color, wide - 1)}`}`;
+	});
+	const [left, right] = [212, TALL_CARD.width - 20];
+	const names = list.map(({ name, color, share }, i) => {
+		const at = 90 + i * 24;
+		return html`<circle cx="${left + 5}" cy="${at - 4.5}" r="5" fill="${color}" stroke="${t.line}"/><text x="${left + 18}" y="${at}" font-size="13" fill="${t.body}">${clip(name, 14)}</text><text x="${right}" y="${at}" font-size="13" font-weight="600" text-anchor="end" fill="${t.text}">${share}</text>`;
+	});
+	const light = list[0]?.color ?? t.accent;
+	return smallFrame(TALL_CARD, t, [light, light, light], label, html`${rings}<text x="${left}" y="38" font-size="16" font-weight="600" fill="${t.text}">Top languages</text><text x="${left}" y="58" font-size="${list.length ? 12 : 11}" fill="${t.muted}">${list.length ? `In ${plural(all, "repository", "repositories")}` : none}</text>${names}`);
+}
+
+/** The same as the neon card: the top language as a sign, over an equalizer with a column for each. Dark in both themes, and in colors of its own, as GitHub's don't glow. */
+async function languageNeon(user: UserDetail): Promise<string> {
+	const t = THEMES.dark;
+	const [cyan, pink, violet, lime, amber, bg] = ["#2ff3ff", "#ff3fd8", "#a56bff", "#5dffb4", "#ffc24b", "#0a0716"];
+	const { width } = TALL_CARD;
+	const height = TALL_CARD.height - GAP;
+	const { all, list, none, label } = topLanguages(user, t);
+	const [left, right] = [26, width - 26];
+	const first = list[0];
+
+	// Dark lines across the columns make them lights, on and off. The top language has them all on.
+	const [high, low, light] = [76, 148, 8];
+	const step = (right - left + 10) / Math.max(1, list.length);
+	const columns = list.map(({ name, repos, share }, i) => {
+		const color = [cyan, pink, violet, lime, amber][i]!;
+		const [x, wide] = [left + i * step, step - 10];
+		const on = Math.max(1, Math.round((repos / Math.max(...list.map((one) => one.repos))) * ((low - high) / light))) * light;
+		return html`<rect x="${x.toFixed(1)}" y="${high}" width="${wide.toFixed(1)}" height="${low - high}" fill="#ffffff" fill-opacity="0.06"/><rect x="${x.toFixed(1)}" y="${low - on}" width="${wide.toFixed(1)}" height="${on}" fill="${color}" fill-opacity="0.5" filter="url(#glow)"/><rect class="level" style="animation-delay:-${(i * 1.3).toFixed(1)}s" x="${x.toFixed(1)}" y="${low - on}" width="${wide.toFixed(1)}" height="${on}" fill="${color}"/><g text-anchor="middle"><text x="${(x + wide / 2).toFixed(1)}" y="166" font-size="11" fill="${color}">${clip(name, 11)}</text><text x="${(x + wide / 2).toFixed(1)}" y="183" font-size="13" font-weight="700" fill="${t.text}">${share}</text></g>`;
+	});
+	const lines = list.length > 0 && Array.from({ length: (low - high) / light }, (_, i) => html`<rect x="${left}" y="${high + i * light}" width="${right - left}" height="2" fill="${bg}"/>`);
+	// The light behind the sign flickers, not the sign, so that it can always be read.
+	const lit = (text: string, size: number, y: number) => html`<text class="flicker" x="${left}" y="${y}" font-size="${size}" font-weight="700" fill="${pink}" filter="url(#glow)">${text}</text><text x="${left}" y="${y}" font-size="${size}" font-weight="700" fill="#fff4fd">${text}</text>`;
+	const head = first
+		? html`${lit(clip(first.name, 16), 25, 56)}<g text-anchor="end"><text x="${right}" y="40" font-size="12" fill="${cyan}">@${clip(user.login, 16)}</text><text x="${right}" y="57" font-size="12" fill="${t.muted}">${plural(all, "repository", "repositories")}</text></g>`
+		: html`${lit("Top languages", 22, 56)}<text x="${width / 2}" y="118" font-size="13.5" text-anchor="middle" fill="${t.muted}">${none}</text>`;
+	// As on the neon card, nothing with a glow moves but the light of the sign, which only fades.
+	const motion = `.level { transform-origin: 0 ${low}px; animation: level 3.4s ease-in-out infinite; } .flicker { animation: flicker 7s linear infinite; }
+@keyframes level { 20% { transform: scaleY(0.8); } 38% { transform: scaleY(0.97); } 60% { transform: scaleY(0.72); } 82% { transform: scaleY(1); } }
+@keyframes flicker { 40% { opacity: 1; } 41% { opacity: 0.15; } 42% { opacity: 0.9; } 44% { opacity: 0.1; } 46% { opacity: 1; } 78% { opacity: 1; } 79% { opacity: 0.3; } 80% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }`;
+	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${TALL_CARD.height}" viewBox="0 0 ${width} ${TALL_CARD.height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } ${motion}`)}</style><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="far"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="near"/><feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="tube" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${cyan}"/><stop offset="0.5" stop-color="${violet}"/><stop offset="1" stop-color="${pink}"/></linearGradient><radialGradient id="haze" gradientUnits="userSpaceOnUse" cx="90" cy="40" r="260"><stop stop-color="${violet}" stop-opacity="0.32"/><stop offset="1" stop-color="${violet}" stop-opacity="0"/></radialGradient></defs><rect width="${width}" height="${height}" rx="18" fill="${bg}"/><rect width="${width}" height="${height}" rx="18" fill="url(#haze)"/><rect x="9" y="9" width="${width - 18}" height="${height - 18}" rx="12" fill="none" stroke="url(#tube)" stroke-width="2" filter="url(#glow)"/>${head}${columns}${lines}</svg>`);
+}
+
+/** What someone's own public repositories are mainly written in: the top language, a square for each repository, and the other languages. */
+function languagesCard(user: UserDetail, theme: Theme): Promise<string> {
+	const t = THEMES[theme];
+	const [left, right] = [20, TALL_CARD.width - 20];
+	const { all, list, none, label } = topLanguages(user, t);
+	const [first, ...others] = list;
 	const head = (text: string) => html`<text x="${left}" y="31" font-size="13" fill="${t.muted}">${text}</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${clip(user.login, 18)}</text>`;
 	if (!first) return smallFrame(TALL_CARD, t, [t.accent, t.accent, t.accent], label, html`${head("Top languages")}<text x="${TALL_CARD.width / 2}" y="118" font-size="13.5" text-anchor="middle" fill="${t.muted}">${none}</text>`);
 
@@ -1938,6 +2005,8 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	const user = await getUser(db, login);
 	if (user && id === ALL_PERIODS) return periodsCard(user, theme);
 	if (user && id === LANGUAGES) return languagesCard(user, theme);
+	if (user && id === LANGUAGE_RINGS) return languageRings(user, theme);
+	if (user && id === LANGUAGE_NEON) return languageNeon(user);
 	if (user && id === ACTIVITY.id) return activityCard(user, theme);
 	if (user && id === PROJECTS.id) return projectsCard(user, theme);
 	if (user && id === NEON.id) return neonCard(user);
