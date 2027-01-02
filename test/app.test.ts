@@ -26,6 +26,10 @@ let accounts: Account[] = [];
 /** Lets a test make GitHub fail: return a response to answer with that instead. */
 let intercept: (request: { query: string; key: string }) => Response | undefined = () => undefined;
 let contributors: () => Response = () => Response.json([]);
+/** Who starred the project. */
+const starsOf = (ids: number[], next?: string) =>
+	Response.json({ data: { repository: { stargazers: { nodes: ids.map((databaseId) => ({ databaseId })), pageInfo: { hasNextPage: Boolean(next), endCursor: next ?? null } } } } });
+let stars: (after?: string) => Response = () => starsOf([]);
 /** Stands in for the browser that draws pictures: the pages it was given, and what it answers. */
 let shots: string[] = [];
 let browser = () => new Response("picture");
@@ -48,6 +52,10 @@ function github(url: RequestInfo | URL, init?: RequestInit) {
 		return Promise.resolve(answer);
 	}
 	const { query, variables } = JSON.parse(init!.body as string);
+	if (query.includes("stargazers(")) {
+		expect(variables).toMatchObject({ owner: "pphatlabs", name: "contributors" });
+		return Promise.resolve(stars(variables.after));
+	}
 	const request = { query, key: variables.key as string };
 	asked.push(request);
 	const forced = intercept(request);
@@ -142,6 +150,7 @@ beforeEach(async () => {
 	signsIn = undefined;
 	intercept = () => undefined;
 	contributors = () => Response.json([]);
+	stars = () => starsOf([]);
 	vi.spyOn(globalThis, "fetch").mockImplementation(github);
 });
 afterEach(() => {
@@ -377,6 +386,59 @@ describe("project badges", () => {
 		expect(await roles()).toEqual({ pphatdev: "creator", bob: null, cy: "contributor" });
 		expect((await get("/api/users/bob")).project_contributor).toBe(false);
 		expect(await (await send("/users/bob")).text()).not.toContain("<b>Contributor</b>");
+	});
+});
+
+describe("the Lover badge", () => {
+	const lovers = async () => {
+		const found = [];
+		for (const { login } of accounts) if ((await get(`/api/users/${login}`)).project_lover) found.push(login);
+		return found;
+	};
+
+	it("goes to who starred the project, for as long as they do", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		accounts = [{ id: 1, login: "ann" }, { id: 2, login: "bob" }];
+		for (const { login } of accounts) await submit(login);
+		await env.DB.prepare("INSERT INTO awards VALUES (2, 'sponsor', 0)").run();
+		// 9 isn't on the leaderboard.
+		stars = () => starsOf([9, 1]);
+		await refresh(5);
+		expect(await lovers()).toEqual([]);
+		await refresh();
+		expect(await lovers()).toEqual(["ann"]);
+		expect((await get("/api/users/ann")).awards).toEqual([]);
+		expect((await env.DB.prepare("SELECT github_id FROM awards WHERE award = 'lover'").all()).results).toEqual([{ github_id: 1 }]);
+		const profile = await (await send("/users/ann")).text();
+		expect(profile).toContain('<li class="ruby">');
+		expect(profile).toContain("<b>Lover</b>");
+		expect(await (await send("/users/bob")).text()).not.toContain("<b>Lover</b>");
+		const card = await send("/users/ann/cards/lover.svg");
+		expect(card.status).toBe(200);
+		expect(await card.text()).toContain("Lover");
+
+		// It stays when GitHub doesn't answer.
+		stars = () => new Response("", { status: 502 });
+		await refresh();
+		expect(await lovers()).toEqual(["ann"]);
+
+		stars = () => starsOf([2]);
+		await refresh();
+		expect(await lovers()).toEqual(["bob"]);
+		expect((await get("/api/users/bob")).awards).toEqual(["sponsor"]);
+	});
+
+	it("reads several pages, and takes no badge away when there are more", async () => {
+		accounts = [{ id: 1, login: "ann" }, { id: 2, login: "bob" }];
+		for (const { login } of accounts) await submit(login);
+		stars = (after) => (after === "a" ? starsOf([1]) : starsOf([8], "a"));
+		await refresh();
+		expect(await lovers()).toEqual(["ann"]);
+		const endless = vi.fn(() => starsOf([2], "more"));
+		stars = endless;
+		await refresh();
+		expect(endless).toHaveBeenCalledTimes(3);
+		expect(await lovers()).toEqual(["ann", "bob"]);
 	});
 });
 
