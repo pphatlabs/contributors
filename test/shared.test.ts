@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UserDetail } from "../src/api";
 import zones from "../public/new-year/zones.json";
-import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, isCardRow, levelText, listPath, longestStreak, markdownView, medalCount, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
+import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, findCountries, isCardRow, levelText, listPath, longestStreak, markdownView, medalCount, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -421,5 +421,20 @@ describe("what the Worker and the browser share", () => {
 		const terms = detail([{ gift: "sponsor", reason: "Winner of 2027", until: "2027-01-31" }]);
 		expect(terms.unlocked.note).toBe("Winner of 2027");
 		expect(terms.history.at(-1)).toMatchObject({ label: "Until 31 Jan 2027", done: false });
+	});
+
+	it("finds countries by any word, code or other name, without accents", () => {
+		const codes = (text: string) => findCountries(text).map(({ code }) => code);
+		expect(codes("camb")).toEqual(["KH"]);
+		expect(codes(" KH ")[0]).toBe("KH");
+		expect(codes("korea")).toContain("KR");
+		expect(codes("usa")).toEqual(["US"]);
+		expect(codes("uk")).toEqual(expect.arrayContaining(["GB", "UA"]));
+		expect(codes("cote d")).toEqual(["CI"]);
+		expect(codes("united")[0]).toBe("AE");
+		// The start of the name before the middle of it.
+		expect(codes("ni").slice(0, 3)).toEqual(["NI", "NE", "NG"]);
+		expect(codes("zzz")).toEqual([]);
+		expect(codes("").length).toBeGreaterThan(150);
 	});
 });

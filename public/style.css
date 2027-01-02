@@ -405,6 +405,26 @@ h1 + .claimed { width: 18px; height: 18px; }
 .manage form { display: flex; align-items: center; gap: 8px; }
 .manage :is(input:not([type="checkbox"]), select) { min-width: 0; min-height: max(40px, var(--target)); background-color: var(--raised); }
 .manage select { padding: 0 32px 0 14px; border: 0; border-radius: 26px; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); color: var(--text); font: inherit; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-position: right 19px center, right 14px center; background-size: 5px 5px; background-repeat: no-repeat; }
+/* The same with a field to search in, which needs the script. */
+.picker { position: relative; flex: 0 0 240px; min-width: 0; }
+.picker > button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: max(40px, var(--target)); padding: 0 14px; border: 0; border-radius: 26px; background: var(--raised); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.picker > button:is(:hover, [aria-expanded="true"]) { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.28); }
+.picker > button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker > button .flag { margin-right: 6px; }
+.picker .icon { flex: none; width: 16px; height: 16px; color: var(--muted); }
+.options { position: absolute; z-index: 20; inset: calc(100% + 6px) 0 auto; min-width: 240px; overflow: hidden; border-radius: 16px; background: light-dark(var(--card), var(--raised)); box-shadow: 0 16px 40px rgb(0 0 0 / 0.28), 0 0 0 1px var(--line); scroll-margin: 16px; }
+.find-option { display: flex; align-items: center; gap: 10px; padding: 0 16px; box-shadow: inset 0 -1px 0 0 var(--line); }
+.manage .find-option input { flex: 1; min-height: 44px; padding: 0; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; }
+.options ul { max-height: 264px; padding: 6px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.24) transparent; list-style: none; }
+.options ul:empty, .options p:empty { display: none; }
+.manage .options p { padding: 16px; }
+.options li { display: flex; align-items: center; gap: 10px; min-height: var(--target); padding: 6px 10px; border-radius: 10px; font-size: 13px; line-height: 18px; cursor: pointer; }
+.options li > :first-child { flex: none; width: 20px; font-size: 16px; text-align: center; }
+.options li > span:not(.flag) { flex: 1; min-width: 0; }
+.options li:hover { background: rgb(var(--ink) / 0.04); }
+.options li.at { background: rgb(var(--ink) / 0.08); }
+.options [aria-selected="true"] { font-weight: 500; }
+.options [aria-selected="true"] > .icon:last-child { color: var(--accent); }
 .manage .btn.danger { min-height: max(40px, var(--target)); }
 .chip { display: inline-block; padding: 0 9px; border-radius: 999px; background: rgb(var(--ink) / 0.07); color: var(--muted); font-size: 11.5px; font-weight: 500; line-height: 20px; white-space: nowrap; }
 .manage h2 .chip { margin-left: 4px; }
@@ -1194,8 +1214,8 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
   .views a { padding: 0 10px; white-space: nowrap; }
   .views .btn { padding: 0 10px; white-space: nowrap; }
   .manage { grid-template-columns: minmax(0, 1fr); }
-  .manage .term:has(> :is(input, select)) { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
-  .term > :is(input, select, [name="reason"]) { flex: none; width: 100%; }
+  .manage .term:has(> :is(input, select, .picker)) { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
+  .term > :is(input, select, .picker, [name="reason"]) { flex: none; width: 100%; }
   .manage .offer { flex-wrap: wrap; }
   .offer form { flex-basis: 100%; }
   .give .years { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
