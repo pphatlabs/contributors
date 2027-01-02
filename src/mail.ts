@@ -79,7 +79,7 @@ ${button(href, "Confirm my email")}
 export async function linkMail(origin: string, token: string, login: string): Promise<Mail> {
 	const subject = "Confirm your rank by email";
 	const href = `${origin}/claim/email?token=${token}`;
-	const ask = `@${login} on GitHub wants their own rank in the weekly email to this address, next to the top 10, and an email when they are given a badge or border.`;
+	const ask = `@${login} on GitHub wants their own rank in the weekly email to this address, next to the top 10.`;
 	const ignore = "If this isn’t you, ignore this email. Nothing changes without your confirmation, and this request is deleted within 8 days.";
 	return {
 		subject,
@@ -237,10 +237,10 @@ ${medals.length > 0 && html`${GAP}
 	};
 }
 
-/** Someone who was given something, and whose address is known. */
+/** Someone who was given something, and accepted emails about that. */
 export interface Receiver {
 	email: string;
-	/** Of their subscription. */
+	/** Of the link that unsubscribes. */
 	token: string;
 	login: string;
 	name: string | null;
@@ -267,7 +267,7 @@ function borderColor(year: number) {
 export async function giftMail(origin: string, { token, login, name, avatar_url, gifts }: Receiver, { reason, until, accept }: { reason: string | null; until: string | null; accept: boolean }): Promise<Mail> {
 	const one = gifts.length === 1;
 	const subject = one ? `A gift for you: ${giftName(gifts[0]!)}` : `${gifts.length} gifts for you`;
-	const unsubscribe = `${origin}/unsubscribe?token=${token}`;
+	const unsubscribe = `${origin}/unsubscribe?gifts&token=${token}`;
 	// It sends owners on to their Manage tab, and lets everyone else sign in first.
 	const href = accept ? `${origin}/claim` : origin + userPath(login);
 	const label = accept ? "Accept or decline" : "See your profile";
@@ -282,7 +282,7 @@ export async function giftMail(origin: string, { token, login, name, avatar_url,
 		const { sign, face, ink } = SIGNS[gift];
 		return html`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="58" height="58" align="center" valign="middle" bgcolor="${face}" style="width:58px;height:58px;border-radius:18px;background-color:${face};font-family:Arial,sans-serif;font-size:30px;line-height:58px;color:${ink}">${sign}</td></tr></table>`;
 	};
-	const why = "You get this because you asked for your rank by email. Unsubscribing ends both, and deletes your address.";
+	const why = "You get this because you accepted emails about badges and borders. Unsubscribing deletes your address.";
 
 	return {
 		subject: clean(subject),

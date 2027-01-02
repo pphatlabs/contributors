@@ -1,6 +1,6 @@
-import { api, avatar, claimedMark, form, h, icon } from "./dom.js";
+import { api, avatar, claimedMark, form, h, icon, withPolicy } from "./dom.js";
 import { missing, profile } from "./profile.js";
-import { CLAIM_TEXT, claimView, ownTab, PRIVACY_PAGE, SITE, tabPath, userPath } from "./shared.js";
+import { CLAIM_TEXT, claimView, ownTab, SITE, tabPath, userPath } from "./shared.js";
 
 /**
  * @import { Account } from "../src/api"
@@ -43,9 +43,10 @@ function draw(account, params) {
     if (!user || (about && !about.mine))
       return [
         (signIn || user) && h("div", { class: "actions" },
-          signIn && h("a", { class: "btn primary", href: signIn.href }, signIn.text),
+          signIn && h("a", { class: "btn primary", href: signIn.accept }, CLAIM_TEXT.accept),
+          signIn && h("a", { class: "btn", href: signIn.href }, signIn.text),
           user && h("a", { class: "btn", href: "/claim" }, CLAIM_TEXT.manage)),
-        h("p", { class: "note" }, "We only learn who you are, and get no access to your code or email. See the ", h("a", { href: PRIVACY_PAGE.path }, "privacy policy"), "."),
+        h("p", { class: "note" }, withPolicy(CLAIM_TEXT.signIn)),
       ];
     return [h("div", { class: "actions" }, form("add", h("button", { class: "btn primary" }, about ? CLAIM_TEXT.claim : CLAIM_TEXT.add)), form("sign-out", h("button", { class: "btn" }, "Sign out")))];
   };

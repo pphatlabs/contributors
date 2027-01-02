@@ -1,6 +1,6 @@
 import { html, raw } from "hono/html";
 import {
-	ALL_PERIODS, arrangedBadges, avatarUrl, AWARDS, badgesOf, bestRank, borderYears, CLAIM_TEXT, claimedBy, claimPath, claimView, countryChoices, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, giftName, GIVEN_BORDER, HOME, ICONS, isAward, isPeriod, levelText, listPath, listView, MAIL_STEPS, manageView, mailView, markdownView, medalCount, medalOf, missingUser, number, offerText, ownTab, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REASON_LIMIT, REPO_URL, ROBOTS, ROLES, sectionsOf, shownText, SITE, statsOf, SUBSCRIBE_PAGE, tabPath, userPath,
+	acceptPath, ALL_PERIODS, arrangedBadges, avatarUrl, AWARDS, badgesOf, bestRank, borderYears, CLAIM_TEXT, claimedBy, claimPath, claimView, countryChoices, countryName, day, DEFAULT_PERIOD, FAQ, FAQ_PAGE, flagOf, giftName, GIVEN_BORDER, HOME, ICONS, isAward, isPeriod, levelText, listPath, listView, MAIL_STEPS, manageView, mailView, markdownView, medalCount, medalOf, missingUser, number, offerText, ownTab, PERIODS, plural, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, profileCardPath, rankNote, README_BUTTON, README_CRUMB, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, readmePath, readmePageView, REASON_LIMIT, REPO_URL, ROBOTS, ROLES, sectionsOf, shownText, SITE, statsOf, SUBSCRIBE_PAGE, tabPath, userPath,
 	userView, winnersPath, winnersView,
 } from "../public/shared.js";
 import type { MarkdownNode, ProfileCard } from "../public/shared.js";
@@ -234,6 +234,9 @@ export function privacyPage(): Page {
 	};
 }
 
+/** A text with the link to the policy in it. */
+const withPolicy = ([before, after]: string[]) => html`${before}<a href="${PRIVACY_PAGE.path}">${CLAIM_TEXT.policy}</a>${after}`;
+
 /** Claiming a profile. Its owner gets the Manage tab of userPage instead. `path` is where the scripts ask for the account. */
 export function claimPage(account: Account, params: URLSearchParams, path = "/claim"): Page {
 	const { title, heading, text, error, notice, who, signIn } = claimView(account, params);
@@ -246,7 +249,7 @@ export function claimPage(account: Account, params: URLSearchParams, path = "/cl
 		image: PREVIEW,
 		data: { path, json: account },
 		main: html`${profile && html`<nav class="back" aria-label="Breadcrumb"><a href="/">${icon("left")}Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="${userPath(profile.login)}">${profile.login}</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${CLAIM_TEXT.crumb}</span></nav>`}<section class="hero mail claim">${who && html`<span class="letter face">${avatar(who.avatar_url, 96, { eager: true })}${claimedMark(who)}</span>`}<h1>${heading}</h1><p class="subtitle">${text}</p>${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${!user || (profile && !profile.mine)
-			? html`${(signIn || user) && html`<div class="actions">${signIn && html`<a class="btn primary" href="${signIn.href}">${signIn.text}</a>`}${user && html`<a class="btn" href="/claim">${CLAIM_TEXT.manage}</a>`}</div>`}<p class="note">We only learn who you are, and get no access to your code or email. See the <a href="${PRIVACY_PAGE.path}">privacy policy</a>.</p>`
+			? html`${(signIn || user) && html`<div class="actions">${signIn && html`<a class="btn primary" href="${signIn.accept}">${CLAIM_TEXT.accept}</a><a class="btn" href="${signIn.href}">${signIn.text}</a>`}${user && html`<a class="btn" href="/claim">${CLAIM_TEXT.manage}</a>`}</div>`}<p class="note">${withPolicy(CLAIM_TEXT.signIn)}</p>`
 			: html`<div class="actions"><form method="post" action="/claim/add"><button class="btn primary">${profile ? CLAIM_TEXT.claim : CLAIM_TEXT.add}</button></form><form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form></div>`}</section>`,
 	};
 }
@@ -314,7 +317,7 @@ ${FAQ.map(({ question, answer }) => `- **${question}** ${answer}`).join("\n")}
 - [FAQ](${origin}${FAQ_PAGE.path}): how people are counted and ranked.
 ${years.length ? `- [${years[0]} winners by country](${origin}${winnersPath(years[0]!)}): who ended the year in the top 3 of their country, and who was #1 at the end of each month. Other years: ${years.slice(1).map((year) => `\`${winnersPath(year)}\``).join(", ") || "none yet"}.\n` : ""}${hasStory(all) ? `- [Web Story](${origin}${STORY}): the top 10 contributors of the past 7 days, counted down as an AMP story.\n` : ""}- [RSS feed](${origin}${FEED}): the top 10 of each week, from the complete 7-day ranks saved on Mondays.
 - [Weekly email](${origin}${SUBSCRIBE_PAGE.path}): the same top 10, by email every Monday.
-- [Claim a profile](${origin}/claim): sign in with GitHub (no scopes requested) to show that a profile is yours. Its owner can then choose a border, show, hide and order achievements, order the cards of the profile, get their own rank by email, or leave the leaderboard.
+- [Claim a profile](${origin}/claim): sign in with GitHub, with or without sharing the email address, to show that a profile is yours. Its owner can then choose a border, show, hide and order achievements, order the cards of the profile, get their own rank by email, or leave the leaderboard.
 - [Privacy policy](${origin}${PRIVACY_PAGE.path}): what the site stores about listed profiles, claimed accounts, subscribers and visitors, and how to have it deleted.
 - [Sitemap](${origin}/sitemap.xml): every country and up to 49,000 users, with \`lastmod\` dates. A user's page is \`${origin}/users/{username}\`.
 
@@ -347,6 +350,16 @@ const toggle = (name: string, label: string, on = false) => html`<span class="to
 /** What a gift looks like: the medal of a badge, or a ring in the color of a border. */
 const giftSign = (gift: string) => (isAward(gift) ? html`<i class="medal">${icon(AWARDS[gift].icon)}</i>` : html`<i class="border-preview ring yearly-winner" data-style="${Number(gift.slice(GIVEN_BORDER.length)) % 12}"></i>`);
 
+/** Asks the owner whether we may email them about gifts, until they answer. */
+function askForEmail(login: string) {
+	const { note, title, text, yes, no } = CLAIM_TEXT.giftMail.ask;
+	return html`<section class="card offer consent">${icon("envelope")}<div><small>${note}</small><h2>${title}</h2><p>${withPolicy(text)}</p></div><form method="post" action="/claim/stop-gift-mail"><a class="btn primary" href="${acceptPath(login)}">${yes}</a><button class="btn">${no}</button></form></section>`;
+}
+
+/** What they answered, to change it. */
+const giftMail = (login: string, email: string | null) =>
+	html`<section class="card offer consent answered">${icon("envelope")}<div><h2>${CLAIM_TEXT.giftMail.title}</h2>${email && html`<small>${email}</small>`}<p>${email ? CLAIM_TEXT.giftMail.on : withPolicy(CLAIM_TEXT.giftMail.ask.text)}</p></div>${email ? html`<form method="post" action="/claim/stop-gift-mail"><button class="btn outline">${CLAIM_TEXT.giftMail.turnOff}</button></form>` : html`<a class="btn outline" href="${acceptPath(login)}">${CLAIM_TEXT.giftMail.turnOn}</a>`}</section>`;
+
 /** Something the owner was given and has yet to accept. */
 const offered = (offer: Gift) =>
 	html`<section class="card offer${isAward(offer.gift) ? ` ${AWARDS[offer.gift].metal}` : ""}">${giftSign(offer.gift)}<div><small>${CLAIM_TEXT.offer}</small><h2>${giftName(offer.gift)}</h2><p>${offerText(offer)}</p></div><form method="post" action="/claim/gift"><input type="hidden" name="gift" value="${offer.gift}"><button class="btn primary">Accept</button><button class="btn" name="decline" value="1">Decline</button></form></section>`;
@@ -372,14 +385,15 @@ ${row(terms.mail, terms.mailNote, toggle("mail", terms.mail, true))}</fieldset>
 }
 
 /** What only the owner can do. */
-function manage({ weekly, creator, offers }: NonNullable<Account["user"]>, user: UserDetail, params: URLSearchParams) {
+function manage({ login, weekly, creator, offers, gift_mail, ask_email }: NonNullable<Account["user"]>, user: UserDetail, params: URLSearchParams) {
 	const badges = arrangedBadges(user);
 	const { yearlyBorder, yearlyStyle, yearlyTitle } = userView(user);
 	const { error, notice } = manageView(params, creator);
-	return html`<div class="manage">${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}
+	return html`<div class="manage">${error && html`<p class="error" role="alert">${error}</p>`}${notice && html`<p class="notice" role="status">${notice}</p>`}${ask_email && askForEmail(login)}
 ${ownTab(params, creator) === "give" ? giveAway() : html`${offers.map(offered)}
 <section class="card tile"><header><span class="border-preview ${yearlyBorder ? "ring yearly-winner" : "default-border"}"${yearlyBorder ? html` data-year="${yearlyBorder}" data-style="${yearlyStyle}"` : ""} aria-hidden="true">${avatar(user.avatar_url, 48, { eager: true })}</span><div><h2>Profile border</h2><small>${yearlyBorder ? yearlyTitle : CLAIM_TEXT.defaultBorder}</small></div></header><p>${CLAIM_TEXT.border}</p><button type="button" class="btn outline" aria-haspopup="dialog">${CLAIM_TEXT.editBorder}</button></section>
 <section class="card tile"><header><i class="part">${icon("envelope")}</i><div><h2>Your rank by email</h2><small${weekly ? raw(' class="on"') : ""}>${weekly ? CLAIM_TEXT.weeklyState.on : CLAIM_TEXT.weeklyState.off}</small></div></header><p>${weekly ? CLAIM_TEXT.weeklyOn : CLAIM_TEXT.weekly}</p>${weekly ? html`<form method="post" action="/claim/stop-weekly"><button class="btn outline">Turn off</button></form>` : html`<form method="post" action="/claim/weekly"><input type="email" name="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" aria-label="Email address"><button class="btn outline">Get it</button></form>`}</section>
+${!ask_email && giftMail(login, gift_mail)}
 ${badges.length > 0 && arrange("badges", "badge", "Achievements", CLAIM_TEXT.badges, badges.map(({ badge, shown }) => ({ ...badge, shown })), user.badge_choice !== null)}
 ${arrange("sections", "section", "Cards on your profile", CLAIM_TEXT.sections, sectionsOf(user), user.sections !== null)}
 <section class="card danger-zone"><div><h2>Leave the leaderboard</h2><p>${CLAIM_TEXT.leave}</p></div><form method="post" action="/claim/remove"><label><input type="checkbox" required> I want to leave</label><button class="btn danger">Remove me</button></form></section>`}</div>`;
@@ -475,7 +489,7 @@ ${user.bio && html`<p class="bio">${user.bio}</p>`}
 <div class="standing">${text.countryPlace && html`<a class="country-place" aria-label="${text.countryRank}" href="${listPath({ country: user.country })}"><b>${text.countryPlace.rank}</b><span>${text.countryPlace.of}</span><span class="flag" aria-hidden="true">${flagOf(user.country!)}</span></a>`}<div class="active-days"><p><span>Active days</span><b>${text.activeDays}</b></p><progress value="${active}" max="${user.days.counts.length || 1}" aria-label="Active days"></progress></div></div>
 <ul class="facts">${user.company && html`<li>${icon("company")}${user.company}</li>`}${text.location && html`<li>${icon("pin")}${text.location}</li>`}<li>${icon("joined")}<span>Joined <time datetime="${user.joined_at}">${text.joined}</time></span></li></ul>
 <div class="own"><a class="btn outline generate" href="${readmePath(user.login)}">${icon("repos")}${README_BUTTON}</a>${!profileOwner && html`<p class="mine">Is this you? <a href="${claimPath(user.login)}" rel="nofollow">${user.claimed ? CLAIM_TEXT.manage : CLAIM_TEXT.claim}</a></p>`}</div></section>
-<div class="work">${profileOwner && html`<div class="views"><nav aria-label="Your profile">${(["overview", "manage", ...(user.role === "creator" ? ["give" as const] : [])] as const).map((tab) => html`<a href="${tabPath(user.login, tab)}"${tab === at ? raw(' aria-current="page"') : ""}>${CLAIM_TEXT.tabs[tab]}</a>`)}</nav><form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form></div>`}${account?.user ? manage(account.user, user, params) : html`<div class="sections">${sectionsOf(user).filter(({ shown }) => shown).map(({ id }) => cards[id])}</div>
+<div class="work">${profileOwner && html`<div class="views"><nav aria-label="Your profile">${(["overview", "manage", ...(user.role === "creator" ? ["give" as const] : [])] as const).map((tab) => html`<a href="${tabPath(user.login, tab)}"${tab === at ? raw(' aria-current="page"') : ""}>${CLAIM_TEXT.tabs[tab]}</a>`)}</nav><form method="post" action="/claim/sign-out"><button class="btn">Sign out</button></form></div>`}${account?.user ? manage(account.user, user, params) : html`${user.ask_email && html`<div class="manage">${askForEmail(user.login)}</div>`}<div class="sections">${sectionsOf(user).filter(({ shown }) => shown).map(({ id }) => cards[id])}</div>
 <p class="updated">Updated <time datetime="${new Date(user.refreshed_at).toISOString()}">${day(user.refreshed_at)}</time></p>`}</div></div>`,
 	};
 }

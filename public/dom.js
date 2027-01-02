@@ -1,4 +1,4 @@
-import { avatarUrl, claimedBy, flagOf, ICONS, levelText, listPath, medalOf, number, PERIODS, ROLES } from "./shared.js";
+import { avatarUrl, CLAIM_TEXT, claimedBy, flagOf, ICONS, levelText, listPath, medalOf, number, PERIODS, PRIVACY_PAGE, ROLES } from "./shared.js";
 
 /**
  * @import { Role } from "../src/api"
@@ -125,6 +125,9 @@ export const icon = (name) =>
 
 /** A form that src/index.ts answers. @param {string} action @param {(Child | Child[])[]} children */
 export const form = (action, ...children) => h("form", { method: "post", action: `/claim/${action}` }, ...children);
+
+/** A text with the link to the policy in it. @param {string[]} text */
+export const withPolicy = ([before, after]) => [before, h("a", { href: PRIVACY_PAGE.path }, CLAIM_TEXT.policy), after];
 
 /** Marks the people who build this project. Nothing for everyone else. @param {Role | null} role */
 export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, ROLES[role][0]);

@@ -7,7 +7,7 @@ import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, GIVE_LIMIT, HOME, isGif
 import type { Account, MailProblem, UserDetail } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
-import { accountOf, answerGift, claimOf, comeBack, devSignIn, finishSignIn, forgetEnded, giveAway, leave, linkEmail, ownsClaimedProfile, resetChoice, SESSION_DAYS, sessionOf, setBadges, setProfileBorder, setSections, signOut, startSignIn, takeAway, takeFromAll, unlinkEmail } from "./claims";
+import { accountOf, answerGift, answerGiftMail, asksForEmail, claimOf, comeBack, devSignIn, finishSignIn, forgetEnded, giveAway, leave, linkEmail, ownsClaimedProfile, resetChoice, SESSION_DAYS, sessionOf, setBadges, setProfileBorder, setSections, signOut, startSignIn, takeAway, takeFromAll, unlinkEmail } from "./claims";
 import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
@@ -57,7 +57,7 @@ app.get("/api/users/:login", async (c) => {
 	const login = c.req.param("login");
 	const [user, session] = await Promise.all([getUser(c.env.DB, login), signedIn(c)]);
 	if (!user) return c.json({ error: "This user isn't on the leaderboard." }, 404);
-	if (ownsClaimedProfile(session, login)) return c.json({ ...user, profile_owner: true }, 200, { "Cache-Control": "private, no-store" });
+	if (ownsClaimedProfile(session, login)) return c.json({ ...user, profile_owner: true, ask_email: asksForEmail(c.env, session!) }, 200, { "Cache-Control": "private, no-store" });
 	return c.json(user);
 });
 
@@ -118,7 +118,8 @@ app.on("GET", ["/users/:login", "/users/:login/"], async (c) => {
 	const page = async (user: UserDetail | null, owner: boolean, account: Account | null = null) => send(c.env.ASSETS, c.req.url, await userPage(user, login, segment, owner, account, url.searchParams));
 	if (!asksToClaim(url.searchParams)) {
 		const [user, session] = await Promise.all([getUser(c.env.DB, login), signedIn(c)]);
-		return page(user, ownsClaimedProfile(session, login));
+		const owner = ownsClaimedProfile(session, login);
+		return page(user && owner ? { ...user, ask_email: asksForEmail(c.env, session!) } : user, owner);
 	}
 	const session = await signedIn(c);
 	if (ownsClaimedProfile(session, login)) {
@@ -194,7 +195,7 @@ app.post("/unsubscribe", bodyLimit({ maxSize: 2048 }), async (c) => {
 	await unsubscribe(c.env.DB, c.req.query("token") ?? "");
 	// Mail programs send this, and mustn't be redirected (RFC 8058).
 	const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
-	return body["List-Unsubscribe"] ? c.text("Unsubscribed.") : c.redirect("/unsubscribe?done", 303);
+	return body["List-Unsubscribe"] ? c.text("Unsubscribed.") : c.redirect(`/unsubscribe?done${c.req.query("gifts") === undefined ? "" : "&gifts"}`, 303);
 });
 
 // Where the forms below lead back to. Who has claimed their profile manages it there, and what became of the form goes along.
@@ -206,6 +207,8 @@ app.get("/claim", async (c) => {
 });
 // On localhost, DEV_LOGIN stands in for GitHub. See devSignIn.
 app.on("GET", ["/login", "/login/", "/auth/github"], async (c, next) => {
+	// Only GitHub knows the email address.
+	if (c.req.query("accept") !== undefined) return next();
 	const dev = await devSignIn(c.env, new URL(c.req.url).hostname);
 	if (!dev) return next();
 	setCookie(c, "session", dev.token, { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
@@ -215,21 +218,26 @@ app.on("GET", ["/login", "/login/"], (c) => c.redirect("/auth/github", 302));
 app.get("/auth/github", async (c) => {
 	// Whose profile they came from, and go back to.
 	const login = parseLogin(c.req.query("login"));
-	const start = await startSignIn(c.env, originOf(c.req.url), login, Boolean(await signedIn(c)));
+	const session = await signedIn(c);
+	// They accept it with a button of ours. A link on another site mustn't do that for them.
+	const accept = c.req.query("accept") !== undefined && ["same-origin", undefined].includes(c.req.header("Sec-Fetch-Site"));
+	const start = await startSignIn(c.env, originOf(c.req.url), login, session !== null && session.login.toLowerCase() !== login?.toLowerCase(), accept);
 	if (!start) return c.redirect(claimPath(login ?? undefined, "off"), 303);
 	setCookie(c, "signin", start.cookie, { ...COOKIE, maxAge: 600 });
 	return c.redirect(start.url, 302);
 });
 app.get("/auth/github/callback", async (c) => {
-	const [state, verifier, login] = (getCookie(c, "signin", "host") ?? "").split(".");
+	const [state, verifier, from, accepted] = (getCookie(c, "signin", "host") ?? "").split(".");
+	const login = from || undefined;
 	deleteCookie(c, "signin", COOKIE);
 	const code = c.req.query("code");
 	// Without the cookie, someone else may have started this, to sign the visitor in as them.
 	if (!code || !state || !verifier || c.req.query("state") !== state) return c.redirect(claimPath(login, "signin"), 303);
 	try {
-		const signIn = await finishSignIn(c.env, originOf(c.req.url), code, verifier, !banned(c));
+		const signIn = await finishSignIn(c.env, originOf(c.req.url), code, verifier, !banned(c), Boolean(accepted));
 		setCookie(c, "session", signIn.token, { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
 		if (signIn.banned) return c.redirect(claimPath(login, "country"), 303);
+		if (accepted) return c.redirect(signIn.email ? `${claimPath(login)}${login ? "&" : "?"}mail=on` : claimPath(login, "noemail"), 303);
 	} catch (error) {
 		console.error(JSON.stringify({ message: "sign-in failed", error: String(error) }));
 		return c.redirect(claimPath(login, "signin"), 303);
@@ -242,7 +250,7 @@ app.get("/auth/github/callback", async (c) => {
 app.use("/claim/*", csrf(), bodyLimit({ maxSize: 8192 }));
 app.post("/claim/email/confirm", async (c) => c.redirect((await confirmLink(c.env.DB, c.req.query("token") ?? "")) ? "/claim/email?done" : "/claim/email", 303));
 /** Where the forms on someone's own profile go. They only take what is sent, so who opens or reloads that address goes to the tab with the form. */
-const CLAIM_FORM = /^\/claim\/(remove|add|weekly|stop-weekly|give|gift|border|badges|sections|sign-out)$/;
+const CLAIM_FORM = /^\/claim\/(remove|add|weekly|stop-weekly|stop-gift-mail|give|gift|border|badges|sections|sign-out)$/;
 const formTab = (path: string) => (path === "/claim/give" ? "/claim?tab=give" : "/claim?tab=manage");
 
 /** What the creator filled in to give something, or the key in CLAIM_PROBLEMS of what is wrong with it. */
@@ -345,6 +353,9 @@ app.post("/claim/:action", async (c) => {
 		case "stop-weekly":
 			await unlinkEmail(DB, session);
 			return c.redirect("/claim", 303);
+		case "stop-gift-mail":
+			await answerGiftMail(DB, session.github_id, null);
+			return c.redirect("/claim?mail=off", 303);
 		case "sign-out":
 			await signOut(DB, session);
 			deleteCookie(c, "session", COOKIE);

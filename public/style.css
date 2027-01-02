@@ -372,6 +372,7 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .face .claimed { position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; filter: drop-shadow(0 0 2px var(--bg)) drop-shadow(0 0 2px var(--bg)); }
 .claim h1 { max-width: 100%; margin-top: 4px; font-size: clamp(30px, 5vw, 42px); line-height: 1.12; letter-spacing: -0.02em; }
 .claim .subtitle { margin-top: 12px; font-size: 15px; line-height: 23px; }
+.claim .note { max-width: 520px; line-height: 20px; }
 .claim .notice { max-width: 520px; margin-top: 18px; padding: 12px 18px; border-radius: 16px; background: rgb(85 207 255 / 0.12); color: var(--body); }
 .claim .error { min-height: 0; }
 .claim > :is(.btn, .actions) { margin-top: 24px; }
@@ -541,11 +542,18 @@ h1 + .claimed { width: 18px; height: 18px; }
 .term > :is(input, select) { flex: 0 0 240px; width: 240px; }
 .term > [name="reason"] { flex-basis: 320px; }
 /* What waits to be accepted. */
-.manage .offer { display: flex; align-items: center; gap: 14px; box-shadow: inset 0 0 0 1px var(--accent); }
+.manage .offer { display: flex; align-items: center; gap: 14px; }
+.manage .offer:not(.answered) { box-shadow: inset 0 0 0 1px var(--accent); }
 .offer > div { flex: 1; min-width: 0; }
 .offer small { color: var(--accent); font-size: 12px; line-height: 16px; }
 .offer p { overflow-wrap: anywhere; }
 .offer .btn { min-height: max(40px, var(--target)); }
+.consent > .icon { flex: none; width: 24px; height: 24px; color: var(--accent); }
+.consent p { max-width: 62ch; }
+.consent p a { color: var(--body); text-decoration: underline; text-underline-offset: 3px; }
+.consent form { flex: none; }
+.answered small { display: block; overflow-wrap: anywhere; }
+.manage:has(+ .sections) { margin-bottom: 16px; }
 .offer > .border-preview { box-sizing: border-box; flex: none; width: 32px; height: 32px; margin: 0; box-shadow: none; animation: none; mask: radial-gradient(circle, transparent 11px, #000 11.5px); }
 .give fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .give .years { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }

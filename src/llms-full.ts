@@ -62,13 +62,14 @@ Medals come in gold, silver and bronze. The id is the one in the API and in the 
 
 Address: \`${origin}/claim\`, or the link on a profile, \`${origin}/users/{username}?claim\`
 
-Signing in with GitHub shows that a profile is yours. It asks GitHub for no access to code or email. If the account isn't on the leaderboard yet, signing in adds it. The owner then has a Manage tab on the profile (\`?tab=manage\`, next to \`?tab=overview\`) to:
+Signing in with GitHub shows that a profile is yours. It asks GitHub for no access to code. People can accept the privacy policy and share their email address, or sign in without it. If the account isn't on the leaderboard yet, signing in adds it. The owner then has a Manage tab on the profile (\`?tab=manage\`, next to \`?tab=overview\`) to:
 
 - **Choose a border** for the photo: the default, always the newest one they have, or that of a year. Ending a year first in the country earns the border of that year, and everyone who claimed before ${day(CLAIM_BORDER.before)} (UTC) has the one of ${CLAIM_BORDER.year}. The creator of the site can also give someone the border of any year.
 - **Accept or decline a gift** from the creator of the site, if it has to be accepted. Nobody else sees it before that. A badge or border that was given can have a reason, and a last day after which it goes away.
 - **Show, hide and order achievements**, on the profile and on the README cards. New ones come last. The card of a single hidden achievement keeps working.
 - **Show, hide and order the cards** of the profile. At least one stays on.
-- **Get their own rank by email** every Monday, next to the top 10, and an email when they are given a badge or border.
+- **Get their own rank by email** every Monday, next to the top 10.
+- **Turn emails about gifts on or off.** They tell them about a badge or border they were given, at the email address of their GitHub account.
 - **Leave the leaderboard.** This deletes the profile and its rank history. Nobody can add them again, except they themselves by signing in.
 
 A sign-in lasts 7 days, or until signing out.
