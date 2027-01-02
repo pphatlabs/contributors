@@ -5,7 +5,7 @@ import { confirmMail, giftMail, linkMail, weeklyMail, welcomeMail, type Mail, ty
 import { standingOf } from "./users";
 
 /** The domain has to be verified in Resend. */
-const FROM = "TopContributor <weekly@topcontributor.dev>";
+const FROM = "TopContributor <info@topcontributor.dev>";
 
 /**
  * Resend's free plan sends 100 emails per UTC day and 3,000 a month. The two kinds share them, so that a rush of
