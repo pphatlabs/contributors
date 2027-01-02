@@ -1,6 +1,8 @@
 import { html, raw } from "hono/html";
 import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, earnedBadges, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, LANGUAGE_NEON, LANGUAGE_RINGS, LANGUAGES, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
+import { clip, COLORS, cutBox, FONT, GAP, MONO, PIXEL_FONT, pixelFit, pixelPath, pixelText, SERIF, THEMES, type Theme, topLanguages } from "./draw";
+import { styledLanguages } from "./languages";
 import { getUser } from "./users";
 
 /**
@@ -12,21 +14,7 @@ export const WIDTH = 860;
 export const HEIGHT = 368;
 const PAD = 28;
 const WEEKS = 30;
-const FONT = `-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif`;
 
-const THEMES = {
-	dark: {
-		bg: "#121212", glow: "#1b4a78", glow2: "#135a63", line: "rgb(255 255 255 / 0.1)", tile: "rgb(255 255 255 / 0.04)",
-		text: "#ffffff", body: "#ededed", muted: "#a0a0a0", accent: "#55cfff",
-		levels: ["rgb(255 255 255 / 0.06)", "rgb(14 92 196 / 0.6)", "rgb(29 146 240 / 0.8)", "#55cfff", "#a6ecff"],
-	},
-	light: {
-		bg: "#ffffff", glow: "#cfe9fb", glow2: "#d8f1ef", line: "rgb(0 0 0 / 0.1)", tile: "rgb(0 0 0 / 0.025)",
-		text: "#0d0d0d", body: "#26272b", muted: "#686c74", accent: "#0a78bd",
-		levels: ["#eef0f3", "#c3e9fb", "#79caf1", "#2c9be0", "#0b62b5"],
-	},
-};
-export type Theme = keyof typeof THEMES;
 export const isTheme = (value: string): value is Theme => value in THEMES;
 
 /** As in public/style.css. */
@@ -55,7 +43,6 @@ const ICONS: Record<string, string> = {
 };
 const hexagon = (x: number, y: number, w: number, h: number) =>
 	`${x + w / 2},${y} ${x + w},${y + h / 4} ${x + w},${y + (3 * h) / 4} ${x + w / 2},${y + h} ${x},${y + (3 * h) / 4} ${x},${y + h / 4}`;
-const clip = (text: string, most: number) => ([...text].length > most ? `${[...text].slice(0, most - 1).join("")}…` : text);
 
 /** The crown of the top 3, on a photo with its ring around it, as on the profile (see .ring in public/style.css). */
 function crownOn(x: number, y: number, radius: number, metal: string) {
@@ -181,7 +168,6 @@ export async function readmeCard(db: D1Database, login: string, theme: Theme): P
 }
 
 /** What the cards for people to place themselves are drawn on, lit in their color from the left. The gap below is part of the picture. */
-const GAP = 8;
 async function smallFrame(size: { width: number; height: number }, t: (typeof THEMES)[Theme], [metal, deep, pale]: [string, string, string], label: string, inside: unknown): Promise<string> {
 	const { width } = size;
 	const height = size.height - GAP;
@@ -237,17 +223,6 @@ const faceOf = (name: string, photo: string | null, crown: string | undefined, x
 			: html`<circle cx="${x}" cy="${y}" r="${r}" fill="${t.tile}"/><text x="${x}" y="${y + 12}" text-anchor="middle" font-size="34" font-weight="600" fill="${t.body}">${[...name][0]?.toUpperCase() ?? "?"}</text>`
 	}${crown && crownOn(x, y, r + 4.5, crown)}`;
 
-/** GitHub's colors for the most common languages. Others get the accent. */
-const COLORS: Record<string, string> = {
-	JavaScript: "#f1e05a", TypeScript: "#3178c6", Python: "#3572a5", Java: "#b07219", Kotlin: "#a97bff", Go: "#00add8", Rust: "#dea584", PHP: "#4f5d95",
-	Ruby: "#701516", C: "#555555", "C++": "#f34b7d", "C#": "#178600", Swift: "#f05138", Dart: "#00b4ab", Shell: "#89e051", HTML: "#e34c26", CSS: "#663399",
-	Vue: "#41b883", Svelte: "#ff3e00", Lua: "#000080", "Jupyter Notebook": "#da5b0b", "Objective-C": "#438eff", Scala: "#c22d40", Elixir: "#6e4a7e",
-	R: "#198ce7", Haskell: "#5e5086", Perl: "#0298c3", Clojure: "#db5855", OCaml: "#ef7a08", Julia: "#a270ba", Zig: "#ec915c", Nix: "#7e7eff", Astro: "#ff5a03",
-	SCSS: "#c6538c", Blade: "#f7523f", Dockerfile: "#384d54", Makefile: "#427819", "Vim Script": "#199f4b", TeX: "#3d6117", HCL: "#844fba", Solidity: "#aa6746",
-};
-/** For languages without a color here, so that those next to each other differ. */
-const SPARE = ["#55a5ff", "#b69cff", "#f0a873", "#ff8fb1", "#5fd0b5"];
-
 /** Squares for `count` things, as large as fit in the room and at most 40 pixels, in columns from the left like the calendar. */
 function squaresIn(count: number, width: number, height: number) {
 	const gapOf = (size: number) => (size > 16 ? 5 : 3);
@@ -261,25 +236,10 @@ function squaresIn(count: number, width: number, height: number) {
 	return { size, spots: Array.from({ length: count }, (_, i) => [Math.floor(i / rows) * step, top + (i % rows) * step] as const) };
 }
 
-/** For each style of the card: five languages at most, where the last has the rest, and what to say if there are none. */
-function topLanguages(user: UserDetail, t: (typeof THEMES)[Theme]) {
-	const most = 5;
-	const all = user.languages.reduce((sum, { repos }) => sum + repos, 0);
-	const named = user.languages.slice(0, user.languages.length > most ? most - 1 : most);
-	const rest = all - named.reduce((sum, { repos }) => sum + repos, 0);
-	const list = [
-		...named.map(({ name, repos }, i) => ({ name, repos, color: COLORS[name] ?? SPARE[i]! })),
-		...(rest ? [{ name: "Other", repos: rest, color: t.muted }] : []),
-	].map((one) => ({ ...one, share: `${Math.round((one.repos / all) * 100)}%` }));
-	const none = user.repos > 0 ? "Languages will show here soon" : "No public repositories yet";
-	const label = `Top languages of @${user.login}: ${list.length ? list.map(({ name, share }) => `${name} ${share}`).join(", ") : none}`;
-	return { all, list, none, label };
-}
-
 /** The same as rings around each other, the top language outside, each as long as its share. */
 function languageRings(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
-	const { all, list, none, label } = topLanguages(user, t);
+	const { all, list, none, label } = topLanguages(user, theme);
 	const [x, y, outer, inner, gap] = [104, 102, 84, 18, 4];
 	// Fewer rings are wider, up to a point.
 	const wide = Math.min(20, (outer - inner) / Math.max(1, list.length) - gap);
@@ -309,7 +269,7 @@ async function languageNeon(user: UserDetail): Promise<string> {
 	const [cyan, pink, violet, lime, amber, bg] = ["#2ff3ff", "#ff3fd8", "#a56bff", "#5dffb4", "#ffc24b", "#0a0716"];
 	const { width } = TALL_CARD;
 	const height = TALL_CARD.height - GAP;
-	const { all, list, none, label } = topLanguages(user, t);
+	const { all, list, none, label } = topLanguages(user, "dark");
 	const [left, right] = [26, width - 26];
 	const first = list[0];
 
@@ -340,7 +300,7 @@ async function languageNeon(user: UserDetail): Promise<string> {
 function languagesCard(user: UserDetail, theme: Theme): Promise<string> {
 	const t = THEMES[theme];
 	const [left, right] = [20, TALL_CARD.width - 20];
-	const { all, list, none, label } = topLanguages(user, t);
+	const { all, list, none, label } = topLanguages(user, theme);
 	const [first, ...others] = list;
 	const head = (text: string) => html`<text x="${left}" y="31" font-size="13" fill="${t.muted}">${text}</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${clip(user.login, 18)}</text>`;
 	if (!first) return smallFrame(TALL_CARD, t, [t.accent, t.accent, t.accent], label, html`${head("Top languages")}<text x="${TALL_CARD.width / 2}" y="118" font-size="13.5" text-anchor="middle" fill="${t.muted}">${none}</text>`);
@@ -469,11 +429,6 @@ async function neonCard(user: UserDetail): Promise<string> {
 	const label = `${name} on TopContributor: rank ${number(year.rank)} of ${number(user.tracked)}${place && user.country_rank ? `, #${number(user.country_rank)} in ${place}` : ""}, ${plural(year.count, "contribution")} in the past year, ${number(streak)}-day streak, ${plural(badges.length, "achievement")}`;
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } ${motion}`)}</style><defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5" result="far"/><feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="near"/><feMerge><feMergeNode in="far"/><feMergeNode in="near"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="tube" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${cyan}"/><stop offset="0.5" stop-color="${violet}"/><stop offset="1" stop-color="${pink}"/></linearGradient><linearGradient id="levels" gradientUnits="userSpaceOnUse" x1="0" y1="${low}" x2="0" y2="${high}"><stop stop-color="${cyan}"/><stop offset="0.55" stop-color="${violet}"/><stop offset="1" stop-color="${pink}"/></linearGradient><radialGradient id="haze" gradientUnits="userSpaceOnUse" cx="${middle}" cy="${face.y}" r="330"><stop stop-color="${violet}" stop-opacity="0.3"/><stop offset="1" stop-color="${violet}" stop-opacity="0"/></radialGradient><clipPath id="face"><circle cx="${middle}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="22" fill="${bg}"/><rect width="${width}" height="${height}" rx="22" fill="url(#haze)"/><rect x="11" y="11" width="${width - 22}" height="${height - 22}" rx="16" fill="none" stroke="url(#tube)" stroke-width="2.5" filter="url(#glow)"/>${tubes}${tiles}<circle cx="${middle}" cy="${face.y}" r="${face.r + 11}" fill="${bg}" stroke="url(#tube)" stroke-width="3" filter="url(#glow)"/>${faceOf(name, photo, crown, middle, face.y, face.r, t)}<g text-anchor="middle"><text class="flicker" x="${middle}" y="180" font-size="24" font-weight="700" fill="${pink}" filter="url(#glow)">${clip(name, 22)}</text><text x="${middle}" y="180" font-size="24" font-weight="700" fill="#fff4fd">${clip(name, 22)}</text><text x="${middle}" y="202" font-size="13.5" fill="${cyan}">@${clip(user.login, 39)}</text></g>${columns}${lines}${medals}${count}<g transform="translate(${right - 118} 317)">${sign(ICONS.code!, 0, 0, 0.75, cyan)}<text x="24" y="14" font-size="13" font-weight="600" fill="${t.body}">TopContributor</text></g></svg>`);
 }
-
-const MONO = `ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace`;
-/** A box with its top right and bottom left corners cut off. */
-const cutBox = (x: number, y: number, w: number, h: number, cut: number) =>
-	`${x},${y} ${x + w - cut},${y} ${x + w},${y + cut} ${x + w},${y + h} ${x + cut},${y + h} ${x},${y + h - cut}`;
 
 /** The big card as an ID from a cyberpunk game: flat and sharp, black with yellow, or yellow with black in light mode. */
 async function cyberpunkCard(user: UserDetail, theme: Theme): Promise<string> {
@@ -622,7 +577,6 @@ async function tactileCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .mono text { font-family: ${MONO}; } ${motion}`)}</style><defs><linearGradient id="body" x1="0" y1="0" x2="0.4" y2="1"><stop stop-color="${c.top}"/><stop offset="1" stop-color="${c.low}"/></linearGradient><linearGradient id="cap" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="${c.lit}"/><stop offset="1" stop-color="${c.low}"/></linearGradient><linearGradient id="dish" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="${c.low}"/><stop offset="1" stop-color="${c.top}"/></linearGradient><linearGradient id="edge" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${c.shade}" stop-opacity="${c.dark}"/><stop offset="1" stop-color="${c.lit}"/></linearGradient><linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffffff" stop-opacity="${c.bright}"/><stop offset="1" stop-color="${c.shade}" stop-opacity="${c.dark}"/></linearGradient><filter id="up" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow in="SourceGraphic" dx="3" dy="5" stdDeviation="4" flood-color="${c.shade}" flood-opacity="${c.dark}" result="low"/><feDropShadow in="SourceGraphic" dx="-2" dy="-2" stdDeviation="2.5" flood-color="#ffffff" flood-opacity="${c.bright}" result="high"/><feMerge><feMergeNode in="low"/><feMergeNode in="high"/></feMerge></filter><clipPath id="lcd"><rect x="${lcd.x}" y="${lcd.y}" width="${lcd.width}" height="${lcd.height}" rx="10"/></clipPath><clipPath id="face"><circle cx="${face.x}" cy="${face.y}" r="${face.r}"/></clipPath></defs><rect width="${width}" height="${height}" rx="30" fill="url(#body)"/><rect x="1.5" y="1.5" width="${width - 3}" height="${height - 3}" rx="28.5" fill="none" stroke="url(#rim)" stroke-width="3"/>${person}${screen}${dials}${slots}<g filter="url(#up)">${caps}</g>${grips}${keys}<g transform="translate(${right - 118} 306)">${sign(ICONS.code!, 0, 0, 0.75, orange)}<text x="24" y="14" font-size="13" font-weight="600" fill="${c.text}">TopContributor</text></g></svg>`);
 }
 
-const SERIF = `Georgia, "Times New Roman", "Noto Serif", serif`;
 const HAND = `"Segoe Print", "Bradley Hand", "Marker Felt", "Comic Sans MS", cursive`;
 
 /** The big card as things on a desk: a photo, a name plate, a note, a gauge and a counter. The light comes from above. */
@@ -1477,8 +1431,6 @@ async function radarCard(user: UserDetail, theme: Theme): Promise<string> {
 	return String(await html`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${label}"><title>${label}</title><style>${raw(`text { font-family: ${FONT}; } .mono { font-family: ${MONO}; } .over text { paint-order: stroke; stroke: ${c.bg[0]}; stroke-width: 4px; stroke-linejoin: round; } ${motion}`)}</style><defs><radialGradient id="space" cx="0.5" cy="0.5" r="0.7"><stop stop-color="${c.bg[0]}"/><stop offset="1" stop-color="${c.bg[1]}"/></radialGradient><linearGradient id="sweep" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${c.line}" stop-opacity="0"/><stop offset="1" stop-color="${c.line}" stop-opacity="0.45"/></linearGradient><pattern id="grid" width="43" height="43" patternUnits="userSpaceOnUse"><path d="M43 0H0V43" fill="none" stroke="${c.line}" stroke-opacity="${c.grid}"/></pattern><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="face"><circle cx="${cx}" cy="${cy}" r="48"/></clipPath><clipPath id="card"><rect width="${width}" height="${height}" rx="14"/></clipPath></defs><g clip-path="url(#card)"><rect width="${width}" height="${height}" fill="url(#space)"/><rect width="${width}" height="${height}" fill="url(#grid)"/>${stars}${bracket(12, 12, width - 24, height - 24, 22, 0.6)}<g ${dark && raw(`filter="url(#glow)"`)}>${rings}${beams}</g>${moving}${core}${points}${who}${standing}${activity}${medals}${brand}</g></svg>`);
 }
 
-/** Letters of 5 × 7 pixels: a digit in base 32 for each row, as a card can't bring a font. */
-const PIXEL_FONT: Record<string, string> = { "0": "ehjlphe", "1": "4c4444e", "2": "eh1248v", "3": "v2421he", "4": "26aiv22", "5": "vgu11he", "6": "68guhhe", "7": "v124888", "8": "ehhehhe", "9": "ehhf12c", "A": "ehhvhhh", "B": "uhhuhhu", "C": "ehggghe", "D": "uhhhhhu", "E": "vgguggv", "F": "vgguggg", "G": "ehgnhhf", "H": "hhhvhhh", "I": "e44444e", "J": "72222ic", "K": "hikokih", "L": "ggggggv", "M": "hrllhhh", "N": "hhpljhh", "O": "ehhhhhe", "P": "uhhuggg", "Q": "ehhhlid", "R": "uhhukih", "S": "fgge11u", "T": "v444444", "U": "hhhhhhe", "V": "hhhhha4", "W": "hhhllla", "X": "hha4ahh", "Y": "hhha444", "Z": "v1248gv", "#": "aavavaa", ",": "0000c48", ".": "00000cc", "-": "000v000", "_": "000000v", "'": "c480000", "…": "000000l", "&": "cik8lid", "(": "2488842", ")": "8422248", "!": "4444404", "/": "01248g0", "|": "4444444" };
 /** Small pictures, a character for each pixel: # is their color, o its shade, w a highlight. */
 const SPRITES: Record<string, string[]> = {
 	heart: [".##...##.", "#w##.####", "#w#######", "########o", ".######o.", "..####o..", "...##o...", "....o...."],
@@ -1493,29 +1445,8 @@ const SPRITES: Record<string, string[]> = {
 /** The one who stands on the best month: h hair, s skin, e eyes, b shirt, t trousers. */
 const HERO = [".hhhh.", "hhhhhh", "hseses", ".ssss.", "bbbbbb", "sbbbbs", ".tttt.", ".t..t."];
 
-/** Rows of pixels as one path, with those beside each other in one piece. */
-function pixelPath(rows: string[], on: string, x: number, y: number, size: number): string {
-	return rows.flatMap((row, line) => {
-		const parts: string[] = [];
-		for (let from = 0; from < row.length; from++) {
-			if (row[from] !== on) continue;
-			let to = from;
-			while (row[to] === on) to++;
-			parts.push(`M${x + from * size} ${y + line * size}h${(to - from) * size}v${size}h-${(to - from) * size}z`);
-			from = to;
-		}
-		return parts;
-	}).join("");
-}
 const pixelSprite = (rows: string[], colors: Record<string, string>, x: number, y: number, size: number) =>
 	html`${Object.entries(colors).map(([on, color]) => html`<path d="${pixelPath(rows, on, x, y, size)}" fill="${color}"/>`)}`;
-/** Text in the pixel font. All its letters have to be in it. */
-const pixelText = (text: string, x: number, y: number, size: number, color: string) => {
-	const rows = Array.from({ length: 7 }, (_, line) => [...text].map((letter) => `${parseInt(PIXEL_FONT[letter]?.[line] ?? "0", 32).toString(2).padStart(5, "0")}0`).join(""));
-	return html`<path d="${pixelPath(rows, "1", x, y, size)}" fill="${color}"/>`;
-};
-/** The largest whole pixels with which `text` fits in `room`. */
-const pixelFit = (text: string, room: number, most: number) => Math.max(1, Math.min(most, Math.floor(room / ([...text].length * 6 - 1))));
 
 /** The big card as the screen of an old game: a portrait, a dialog, the numbers above, and a world with a hill for each month. */
 async function pixelCard(user: UserDetail, theme: Theme): Promise<string> {
@@ -2007,6 +1938,8 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === LANGUAGES) return languagesCard(user, theme);
 	if (user && id === LANGUAGE_RINGS) return languageRings(user, theme);
 	if (user && id === LANGUAGE_NEON) return languageNeon(user);
+	const styled = user && styledLanguages(user, id, theme);
+	if (styled) return styled;
 	if (user && id === ACTIVITY.id) return activityCard(user, theme);
 	if (user && id === PROJECTS.id) return projectsCard(user, theme);
 	if (user && id === NEON.id) return neonCard(user);

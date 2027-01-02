@@ -95,7 +95,7 @@ Ids of the big cards:
 
 ${PROFILE_CARDS.slice(1).map(({ id, name, note }) => `- \`${id}\`: ${name}. ${note}.`).join("\n")}
 
-Ids of the numbers: ${code([ALL_PERIODS, ...LANGUAGE_CARDS.map(({ id }) => id), "rank", "place", "year", "total", "current-streak"])}. \`${ALL_PERIODS}\` has every period, \`${LANGUAGES}\` has the main languages of the person's own public repositories, \`${LANGUAGE_RINGS}\` shows them as rings and \`${LANGUAGE_NEON}\` in neon, always dark, and \`place\` is the rank in the country. The ids of the achievements are in the table above, and only those the person has earned show something.
+Ids of the numbers: ${code([ALL_PERIODS, ...LANGUAGE_CARDS.map(({ id }) => id), "rank", "place", "year", "total", "current-streak"])}. \`${ALL_PERIODS}\` has every period, \`${LANGUAGES}\` has the main languages of the person's own public repositories, \`${LANGUAGE_RINGS}\` shows them as rings and \`${LANGUAGE_NEON}\` in neon, always dark, ${LANGUAGE_CARDS.some(({ style }) => style) ? "the other `language-` ones show them in the style of the big card of that name, " : ""}and \`place\` is the rank in the country. The ids of the achievements are in the table above, and only those the person has earned show something.
 
 To follow the reader's light or dark mode on GitHub:
 

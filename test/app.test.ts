@@ -1,7 +1,7 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { BANNED, FAQ, PRIVACY, PROFILE_CARDS, README_TEMPLATES, SECTIONS } from "../public/shared.js";
+import { BANNED, FAQ, LANGUAGE_CARDS, PRIVACY, PROFILE_CARDS, README_TEMPLATES, SECTIONS } from "../public/shared.js";
 import { weeklyMail } from "../src/mail";
 import { forget } from "../src/board";
 import { forgetFeed } from "../src/feed";
@@ -2705,8 +2705,9 @@ describe("badges for READMEs", () => {
 		// On a tab of their own, in every style.
 		expect(studio).toMatch(/<small>20<\/small><\/summary><ul class="whole">/);
 		expect(studio).toContain("<b>Languages</b></span></button>");
-		expect(studio).toMatch(/<h2>Languages<\/h2><small>3<\/small><\/summary><ul class="whole"><li><img class="dark" src="\/users\/ann\/cards\/languages\.svg\?theme=dark" alt="" width="390" height="212" loading="lazy"><img class="light" [^>]*><b>Top languages<\/b><small>Go, Rust<\/small><\/li>/);
+		expect(studio).toMatch(/<h2>Languages<\/h2><small>\d+<\/small><\/summary><ul class="whole"><li><img class="dark" src="\/users\/ann\/cards\/languages\.svg\?theme=dark" alt="" width="390" height="212" loading="lazy"><img class="light" [^>]*><b>Top languages<\/b><small>Go, Rust<\/small><\/li>/);
 		expect(studio).toContain('src="/users/ann/cards/language-rings.svg?theme=light" alt="" width="390" height="212" loading="lazy"><b>Language rings</b>');
+		for (const { id, label } of LANGUAGE_CARDS) expect(studio).toMatch(new RegExp(`/cards/${id}\\.svg\\?theme=light"[^>]*><b>${label}</b>`));
 		// The same as rings, each as long as its share.
 		const rings = await (await send("/users/ann/cards/language-rings.svg")).text();
 		expect(rings).toContain("<title>Top languages of @ann: Go 75%, Rust 25%</title>");
@@ -2726,6 +2727,17 @@ describe("badges for READMEs", () => {
 		// Not among the stats as well.
 		expect(studio.match(/<b>Top languages<\/b>/g)).toHaveLength(1);
 		expect(await (await send("/users/cy/readme")).text()).not.toMatch(/Top languages|<h2>Languages/);
+
+		// Every style has the same numbers and size, whoever it is about.
+		for (const { id } of LANGUAGE_CARDS) {
+			for (const [login, title] of [["ann", "Go 75%, Rust 25%"], ["bob", "A 30%, B 20%, &lt;b&gt; 10%, C 10%, Other 30%"], ["cy", "Languages will show here soon"]]) {
+				const styled = await (await ask(`/users/${login}/cards/${id}.svg?theme=light`)).text();
+				expect(styled, id).toContain(`<title>Top languages of @${login}: ${title}</title>`);
+				expect(styled, id).toContain('width="390" height="212"');
+				expect(styled, id).not.toMatch(/NaN|undefined|Infinity|\bnull\b|>false|\[object/);
+				if (styled.includes("animation:")) expect(styled, id).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
+			}
+		}
 
 		// They follow what GitHub says.
 		accounts[0]!.extra = inLanguages(["Zig"]);
