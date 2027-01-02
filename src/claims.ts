@@ -1,8 +1,8 @@
-import { SECTIONS } from "../public/shared.js";
+import { GIVEN_BORDER, SECTIONS } from "../public/shared.js";
 import type { Account, Award, BadgeChoice, MailProblem } from "./api";
 import { forget } from "./board";
 import { askToLink, hex } from "./subscribers";
-import { addUser, Banned, CLAIM_BORDER, CREATOR, findUser, GIVEN_BORDER, Removed, standingOf } from "./users";
+import { addUser, Banned, CLAIM_BORDER, CREATOR, findUser, Removed, standingOf } from "./users";
 
 /** Claiming a profile: signing in with GitHub, and what people can then do with their own profile. */
 
@@ -223,7 +223,7 @@ export async function forgetSessions(db: D1Database, now: Date) {
 }
 
 /** Gives someone a badge, or the border of a year, or takes it away. Only for the creator of the site. False if nobody has that name. */
-export async function setAward(db: D1Database, session: Session, login: string, award: Award | `${typeof GIVEN_BORDER}${string}`, give: boolean) {
+export async function setAward(db: D1Database, session: Session, login: string, award: Award | `border-${string}`, give: boolean) {
 	if (session.github_id !== CREATOR) throw new Error("Only the creator gives badges and borders");
 	const user = await findUser(db, login);
 	if (!user) return false;

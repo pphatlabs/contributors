@@ -1586,21 +1586,21 @@ describe("claiming a profile", () => {
 		const page = async () => (await send("/users/bob")).text();
 		const { cookie: other } = await signIn({ id: 2, login: "bob" });
 		await env.DB.prepare("UPDATE claims SET claimed_at = ? WHERE github_id = 2").bind(Date.UTC(2027, 0, 1)).run();
-		await act("give-border", other, { username: "bob", year: "2025" });
+		await act("give", other, { username: "bob", gift: "border-2025" });
 		expect((await bob()).given_borders).toEqual([]);
-		expect(await (await send("/users/bob?tab=manage", { headers: { Cookie: other } })).text()).not.toContain("Give a border");
+		expect(await (await send("/users/bob?tab=manage", { headers: { Cookie: other } })).text()).not.toContain("Give away");
 
 		const creator = { id: 65520537, login: "maker" };
 		accounts.push(creator);
 		const { cookie } = await signIn(creator);
 		const manage = await (await send("/users/maker?tab=manage", { headers: { Cookie: cookie } })).text();
-		expect(manage).toContain("Give a border");
-		expect(manage).toContain('<option value="2008">2008</option>');
-		const give = async (fields: Record<string, string>) => (await act("give-border", cookie, fields)).headers.get("Location");
-		for (const year of ["2007", "9999", "default", ""]) expect(await give({ username: "bob", year })).toBe("/claim?problem=nobody");
-		expect(await give({ username: "nobody", year: "2025" })).toBe("/claim?problem=nobody");
-		expect(await give({ username: "@BOB", year: "2025" })).toBe("/claim?border-given");
-		expect(await give({ username: "bob", year: "2020" })).toBe("/claim?border-given");
+		expect(manage).toContain("Give away");
+		expect(manage).toContain('name="gift" value="border-2008"');
+		const give = async (fields: Record<string, string>) => (await act("give", cookie, fields)).headers.get("Location");
+		for (const gift of ["border-2007", "border-9999", "border-", "2025", "lover", ""]) expect(await give({ username: "bob", gift })).toBe("/claim?problem=nobody");
+		expect(await give({ username: "nobody", gift: "border-2025" })).toBe("/claim?problem=nobody");
+		expect(await give({ username: "@BOB", gift: "border-2025" })).toBe("/claim?border-given");
+		expect(await give({ username: "bob", gift: "border-2020" })).toBe("/claim?border-given");
 		expect(await bob()).toMatchObject({ given_borders: ["2020", "2025"], awards: [], border_year: null });
 		expect(await page()).toContain('data-year="2025" data-style="9" title="Given by TopContributor · 2025"');
 
@@ -1608,7 +1608,7 @@ describe("claiming a profile", () => {
 		expect(await page()).toContain('data-year="2020"');
 		expect((await act("border", other, { border_year: "2021" })).headers.get("Location")).toBe("/claim?problem=border");
 		// Without it, the newest one left shows.
-		expect(await give({ username: "bob", year: "2020", take: "1" })).toBe("/claim?border-taken");
+		expect(await give({ username: "bob", gift: "border-2020", take: "1" })).toBe("/claim?border-taken");
 		expect(await bob()).toMatchObject({ given_borders: ["2025"], border_year: null });
 		expect(await page()).toContain('data-year="2025"');
 	});
@@ -1808,30 +1808,30 @@ describe("claiming a profile", () => {
 		accounts.push(creator);
 		const awards = async () => (await get("/api/users/bob")).awards;
 		const { cookie: other } = await signIn(ann);
-		expect(await (await send("/claim", { headers: { Cookie: other } })).text()).not.toContain("Give a badge");
-		await act("award", other, { username: "bob", award: "sponsor" });
+		expect(await (await send("/claim", { headers: { Cookie: other } })).text()).not.toContain("Give away");
+		await act("give", other, { username: "bob", gift: "sponsor" });
 		expect(await awards()).toEqual([]);
 
 		const { cookie } = await signIn(creator);
 		const creatorPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
 		expect(creatorPage).toContain("<h1>maker</h1>");
-		expect(creatorPage).toContain("Give a badge");
-		expect(creatorPage).toContain('<section class="card creator-tools">');
-		expect(creatorPage).toContain('<button class="btn outline">Give</button>');
-		expect(creatorPage).not.toContain('<option value="project-contributor">');
-		expect((await act("award", cookie, { username: "@BOB", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
-		expect((await act("award", cookie, { username: "bob", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
+		expect(creatorPage).toContain("Give away");
+		expect(creatorPage).toContain('<section class="card give">');
+		expect(creatorPage).toContain('<button class="btn primary">Give</button>');
+		expect(creatorPage).not.toContain('value="project-contributor"');
+		expect((await act("give", cookie, { username: "@BOB", gift: "sponsor" })).headers.get("Location")).toBe("/claim?given");
+		expect((await act("give", cookie, { username: "bob", gift: "sponsor" })).headers.get("Location")).toBe("/claim?given");
 		expect(await awards()).toEqual(["sponsor"]);
 		const sponsorProfile = await (await send("/users/bob")).text();
 		expect(sponsorProfile).toContain("<b>Sponsor</b>");
 		expect(sponsorProfile).toContain('class="rose special-medal"');
-		for (const fields of [{ username: "bob", award: "king" }, { username: "nobody", award: "sponsor" }, {}]) expect((await act("award", cookie, fields as Record<string, string>)).headers.get("Location")).toBe("/claim?problem=nobody");
-		expect((await act("award", cookie, { username: "bob", award: "sponsor", take: "1" }, "https://evil.example")).status).toBe(403);
-		expect((await act("award", cookie, { username: "bob", award: "sponsor", take: "1" })).headers.get("Location")).toBe("/claim?taken");
+		for (const fields of [{ username: "bob", gift: "king" }, { username: "nobody", gift: "sponsor" }, {}]) expect((await act("give", cookie, fields as Record<string, string>)).headers.get("Location")).toBe("/claim?problem=nobody");
+		expect((await act("give", cookie, { username: "bob", gift: "sponsor", take: "1" }, "https://evil.example")).status).toBe(403);
+		expect((await act("give", cookie, { username: "bob", gift: "sponsor", take: "1" })).headers.get("Location")).toBe("/claim?taken");
 		expect(await awards()).toEqual([]);
 
 		// Gone with the profile.
-		await act("award", cookie, { username: "ann", award: "early" });
+		await act("give", cookie, { username: "ann", gift: "early" });
 		expect(await count("awards")).toBe(1);
 		await act("remove", other);
 		expect(await count("awards")).toBe(0);

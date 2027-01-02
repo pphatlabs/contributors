@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, shownText, readmePageView, SITE, siteIconPath, tabPath, userPath, userView, wonYear } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, GIVEN_BORDER, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, shownText, readmePageView, SITE, siteIconPath, tabPath, userPath, userView, wonYear } from "./shared.js";
 
 /**
  * @import { Account, UserDetail } from "../src/api"
@@ -173,8 +173,6 @@ function manage({ weekly, creator }, user, editBorder) {
   const badges = arrangedBadges(user);
   const { error, notice } = manageView(new URLSearchParams(location.search));
   const { yearlyBorder, yearlyStyle, yearlyTitle } = userView(user);
-  const who = () => h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" });
-  const giveOrTake = () => [h("button", { class: "btn outline" }, "Give"), h("button", { class: "btn danger", name: "take", value: "1" }, "Take away")];
   return h("div", { class: "manage" },
     error && h("p", { class: "error", role: "alert" }, error),
     notice && h("p", { class: "notice", role: "status" }, notice),
@@ -196,16 +194,77 @@ function manage({ weekly, creator }, user, editBorder) {
           h("button", { class: "btn outline" }, "Get it"))),
     badges.length > 0 && arrange("badges", "badge", "Achievements", CLAIM_TEXT.badges, badges.map(({ badge, shown }) => ({ ...badge, shown })), user.badge_choice !== null),
     arrange("sections", "section", "Cards on your profile", CLAIM_TEXT.sections, sectionsOf(user), user.sections !== null),
-    creator && h("section", { class: "card creator-tools" },
-      h("header", {}, h("h2", {}, "Creator tools"), h("span", { class: "chip" }, CLAIM_TEXT.creator)),
-      h("div", { class: "tools" },
-        h("div", {}, h("h3", {}, "Give a badge"), h("p", {}, CLAIM_TEXT.award),
-          form("award", who(), h("select", { name: "award", "aria-label": "Badge" }, Object.entries(AWARDS).map(([award, { name }]) => h("option", { value: award }, name))), giveOrTake())),
-        h("div", {}, h("h3", {}, "Give a border"), h("p", {}, CLAIM_TEXT.giveBorder),
-          form("give-border", who(), h("select", { name: "year", "aria-label": "Year of the border" }, borderYears().map((year) => h("option", { value: year }, year))), giveOrTake())))),
+    creator && giveAway(),
     h("section", { class: "card danger-zone" },
       h("div", {}, h("h2", {}, "Leave the leaderboard"), h("p", {}, CLAIM_TEXT.leave)),
       form("remove", h("label", {}, h("input", { type: "checkbox", required: true }), " I want to leave"), h("button", { class: "btn danger" }, "Remove me"))));
+}
+
+/** What the creator of the site can give people, or take away. Once the name is one on the leaderboard, it shows who that is and what they have. */
+function giveAway() {
+  const face = h("span", { class: "face" }, icon("people"));
+  const status = h("p", { role: "status" }, CLAIM_TEXT.recipient);
+  const give = /** @type {HTMLButtonElement} */ (h("button", { class: "btn primary" }, "Give"));
+  const take = /** @type {HTMLButtonElement} */ (h("button", { class: "btn danger", name: "take", value: "1" }, "Take away"));
+  /** @type {UserDetail | null} */
+  let person = null;
+  let timer = 0;
+  const has = () => (person ? [...person.awards, ...person.given_borders.map((year) => GIVEN_BORDER + year)] : []);
+  const gifts = () => /** @type {NodeListOf<HTMLInputElement>} */ (body.querySelectorAll('[name="gift"]'));
+  const show = () => {
+    const owned = has();
+    const chosen = [...gifts()].find(({ checked }) => checked)?.value ?? "";
+    for (const input of gifts()) input.parentElement?.classList.toggle("owned", owned.includes(input.value));
+    // Without an answer about the person, both can be tried. The server says if there is nobody with that name.
+    give.disabled = person !== null && owned.includes(chosen);
+    take.disabled = person !== null && !owned.includes(chosen);
+    if (!person) return face.replaceChildren(icon("people"));
+    const year = chosen.startsWith(GIVEN_BORDER) ? chosen.slice(GIVEN_BORDER.length) : undefined;
+    face.replaceChildren(ringed(person, year, year ? Number(year) % 12 : undefined, 48));
+  };
+  const name = /** @type {HTMLInputElement} */ (h("input", {
+    name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username",
+    oninput: () => {
+      clearTimeout(timer);
+      person = null;
+      status.textContent = CLAIM_TEXT.recipient;
+      show();
+      timer = window.setTimeout(find, 350);
+    },
+  }));
+  async function find() {
+    const typed = name.value;
+    // As the server reads it: a name, "@name" or a link to the profile.
+    const login = typed.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+    if (!login) return;
+    /** @type {UserDetail | null} */
+    let found = null;
+    let text = "";
+    try {
+      found = await api(`/users/${encodeURIComponent(login)}`);
+    } catch (error) {
+      text = /** @type {{ status?: number }} */ (error).status === 404 ? "Nobody with that name is on the leaderboard." : "";
+    }
+    // Something else was typed in the meantime.
+    if (name.value !== typed) return;
+    person = found;
+    const things = found ? [...found.awards.map((award) => AWARDS[award].name), ...found.given_borders.map((year) => `border ${year}`)] : [];
+    status.textContent = found ? `${found.name ?? found.login} · ${things.length ? `Has ${things.join(", ")}` : "Has none of these yet"}` : text || CLAIM_TEXT.recipient;
+    show();
+  }
+  /** @param {string} value @param {string} look @param {boolean} checked @param {Child[]} children */
+  const gift = (value, look, checked, ...children) => h("label", { class: `gift ${look}` }, h("input", { type: "radio", name: "gift", value, required: true, checked, onchange: show }), ...children);
+  const body = form("give",
+    h("div", { class: "to" }, face, name, status),
+    h("fieldset", {}, h("legend", {}, "Badges"), Object.entries(AWARDS).map(([id, { name, note, icon: sign, metal }], i) =>
+      gift(id, metal, i === 0, h("i", { class: "medal" }, icon(sign)), h("span", {}, h("b", {}, name), h("small", {}, note))))),
+    h("fieldset", { class: "years" }, h("legend", {}, "Borders"), borderYears().map((year) =>
+      gift(GIVEN_BORDER + year, "", false, h("i", { class: "border-preview ring yearly-winner", "data-style": Number(year) % 12 }), h("b", {}, year)))),
+    h("div", { class: "acts" }, give, take));
+  return h("section", { class: "card give" },
+    h("header", {}, h("h2", {}, CLAIM_TEXT.give), h("span", { class: "chip" }, CLAIM_TEXT.creator)),
+    h("p", {}, CLAIM_TEXT.giveText),
+    body);
 }
 
 /** Their photo in the border of a year, or in the default one. Eager, as a dialog's images would otherwise wait to be scrolled to. @param {UserDetail} user @param {string | undefined} year @param {number | undefined} style @param {number} size */

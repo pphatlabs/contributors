@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, HOME, isAward, isBorderYear, isPeriod, PROFILE_CARDS, tabPath, winnersPath } from "../public/shared.js";
+import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, HOME, isAward, isGift, isPeriod, PROFILE_CARDS, tabPath, winnersPath } from "../public/shared.js";
 import type { Account, MailProblem, UserDetail } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
@@ -18,7 +18,7 @@ import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, priva
 import { isTheme, readmeCard, smallCard } from "./readme";
 import { STORY, story } from "./story";
 import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, unsubscribe } from "./subscribers";
-import { addUser, Banned, CREATOR, findUser, getUser, GIVEN_BORDER, listUsers, parseLogin, refreshUsers, Removed } from "./users";
+import { addUser, Banned, CREATOR, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -263,19 +263,12 @@ app.post("/claim/:action", async (c) => {
 			const problem = email ? await linkEmail(c.env, session, email, originOf(c.req.url)) : "email";
 			return c.redirect(problem ? `/claim?problem=${problem}` : "/claim?sent", 303);
 		}
-		case "award": {
+		case "give": {
 			if (session.github_id !== CREATOR) return c.redirect("/claim", 303);
-			const { username, award, take } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+			const { username, gift, take } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
 			const login = parseLogin(username);
-			if (!login || !isAward(award) || !(await setAward(DB, session, login, award, take === undefined))) return c.redirect("/claim?problem=nobody", 303);
-			return c.redirect(take === undefined ? "/claim?given" : "/claim?taken", 303);
-		}
-		case "give-border": {
-			if (session.github_id !== CREATOR) return c.redirect("/claim", 303);
-			const { username, year, take } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
-			const login = parseLogin(username);
-			if (!login || !isBorderYear(year) || !(await setAward(DB, session, login, `${GIVEN_BORDER}${year}`, take === undefined))) return c.redirect("/claim?problem=nobody", 303);
-			return c.redirect(take === undefined ? "/claim?border-given" : "/claim?border-taken", 303);
+			if (!login || !isGift(gift) || !(await setAward(DB, session, login, gift, take === undefined))) return c.redirect("/claim?problem=nobody", 303);
+			return c.redirect(`/claim?${isAward(gift) ? "" : "border-"}${take === undefined ? "given" : "taken"}`, 303);
 		}
 		case "border": {
 			const { border_year } = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
