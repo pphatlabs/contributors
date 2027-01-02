@@ -18,7 +18,7 @@ import type { Receiver } from "./mail";
 import { claimPage, faqPage, listPage, llms, mailPage, notFound, originOf, privacyPage, readmePage, send, sitemap, userPage, winnersPage } from "./pages";
 import { isTheme, readmeCard, smallCard } from "./readme";
 import { STORY, story } from "./story";
-import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, tellOfGifts, unsubscribe } from "./subscribers";
+import { confirm, confirmLink, parseEmail, sendWeekly, subscribe, tellOfGifts, unsubscribe, welcome } from "./subscribers";
 import { addUser, Banned, CREATOR, dayOf, findUser, getUser, listUsers, parseLogin, refreshUsers, Removed } from "./users";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -237,6 +237,8 @@ app.get("/auth/github/callback", async (c) => {
 		const signIn = await finishSignIn(c.env, originOf(c.req.url), code, verifier, !banned(c), Boolean(accepted));
 		setCookie(c, "session", signIn.token, { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
 		if (signIn.banned) return c.redirect(claimPath(login, "country"), 303);
+		// After the answer, so that nobody waits for it.
+		if (signIn.welcome !== null) c.executionCtx.waitUntil(welcome(c.env, signIn.welcome, originOf(c.req.url)));
 		if (accepted) return c.redirect(signIn.email ? `${claimPath(login)}${login ? "&" : "?"}mail=on` : claimPath(login, "noemail"), 303);
 	} catch (error) {
 		console.error(JSON.stringify({ message: "sign-in failed", error: String(error) }));

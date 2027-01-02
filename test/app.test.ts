@@ -1537,6 +1537,32 @@ describe("claiming a profile", () => {
 			expect(await open("/users/ann?tab=manage", cookie)).toContain("Turn on");
 		});
 
+		it("welcomes them once, without holding up the sign-in", async () => {
+			has("ann@example.com");
+			await signIn(ann);
+			await signIn(ann, "?accept");
+			await vi.waitFor(() => expect(mails).toHaveLength(1));
+			const [mail] = mails;
+			expect(mail).toMatchObject({ to: "ann@example.com", subject: "Welcome to TopContributor" });
+			expect(mail!.headers!["List-Unsubscribe"]).toMatch(/^<https:\/\/example\.com\/unsubscribe\?token=[a-f\d]{48}>$/);
+			for (const text of ["Welcome, Ann Lee.", "7 days: rank 1 of 2, 9 contributions", "https://example.com/users/ann/readme", "/unsubscribe?gifts&token="]) expect(mail!.text).toContain(text);
+			expect(mail!.html).toContain("#1</span>");
+
+			// Not again, also not after turning it off and on.
+			const { cookie } = await signIn(ann, "?accept");
+			await act("stop-gift-mail", cookie);
+			await signIn(ann, "?accept");
+
+			// Resend fails for the next one, who is signed in all the same.
+			const failed = vi.spyOn(console, "error").mockImplementation(() => {});
+			resend = () => new Response("", { status: 429 });
+			has("bob@example.com");
+			const { response } = await signIn({ id: 2, login: "bob" }, "?accept");
+			expect(response.headers.get("Location")).toBe("/claim?mail=on");
+			await vi.waitFor(() => expect(failed).toHaveBeenCalledWith(expect.stringContaining("welcome email not sent")));
+			expect(mails).toHaveLength(1);
+		});
+
 		it("verifies who shares it, and who claimed before it was asked until they answer", async () => {
 			const verified = async () => {
 				const marks = [(await get("/api/users/ann")).claimed, (await get("/api/users")).users.find((user: any) => user.login === "ann").claimed, (await open("/users/ann")).includes("<b>Claimed profile</b>")];

@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
-import { AWARDS, avatarUrl, countryName, day, GIVEN_BORDER, giftName, isAward, number, plural, untilText, userPath } from "../public/shared.js";
+import { AWARDS, avatarUrl, countryName, day, GIVEN_BORDER, giftName, isAward, number, plural, readmePath, untilText, userPath } from "../public/shared.js";
+import type { UserDetail } from "./api";
 import type { Place } from "./feed";
 
 /** What the emails look like and say. src/subscribers.ts sends them. */
@@ -308,6 +309,64 @@ ${button(href, label)}
 		}),
 		text: clean(
 			`${intro}\n\n${gifts.map((gift) => `- ${giftName(gift)}: ${noteOf(gift)}`).join("\n")}\n\n${reason ? `Reason: ${reason}\n` : ""}${until ? `${untilText(until)}\n` : ""}${reason || until ? "\n" : ""}${next}\n\n${label}: ${href}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
+		),
+	};
+}
+
+/** Someone who just shared their email address, and where they stand. */
+export type Newcomer = Pick<UserDetail, "login" | "name" | "avatar_url" | "tracked" | "periods"> & { token: string };
+
+/** Sent once, when someone first shares their email address. */
+export async function welcomeMail(origin: string, { token, login, name, avatar_url, tracked, periods }: Newcomer): Promise<Mail> {
+	const subject = "Welcome to TopContributor";
+	const unsubscribe = `${origin}/unsubscribe?gifts&token=${token}`;
+	const called = name?.trim() || login;
+	const profile = origin + userPath(login);
+	const intro = "Your profile is verified. Everyone on the leaderboard now sees that it’s yours.";
+	const ranks = ([["7d", "7 days"], ["1y", "1 year"], ["total", "All time"]] as const).flatMap(([id, label]) => {
+		const place = periods.find(({ period }) => period === id);
+		return place ? [{ label, ...place }] : [];
+	});
+	const steps = [
+		{ title: "Show it on GitHub", text: "Put your rank and achievements in your README.", href: origin + readmePath(login) },
+		{ title: "Make it yours", text: "Choose what your profile shows, and in what order.", href: `${origin}/claim` },
+		{ title: "Follow your rank", text: "Get it by email every Monday, next to the top 10.", href: `${origin}/claim` },
+	];
+	const why = "You get this once, because you shared your email address when you signed in. After this, we only write when you get a badge or border. Unsubscribing deletes your address, and your profile loses the verified badge.";
+
+	return {
+		subject,
+		html: await frame({
+			origin,
+			title: subject,
+			preview: intro,
+			main: html`<tr><td class="pad" style="padding:0 28px 28px">
+<h1 class="big" style="margin:0;${FONT};font-size:40px;line-height:44px;font-weight:500;letter-spacing:-0.03em;color:#ffffff;word-break:break-word">Welcome, <span style="${SERIF};letter-spacing:0">${called}.</span></h1>
+<p style="margin:14px 0 0;${FONT};font-size:16px;line-height:25px;color:#cfcfcf">${intro}</p>
+</td></tr>
+<tr><td class="pad" bgcolor="#13242d" style="padding:24px 28px;background-color:#13242d;border-radius:24px">
+<table ${TABLE}><tr>
+<td width="80" valign="middle"><a href="${profile}"><img src="${avatarUrl(avatar_url, 64)}" width="64" height="64" alt="" style="display:block;border:0;border-radius:50%;background-color:#2a2a2a"></a></td>
+<td valign="middle" style="${FONT};font-size:13px;line-height:19px;color:${MUTED};word-break:break-word"><span style="color:#55cfff;font-weight:600">\u2713\ufe0e Verified</span><br><a href="${profile}" style="font-size:20px;line-height:27px;font-weight:600;color:#ffffff;text-decoration:none">${called}</a><br>@${login}</td>
+</tr></table>
+${ranks.length > 0 && html`<table ${TABLE} style="margin-top:20px;table-layout:fixed"><tr>${ranks.map(({ label, rank, count }) => html`<td valign="top" style="${FONT};font-size:12px;line-height:18px;color:${MUTED}">${label}<br><span style="font-size:24px;line-height:32px;font-weight:600;letter-spacing:-0.03em;color:#ffffff">#${number(rank)}</span><br>${number(count)}</td>`)}</tr></table>
+<p style="margin:14px 0 0;${FONT};font-size:12px;line-height:18px;color:${MUTED}">Your rank of ${plural(tracked, "person", "people")}, with your contributions below it.</p>`}
+</td></tr>
+${GAP}
+<tr><td class="pad" bgcolor="#181818" style="padding:8px 28px;background-color:#181818;border-radius:24px">
+<table ${TABLE}>${steps.map(({ title, text, href }, i) => {
+				const line = i ? "border-top:1px solid #292929;" : "";
+				return html`<tr>
+<td width="34" valign="top" style="${line}padding:16px 0;${SERIF};font-size:24px;line-height:24px;color:#55cfff">${i + 1}</td>
+<td style="${line}padding:16px 0;${FONT};font-size:13px;line-height:20px;color:${MUTED}"><a href="${href}" style="font-size:16px;line-height:22px;font-weight:600;color:#ffffff;text-decoration:underline">${title}</a><br>${text}</td>
+</tr>`;
+			})}</table>
+</td></tr>
+<tr><td class="pad" style="padding:28px 28px 0">${button(profile, "See your profile")}</td></tr>`,
+			foot: html`${why}<br>${link(unsubscribe, "Unsubscribe")} &nbsp;·&nbsp; ${link(`${origin}/privacy`, "Privacy policy")}`,
+		}),
+		text: clean(
+			`Welcome, ${called}.\n\n${intro}\n\n${ranks.map(({ label, rank, count }) => `${label}: rank ${number(rank)} of ${number(tracked)}, ${plural(count, "contribution")}\n`).join("")}${ranks.length ? "\n" : ""}${steps.map(({ title, text, href }, i) => `${i + 1}. ${title}: ${text}\n   ${href}`).join("\n")}\n\nSee your profile: ${profile}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
 		),
 	};
 }

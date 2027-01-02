@@ -1400,7 +1400,7 @@ export const PRIVACY = [
     heading: "If you claim your profile",
     text: [
       "You sign in at GitHub, which tells us your account number and username. We get no access to your code or anything private, and don’t keep the key that GitHub gives us.",
-      "If you accept this policy when you sign in, or later on your profile, GitHub also tells us the main email address of your account. We store it with your account number and when you accepted, and use it only to show that your profile is verified, without showing the address, and to tell you about a badge or border we gave you. You can turn that off at any time, on your Manage tab or with the link in those emails. That deletes the address and takes the verified badge away, and we keep only your account number and that you said no, so that we don’t ask again. You can also sign in and manage your profile without it.",
+      "If you accept this policy when you sign in, or later on your profile, GitHub also tells us the main email address of your account. We store it with your account number and when you accepted, and use it only to show that your profile is verified, without showing the address, to welcome you once by email, and to tell you about a badge or border we gave you. You can turn that off at any time, on your Manage tab or with the link in those emails. That deletes the address and takes the verified badge away, and we keep only your account number and that you said no, so that we don’t ask again. You can also sign in and manage your profile without it.",
       "We store that the profile is claimed, and when, and how you set up your profile: its border, its achievements and the order of its cards. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
       "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, you can undo the link at any time.",
     ],
@@ -1510,7 +1510,7 @@ export const CLAIM_TEXT = {
   offer: "A gift for you",
   /** Whether we may email them about gifts. `ask` is until they answer. */
   giftMail: {
-    ask: { note: "We updated our privacy policy", title: "Share your email to be verified", text: ["If you accept our ", ", GitHub gives us your email address. Your profile then has the verified badge, and we tell you when you get a gift. You can turn it off at any time, which takes the badge away."], yes: "Accept", no: "No, thanks" },
+    ask: { note: "We updated our privacy policy", title: "Share your email to be verified", text: ["If you accept our ", ", GitHub gives us your email address. Your profile then has the verified badge, and we write to welcome you and when you get a gift. You can turn it off at any time, which takes the badge away."], yes: "Accept", no: "No, thanks" },
     title: "Verified by email",
     on: "Your profile has the verified badge, and we email you there when you get a gift. Turning it off deletes the address and takes the badge away.",
     turnOn: "Turn on",
@@ -1518,7 +1518,7 @@ export const CLAIM_TEXT = {
   },
   policy: "privacy policy",
   accept: "Accept and sign in",
-  signIn: ["“Accept” means that you accept our ", ", and that GitHub gives us your email address. Your profile then gets the verified badge, and we tell you when you get a gift. You can turn that off at any time. Without your email, you can manage your profile, but it isn’t verified. Either way, we get no access to your code."],
+  signIn: ["“Accept” means that you accept our ", ", and that GitHub gives us your email address. Your profile then gets the verified badge, and we write to welcome you and when you get a gift. You can turn that off at any time. Without your email, you can manage your profile, but it isn’t verified. Either way, we get no access to your code."],
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
