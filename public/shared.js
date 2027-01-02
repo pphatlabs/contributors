@@ -632,6 +632,7 @@ const LANGUAGE_STYLES = {
   // 3D product
   // Radar
   // Pixel art
+  pixel: "The screen of an old game",
   // Diagram
   // Flow
   // Isometric

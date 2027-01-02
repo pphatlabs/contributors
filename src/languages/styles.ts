@@ -16,6 +16,7 @@
 // 3D product
 // Radar
 // Pixel art
+export { pixel } from "./pixel";
 // Diagram
 // Flow
 // Isometric
