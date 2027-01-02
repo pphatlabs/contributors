@@ -1223,6 +1223,9 @@ describe("the weekly email", () => {
 		expect(mails[0]).toMatchObject({ to: "ann@example.com", subject: "Confirm your weekly top 10" });
 		const token = tokenIn(mails[0]!.html);
 		expect(tokenIn(mails[0]!.text)).toBe(token);
+		// The link as text too, for when the button doesn't work.
+		expect(mails[0]!.html).toContain(`>https://example.com/subscribe/confirm?token=${token}</a>`);
+		expect(mails[0]!.text).toContain("The link works for 7 days.");
 
 		const page = await (await send(`/subscribe/confirm?token=${token}`)).text();
 		expect(page).toContain(`<form method="post" action="/subscribe/confirm?token=${token}">`);

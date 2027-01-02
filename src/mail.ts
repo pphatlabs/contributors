@@ -54,50 +54,82 @@ ${main}
 
 const link = (href: string, label: string) => html`<a href="${href}" style="color:#ededed;text-decoration:underline">${label}</a>`;
 
-/** Sent to whoever is entered in the form, so it says nothing that a stranger could have chosen. */
-export async function confirmMail(origin: string, token: string): Promise<Mail> {
-	const subject = "Confirm your weekly top 10";
-	const href = `${origin}/subscribe/confirm?token=${token}`;
-	const ignore = "If this wasn’t you, ignore this email. Without your confirmation we don’t send the top 10, and we delete your address within 8 days.";
+const GAP = html`<tr><td height="12" style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr>`;
+
+/** A card with a few points, each behind a sign in the accent color. */
+const points = (items: { sign: string; title: string; text: string; href?: string }[]) => html`<tr><td class="pad" bgcolor="#181818" style="padding:8px 28px;background-color:#181818;border-radius:24px">
+<table ${TABLE}>${items.map(({ sign, title, text, href }, i) => {
+	const line = i ? "border-top:1px solid #292929;" : "";
+	const look = "font-size:16px;line-height:22px;font-weight:600;color:#ffffff";
+	return html`<tr>
+<td width="34" valign="top" style="${line}padding:16px 0;${SERIF};font-size:24px;line-height:24px;color:#55cfff">${sign}</td>
+<td style="${line}padding:16px 0;${FONT};font-size:13px;line-height:20px;color:${MUTED}">${href ? html`<a href="${href}" style="${look};text-decoration:underline">${title}</a>` : html`<span style="${look}">${title}</span>`}<br>${text}</td>
+</tr>`;
+})}</table>
+</td></tr>`;
+
+/** What both emails share that ask for a confirmation. `em` ends the heading. */
+async function askMail(origin: string, { subject, heading, em, ask, href, label, gets, ignore }: { subject: string; heading: string; em: string; ask: string; href: string; label: string; gets: { title: string; text: string }[]; ignore: string }): Promise<Mail> {
+	// The page asks again, as mail scanners open links by themselves.
+	const how = "This opens our site, where one more click confirms it. The link works for 7 days.";
 	return {
 		subject,
 		html: await frame({
 			origin,
 			title: subject,
-			preview: "One click, and the top 10 arrives every Monday.",
-			main: html`<tr><td class="pad" bgcolor="#181818" style="padding:36px 28px;background-color:#181818;border-radius:24px">
-<h1 class="big" style="margin:0;${FONT};font-size:36px;line-height:40px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">Is this your <span style="${SERIF};letter-spacing:0">email?</span></h1>
-<p style="margin:16px 0 26px;${FONT};font-size:16px;line-height:25px;color:#cfcfcf">Someone, hopefully you, asked us to send the week’s top 10 GitHub contributors to this address. Confirm it to start.</p>
-${button(href, "Confirm my email")}
-</td></tr>`,
+			preview: `${gets[0]!.title}. ${gets[0]!.text}`,
+			main: html`<tr><td class="pad" bgcolor="#13242d" style="padding:36px 28px;background-color:#13242d;border-radius:24px">
+<h1 class="big" style="margin:0;${FONT};font-size:36px;line-height:40px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">${heading} <span style="${SERIF};letter-spacing:0">${em}</span></h1>
+<p style="margin:16px 0 26px;${FONT};font-size:16px;line-height:25px;color:#cfcfcf;word-break:break-word">${ask}</p>
+${button(href, label)}
+<p style="margin:16px 0 0;${FONT};font-size:13px;line-height:20px;color:${MUTED}">${how}</p>
+</td></tr>
+${GAP}
+${points(gets.map((one) => ({ sign: "\u2713\ufe0e", ...one })))}
+<tr><td class="pad" style="padding:28px 28px 0;${FONT};font-size:12px;line-height:19px;color:${MUTED}">The button doesn’t work? Open this address in your browser:<br><a href="${href}" style="color:#ededed;text-decoration:underline;word-break:break-all">${href}</a></td></tr>`,
 			foot: html`${ignore}<br>${link(`${origin}/privacy`, "Privacy policy")}`,
 		}),
-		text: `Someone, hopefully you, asked us to send the week's top 10 GitHub contributors to this address.\n\nConfirm it to start:\n${href}\n\n${ignore}\n\nPrivacy policy: ${origin}/privacy\n`,
+		text: `${ask}\n\n${label}:\n${href}\n\n${how}\n\nWhat you get:\n${gets.map(({ title, text }) => `- ${title}: ${text}`).join("\n")}\n\n${ignore}\n\nPrivacy policy: ${origin}/privacy\n`,
 	};
 }
 
+const STOP = { title: "Easy to stop", text: "Every email has an unsubscribe link, which deletes your address." };
+
+/** Sent to whoever is entered in the form, so it says nothing that a stranger could have chosen. */
+export const confirmMail = (origin: string, token: string) =>
+	askMail(origin, {
+		subject: "Confirm your weekly top 10",
+		heading: "Is this your",
+		em: "email?",
+		ask: "Someone, hopefully you, asked us to send the week’s top 10 GitHub contributors to this address.",
+		href: `${origin}/subscribe/confirm?token=${token}`,
+		label: "Confirm my email",
+		gets: [
+			{ title: "The week’s top 10", text: "Who leads on GitHub, and how much they did in 7 days." },
+			{ title: "Who moved", text: "Who climbed, who fell and who is new, since the week before." },
+			{ title: "One email a week", text: "On Monday, or in the days after." },
+			STOP,
+		],
+		ignore: "If this wasn’t you, ignore this email. Without your confirmation we don’t send the top 10, and we delete your address within 8 days.",
+	});
+
 /** Sent to an address that someone signed in with GitHub gave us. It may not be theirs, so it names them. */
-export async function linkMail(origin: string, token: string, login: string): Promise<Mail> {
-	const subject = "Confirm your rank by email";
-	const href = `${origin}/claim/email?token=${token}`;
-	const ask = `@${login} on GitHub wants their own rank in the weekly email to this address, next to the top 10.`;
-	const ignore = "If this isn’t you, ignore this email. Nothing changes without your confirmation, and this request is deleted within 8 days.";
-	return {
-		subject,
-		html: await frame({
-			origin,
-			title: subject,
-			preview: "One click, and your rank arrives every Monday.",
-			main: html`<tr><td class="pad" bgcolor="#181818" style="padding:36px 28px;background-color:#181818;border-radius:24px">
-<h1 class="big" style="margin:0;${FONT};font-size:36px;line-height:40px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">Your rank, <span style="${SERIF};letter-spacing:0">every Monday.</span></h1>
-<p style="margin:16px 0 26px;${FONT};font-size:16px;line-height:25px;color:#cfcfcf">${ask}</p>
-${button(href, "Confirm")}
-</td></tr>`,
-			foot: html`${ignore}<br>${link(`${origin}/privacy`, "Privacy policy")}`,
-		}),
-		text: `${ask}\n\nConfirm it:\n${href}\n\n${ignore}\n\nPrivacy policy: ${origin}/privacy\n`,
-	};
-}
+export const linkMail = (origin: string, token: string, login: string) =>
+	askMail(origin, {
+		subject: "Confirm your rank by email",
+		heading: "Your rank,",
+		em: "every Monday.",
+		ask: `@${login} on GitHub wants their own rank in the weekly email to this address, next to the top 10.`,
+		href: `${origin}/claim/email?token=${token}`,
+		label: "Confirm my rank",
+		gets: [
+			{ title: "Your own rank", text: "Where you stand, and how far you moved since the week before." },
+			{ title: "The way to the top 10", text: "How many more contributions it would have taken." },
+			{ title: "The week’s top 10", text: "In the same email, once a week." },
+			STOP,
+		],
+		ignore: "If this isn’t you, ignore this email. Nothing changes without your confirmation, and this request is deleted within 8 days.",
+	});
 
 /** Where the reader stood that Monday, if they claimed their profile and asked for it. */
 export interface Standing {
@@ -124,8 +156,6 @@ function moved(from: number, to: number) {
 }
 
 const MEDALS = ["#ffd566", "#d5dae2", "#e6a06f"];
-
-const GAP = html`<tr><td height="12" style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr>`;
 
 /** How much of something, as a line. `share` is from 0 to 1. */
 function bar(share: number, color: string, rest: string) {
@@ -353,15 +383,7 @@ ${ranks.length > 0 && html`<table ${TABLE} style="margin-top:20px;table-layout:f
 <p style="margin:14px 0 0;${FONT};font-size:12px;line-height:18px;color:${MUTED}">Your rank of ${plural(tracked, "person", "people")}, with your contributions below it.</p>`}
 </td></tr>
 ${GAP}
-<tr><td class="pad" bgcolor="#181818" style="padding:8px 28px;background-color:#181818;border-radius:24px">
-<table ${TABLE}>${steps.map(({ title, text, href }, i) => {
-				const line = i ? "border-top:1px solid #292929;" : "";
-				return html`<tr>
-<td width="34" valign="top" style="${line}padding:16px 0;${SERIF};font-size:24px;line-height:24px;color:#55cfff">${i + 1}</td>
-<td style="${line}padding:16px 0;${FONT};font-size:13px;line-height:20px;color:${MUTED}"><a href="${href}" style="font-size:16px;line-height:22px;font-weight:600;color:#ffffff;text-decoration:underline">${title}</a><br>${text}</td>
-</tr>`;
-			})}</table>
-</td></tr>
+${points(steps.map((step, i) => ({ sign: String(i + 1), ...step })))}
 <tr><td class="pad" style="padding:28px 28px 0">${button(profile, "See your profile")}</td></tr>`,
 			foot: html`${why}<br>${link(unsubscribe, "Unsubscribe")} &nbsp;·&nbsp; ${link(`${origin}/privacy`, "Privacy policy")}`,
 		}),
