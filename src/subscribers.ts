@@ -1,7 +1,8 @@
 import type { MailProblem } from "./api";
 import { forget } from "./board";
 import { topWeeks } from "./feed";
-import { confirmMail, giftMail, linkMail, weeklyMail, type Mail, type Receiver, type Standing } from "./mail";
+import { confirmMail, giftMail, linkMail, weeklyMail, welcomeMail, type Mail, type Receiver, type Standing } from "./mail";
+import { standingOf } from "./users";
 
 /** The domain has to be verified in Resend. */
 const FROM = "TopContributor <weekly@topcontributor.dev>";
@@ -9,7 +10,7 @@ const FROM = "TopContributor <weekly@topcontributor.dev>";
 /**
  * Resend's free plan sends 100 emails per UTC day and 3,000 a month. The two kinds share them, so that a rush of
  * new subscribers can't hold up the weekly email. If there are more readers than fit in a day, the rest get it
- * on the days after: up to 490 a week. Emails about gifts get what the two leave. With a paid plan, raise all.
+ * on the days after: up to 490 a week. Emails about gifts and to new users get what the two leave. With a paid plan, raise all.
  */
 const DAILY = 100;
 const CONFIRMS = 25;
@@ -58,7 +59,7 @@ async function deliver(key: string, mails: (Mail & { to: string; headers?: Recor
 }
 
 /** Without a key, only for work on the site: `blocked` has checked that. The email goes to the terminal instead. */
-async function sendOne(env: Env, to: string, mail: Mail) {
+async function sendOne(env: Env, to: string, mail: Mail & { headers?: Record<string, string> }) {
 	if (env.RESEND_API_KEY) await deliver(env.RESEND_API_KEY, [{ to, ...mail }]);
 	else console.log(`No RESEND_API_KEY, so this email was not sent.\nTo: ${to}\nSubject: ${mail.subject}\n\n${mail.text}`);
 }
@@ -236,6 +237,40 @@ export async function sendWeekly(env: Env, now: Date, origin: string) {
 	}
 }
 
+/** How many emails of other kinds may still go out today. Who was welcomed counts, and earlier emails about gifts don't. */
+async function roomToday(env: Env, now: number) {
+	const sent = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM subscribers WHERE confirmed_at IS NOT NULL AND (week < ?1 OR sent_at >= ?2)) AS weekly,
+		(SELECT COUNT(*) FROM gift_mail WHERE email IS NOT NULL AND answered_at >= ?2) AS welcomed`)
+		.bind(mondayOf(now), midnight(now))
+		.first<{ weekly: number; welcomed: number }>();
+	return DAILY - CONFIRMS - Math.min(WEEKLY, sent!.weekly) - sent!.welcomed;
+}
+
+/** Without a key, emails only go to the terminal, and only for work on the site. */
+function needKey(env: Env, origin: string) {
+	if (!env.RESEND_API_KEY && new URL(origin).hostname !== "localhost") throw new Error("RESEND_API_KEY is not set");
+}
+
+/** Welcomes someone whose address was just stored. If today's emails are used up, they don't get one. Never throws. */
+export async function welcome(env: Env, github_id: number, origin: string) {
+	try {
+		needKey(env, origin);
+		const [person, standing, room] = await Promise.all([
+			env.DB.prepare("SELECT m.email, m.token, u.login, u.name, u.avatar_url FROM gift_mail m JOIN users u USING (github_id) WHERE m.github_id = ? AND m.email IS NOT NULL")
+				.bind(github_id)
+				.first<{ email: string; token: string; login: string; name: string | null; avatar_url: string }>(),
+			standingOf(env.DB, github_id),
+			roomToday(env, Date.now()),
+		]);
+		if (!person) return;
+		// They are in that count themselves.
+		if (room < 0) throw new Error("Today's emails are used up");
+		await sendOne(env, person.email, { ...(await welcomeMail(origin, { ...person, ...standing })), headers: leaving(origin, person.token) });
+	} catch (error) {
+		console.error(JSON.stringify({ message: "welcome email not sent", error: String(error) }));
+	}
+}
+
 /**
  * Tells people what they were given, as far as today's emails go, and says how many it told. Null if that failed.
  * Never throws: they have the gift either way. Earlier ones of the same day aren't counted. If Resend refuses for
@@ -243,15 +278,11 @@ export async function sendWeekly(env: Env, now: Date, origin: string) {
  */
 export async function tellOfGifts(env: Env, receivers: Receiver[], terms: Parameters<typeof giftMail>[2], origin: string): Promise<number | null> {
 	if (!receivers.length) return 0;
-	const now = Date.now();
 	try {
-		if (!env.RESEND_API_KEY && new URL(origin).hostname !== "localhost") throw new Error("RESEND_API_KEY is not set");
-		const weekly = await env.DB.prepare("SELECT COUNT(*) AS count FROM subscribers WHERE confirmed_at IS NOT NULL AND (week < ? OR sent_at >= ?)")
-			.bind(mondayOf(now), midnight(now))
-			.first<{ count: number }>();
-		const told = receivers.slice(0, DAILY - CONFIRMS - Math.min(WEEKLY, weekly!.count));
+		needKey(env, origin);
+		const told = receivers.slice(0, Math.max(0, await roomToday(env, Date.now())));
 		const mails = await Promise.all(told.map(async (receiver) => ({ to: receiver.email, ...(await giftMail(origin, receiver, terms)), headers: leaving(origin, receiver.token) })));
-		if (env.RESEND_API_KEY) await deliver(env.RESEND_API_KEY, mails);
+		if (env.RESEND_API_KEY && mails.length) await deliver(env.RESEND_API_KEY, mails);
 		else for (const mail of mails) await sendOne(env, mail.to, mail);
 		return told.length;
 	} catch (error) {

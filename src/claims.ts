@@ -98,27 +98,31 @@ export async function devSignIn(env: Env, hostname: string) {
 	return { token: await openSession(env.DB, user.github_id, user.login), login: user.login };
 }
 
-/** Signs someone in and claims their profile, adding it if it isn't there yet and `mayAdd` is set. With `accept`, also keeps their email address. Gives back the cookie, whether they weren't added for that reason, and whether there is an address now. */
+/** Signs someone in and claims their profile, adding it if it isn't there yet and `mayAdd` is set. With `accept`, also keeps their email address. Gives back the cookie, whether they weren't added for that reason, whether there is an address now, and whom to welcome. */
 export async function finishSignIn(env: Env, origin: string, code: string, verifier: string, mayAdd: boolean, accept: boolean) {
 	const { id, login, email } = await whoIs(env, origin, code, verifier, accept);
 	const token = await openSession(env.DB, id, login);
+	let fresh = false;
 	try {
 		await claim(env, { github_id: id, login }, mayAdd);
-		if (email) await answerGiftMail(env.DB, id, email);
+		if (email) fresh = await answerGiftMail(env.DB, id, email);
 	} catch (error) {
-		if (error instanceof Banned) return { token, banned: true, email: false };
+		if (error instanceof Banned) return { token, banned: true, email: false, welcome: null };
 		// They left, and signing in alone doesn't bring them back. The page offers that.
 		if (!(error instanceof Removed)) console.error(JSON.stringify({ message: "claim failed", login, error: String(error) }));
 	}
-	return { token, banned: false, email: Boolean(email) };
+	return { token, banned: false, email: Boolean(email), welcome: fresh ? id : null };
 }
 
-/** Whether we may email someone about gifts: the address if so, and null if not. The verified badge comes and goes with it. */
+/** Whether we may email someone about gifts: the address if so, and null if not. The verified badge comes and goes with it. True if they never answered before. */
 export async function answerGiftMail(db: D1Database, github_id: number, email: string | null) {
-	await db.prepare("INSERT INTO gift_mail (github_id, email, token, answered_at) VALUES (?, ?, ?, ?) ON CONFLICT (github_id) DO UPDATE SET email = excluded.email, answered_at = excluded.answered_at")
-		.bind(github_id, email, hex(crypto.getRandomValues(new Uint8Array(24))), Date.now())
-		.run();
+	const token = hex(crypto.getRandomValues(new Uint8Array(24)));
+	const row = await db.prepare("INSERT INTO gift_mail (github_id, email, token, answered_at) VALUES (?, ?, ?, ?) ON CONFLICT (github_id) DO UPDATE SET email = excluded.email, answered_at = excluded.answered_at RETURNING token")
+		.bind(github_id, email, token, Date.now())
+		.first<{ token: string }>();
 	forget();
+	// The first token stays.
+	return row!.token === token;
 }
 
 /** Whether to ask someone for that on their own profile. Not if GitHub's sign-in isn't set up, which the address comes from. */
