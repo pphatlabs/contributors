@@ -90,7 +90,7 @@ People subscribe at `/subscribe` or in the footer, and get the top 10 after they
 3. `pnpm migrate`
 
 - The free plan sends 100 emails a day and 3,000 a month. `CONFIRMS` and `WEEKLY` in `src/subscribers.ts` split them: 25 a day for confirmations and 70 for the weekly email. Beyond 70 subscribers, the rest get it on the days after Monday, which works for up to 490.
-- When the creator gives a badge or border, `giftMail` tells who gets their rank by email, as nobody else’s address is known. These emails get what confirmations and the weekly email leave of the day: at least 5, and up to 75 when no weekly email is due. Beyond that, people get the gift without an email. The form has a switch for it, and says how many were sent.
+- When the creator gives a badge or border, `giftMail` tells who accepted that, as nobody else’s address is known. These emails get what confirmations and the weekly email leave of the day: at least 5, and up to 75 when no weekly email is due. Beyond that, people get the gift without an email. The form has a switch for it, and says how many were sent.
 - Dots in the name of a Gmail address are removed, as Gmail ignores them: one inbox is one subscriber. Other providers don’t, so their addresses stay as they are.
 - Leave click and open tracking off in Resend. The privacy policy doesn't mention any.
 - Previews have no key, so they send nothing. Neither does `pnpm dev` without `RESEND_API_KEY` in `.dev.vars`: it prints the confirmation email in the terminal, with its link, and the email about a gift.
@@ -105,9 +105,11 @@ People sign in with GitHub to show that a profile is theirs. The link on a profi
 3. `pnpm migrate`, before the deploy: nobody can be added or refreshed without the new tables.
 
 - `/login` starts the sign-in too. For local work without an OAuth app, put `DEV_LOGIN=` and a username that is in your local database in `.dev.vars`: `http://localhost:8787/login` and the sign-in buttons then sign you in as them and claim their profile. It only works on `localhost`. Take it out to try GitHub's own sign-in there.
-- It asks GitHub for no scope, uses the token once to read who signed in, and doesn't keep it.
+- There are two ways to sign in. With "Accept", they accept the privacy policy, and GitHub is asked for `user:email`. Their main address then goes into `gift_mail`, for emails about gifts. Without it, GitHub is asked for no scope. The token is used once and not kept.
+- Who claimed their profile before sees an alert there until they accept or decline. After that, it is a setting on their Manage tab. An address is only there while they agree: turning it off deletes it and keeps the answer.
+- With `DEV_LOGIN`, "Accept" still goes to GitHub, as only GitHub knows the address. The app there needs the callback URL of `localhost`.
 - Who leaves is deleted. Only their account number stays, in `removed`, so that nobody can add them again. They can come back by signing in.
-- To take someone off by hand, add their number to `removed` and delete them from `users`, `rank_history`, `country_places`, `claims` and `awards`.
+- To take someone off by hand, add their number to `removed` and delete them from `users`, `rank_history`, `country_places`, `claims`, `gift_mail` and `awards`.
 
 ## Banned countries
 

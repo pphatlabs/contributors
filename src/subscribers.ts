@@ -160,7 +160,11 @@ export async function confirm(db: D1Database, token: string): Promise<boolean> {
 }
 
 export async function unsubscribe(db: D1Database, token: string) {
-	await db.prepare("DELETE FROM subscribers WHERE token = ?").bind(token).run();
+	await db.batch([
+		db.prepare("DELETE FROM subscribers WHERE token = ?").bind(token),
+		// The answer stays, so that we don't ask again.
+		db.prepare("UPDATE gift_mail SET email = NULL WHERE token = ?").bind(token),
+	]);
 }
 
 /** Where these people stood on that Monday, and on the one before. Who wasn't on the leaderboard then is left out. */

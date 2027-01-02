@@ -312,7 +312,7 @@ export async function refreshUsers(env: Env, project: boolean) {
 			// They left while this was reading them. Nothing to keep.
 			if (error instanceof Removed) return;
 			if (error instanceof NotFound) {
-				await env.DB.batch(["users", "rank_history", "country_places", "claims", "awards"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
+				await env.DB.batch(["users", "rank_history", "country_places", "claims", "gift_mail", "awards"].map((table) => env.DB.prepare(`DELETE FROM ${table} WHERE github_id = ?`).bind(row.github_id)));
 				await env.CARDS?.delete(String(row.github_id));
 				tally.removed++;
 				console.log(JSON.stringify({ message: "removed: the account no longer exists", login: row.login }));

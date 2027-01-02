@@ -47,6 +47,10 @@ function github(url: RequestInfo | URL, init?: RequestInit) {
 		expect(new Headers(init!.headers).get("Authorization")).toBe("Bearer user-token");
 		return Promise.resolve(Response.json(signsIn));
 	}
+	if (String(url) === "https://api.github.com/user/emails") {
+		expect(new Headers(init!.headers).get("Authorization")).toBe("Bearer user-token");
+		return Promise.resolve(emails());
+	}
 	if (String(url) === "https://api.resend.com/emails/batch") {
 		const answer = resend();
 		if (answer.ok) mails.push(...JSON.parse(init!.body as string));
@@ -91,6 +95,8 @@ function github(url: RequestInfo | URL, init?: RequestInit) {
 
 /** What was sent through Resend, and what it answers. */
 let mails: { from: string; to: string; subject: string; html: string; text: string; headers?: Record<string, string> }[] = [];
+/** What GitHub says about the addresses of who signs in. */
+let emails: () => Response = () => new Response("", { status: 404 });
 let resend: () => Response = () => Response.json({ data: [] });
 
 /** Who GitHub says has signed in, and what the Worker sent to find out. */
@@ -129,10 +135,11 @@ beforeAll(async () => {
 	await applyD1Migrations(env.DB, (env as unknown as { TEST_MIGRATIONS: Parameters<typeof applyD1Migrations>[1] }).TEST_MIGRATIONS);
 });
 beforeEach(async () => {
-	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers", "claims", "removed", "sessions", "email_links", "awards", "country_places"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
+	await env.DB.batch(["users", "rank_history", "snapshots", "subscribers", "claims", "removed", "sessions", "email_links", "gift_mail", "awards", "country_places"].map((table) => env.DB.prepare(`DELETE FROM ${table}`)));
 	accounts = [];
 	asked = [];
 	mails = [];
+	emails = () => new Response("", { status: 404 });
 	resend = () => Response.json({ data: [] });
 	shots = [];
 	browser = () => new Response("picture");
@@ -1482,6 +1489,72 @@ describe("claiming a profile", () => {
 		expect(unclaimed).not.toContain("<b>Claimed profile</b>");
 	});
 
+	describe("asking for the email address", () => {
+		const has = (email: string | null, more = {}) => void (emails = () => Response.json([{ email: "other@example.com", primary: false, verified: true }, { email, primary: true, verified: true, ...more }]));
+		const stored = async () => (await env.DB.prepare("SELECT github_id, email FROM gift_mail").all()).results;
+		const open = async (path: string, Cookie = "") => (await send(path, { headers: { Cookie } })).text();
+		const ASK = "May we email you?";
+
+		it("offers to sign in with and without it, and only asks GitHub who accepted", async () => {
+			has("Ann.Lee@gmail.com");
+			const page = await open("/users/ann?claim");
+			expect(page).toContain('href="/auth/github?accept&amp;login=ann">Accept and sign in</a>');
+			expect(page).toContain('href="/auth/github?login=ann">Sign in without email</a>');
+			expect((await start("?accept&login=ann")).to.searchParams.get("scope")).toBe("user:email");
+			// A link on another site can't accept it for them.
+			const foreign = await send("/auth/github?accept&login=ann", { redirect: "manual", headers: { "Sec-Fetch-Site": "cross-site" } });
+			expect(new URL(foreign.headers.get("Location")!).searchParams.has("scope")).toBe(false);
+
+			await signIn(ann);
+			expect(await stored()).toEqual([]);
+			const { response, cookie } = await signIn(ann, "?accept&login=ann");
+			expect(response.headers.get("Location")).toBe("/users/ann?claim&mail=on");
+			expect(await stored()).toEqual([{ github_id: 1, email: "AnnLee@gmail.com" }]);
+			expect((await account(cookie)).user).toMatchObject({ gift_mail: "AnnLee@gmail.com", ask_email: false });
+			const mine = await open("/users/ann?tab=manage&mail=on", cookie);
+			expect(mine).toContain("Thank you. We’ll email you");
+			expect(mine).toContain("AnnLee@gmail.com");
+			for (const text of [await open("/users/ann"), await open("/users/ann?claim"), JSON.stringify(await get("/api/users/ann"))]) expect(text).not.toMatch(/AnnLee|ask_email/);
+		});
+
+		it("asks who claimed before, until they answer", async () => {
+			const { cookie } = await signIn(ann);
+			for (const path of ["/users/ann", "/users/ann?tab=manage"]) expect(await open(path, cookie)).toContain(ASK);
+			for (const path of ["/users/ann", "/users/bob"]) expect(await open(path)).not.toContain(ASK);
+			expect(await open("/users/bob", cookie)).not.toContain(ASK);
+			// Their own account, so there is none to choose.
+			expect((await start("?accept&login=ann", cookie)).to.searchParams.has("prompt")).toBe(false);
+
+			expect((await act("stop-gift-mail", cookie)).headers.get("Location")).toBe("/claim?mail=off");
+			expect(await stored()).toEqual([{ github_id: 1, email: null }]);
+			for (const path of ["/users/ann", "/users/ann?tab=manage"]) expect(await open(path, cookie)).not.toContain(ASK);
+			expect(await open("/users/ann?tab=manage", cookie)).toContain("Turn on");
+		});
+
+		it("stores nothing if GitHub gives no verified address", async () => {
+			vi.spyOn(console, "error").mockImplementation(() => {});
+			for (const none of [() => has("a@b.co", { verified: false }), () => has("1+ann@users.noreply.github.com"), () => has(null), () => void (emails = () => new Response("", { status: 404 }))]) {
+				none();
+				const { response, cookie } = await signIn(ann, "?accept");
+				expect(response.headers.get("Location")).toBe("/claim?problem=noemail");
+				expect((await account(cookie)).user).toMatchObject({ listed: true, ask_email: true });
+			}
+			expect(await stored()).toEqual([]);
+		});
+
+		it("deletes it when they unsubscribe or leave", async () => {
+			has("ann@example.com");
+			const { cookie } = await signIn(ann, "?accept");
+			const { token } = (await env.DB.prepare("SELECT token FROM gift_mail").first<{ token: string }>())!;
+			expect(await open(`/unsubscribe?gifts&token=${token}`)).toContain(`action="/unsubscribe?gifts&amp;token=${token}"`);
+			const gone = await send(`/unsubscribe?gifts&token=${token}`, { method: "POST", redirect: "manual", body: new URLSearchParams() });
+			expect(gone.headers.get("Location")).toBe("/unsubscribe?done&gifts");
+			expect(await stored()).toEqual([{ github_id: 1, email: null }]);
+			await act("remove", cookie);
+			expect(await stored()).toEqual([]);
+		});
+	});
+
 	it("claims a profile from its own page, and comes back to it", async () => {
 		const open = async (path: string, Cookie = "") => {
 			const response = await send(path, { headers: { Cookie } });
@@ -1979,15 +2052,13 @@ describe("claiming a profile", () => {
 		});
 
 		describe("by email", () => {
-			/** They confirmed their address, and had this week's email. */
-			const reads = (id: number, email: string, more: { confirmed?: number | null; week?: string } = {}) =>
-				env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week, github_id) VALUES (?, ?, 1, ?, ?, ?)")
-					.bind(email, `token-${email}`, more.confirmed === undefined ? 1 : more.confirmed, more.week ?? "2999-01-01", id)
-					.run();
+			const reads = (id: number, email: string | null) => env.DB.prepare("INSERT INTO gift_mail VALUES (?, ?, ?, 1)").bind(id, email, `token-${email}`).run();
 
-			it("tells who gets their rank by email what is new for them", async () => {
+			it("tells who accepted it what is new for them", async () => {
 				await reads(2, "bob@example.com");
-				await reads(1, "ann@example.com", { confirmed: null });
+				await reads(1, null);
+				// Being subscribed isn't enough.
+				await env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week, github_id) VALUES ('ann@example.com', 'a', 1, 1, '2999-01-01', 1)").run();
 				const went = await give({ to: "several", username: "ann,bob", gift: ["sponsor", "border-2025"], reason: "Winner <b>of</b> 2027", until: day(3), mail: "1" });
 				expect([went.get("given"), went.get("mailed"), went.has("unmailed")]).toEqual(["ann,bob", "1", false]);
 				expect(await pageOf(`/users/maker?${went}`, cookie)).toContain("Given to @ann and @bob. 1 email sent.");
@@ -1996,7 +2067,7 @@ describe("claiming a profile", () => {
 				expect(mail).toMatchObject({ to: "bob@example.com", subject: "2 gifts for you", headers: { "List-Unsubscribe": "<https://example.com/unsubscribe?token=token-bob@example.com>" } });
 				expect(mail!.html).toContain("Winner &lt;b&gt;of&lt;/b&gt; 2027");
 				expect(mail!.html).toContain('href="https://example.com/users/bob"');
-				for (const text of ["- Sponsor: ", "- Border of 2025: ", "Reason: Winner <b>of</b> 2027", "Until ", "/unsubscribe?token=token-bob@example.com"]) expect(mail!.text).toContain(text);
+				for (const text of ["- Sponsor: ", "- Border of 2025: ", "Reason: Winner <b>of</b> 2027", "Until ", "/unsubscribe?gifts&token=token-bob@example.com"]) expect(mail!.text).toContain(text);
 
 				// What they had already isn't news.
 				await give({ username: "bob", gift: ["sponsor", "early"], accept: "1", mail: "1" });
@@ -2027,7 +2098,12 @@ describe("claiming a profile", () => {
 
 			it("leaves room for the weekly email and the confirmations", async () => {
 				// 70 wait for the weekly email, which leaves 5 of the day's 100.
-				for (let i = 0; i < 70; i++) await reads(i < 8 ? 2 : 900 + i, `r${i}@example.com`, { week: "2020-01-06" });
+				await env.DB.batch(Array.from({ length: 70 }, (_, i) => env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week) VALUES (?1, ?1, 1, 1, '2020-01-06')").bind(`r${i}@example.com`)));
+				for (let id = 101; id < 106; id++) {
+					accounts.push({ id, login: `u${id}` });
+					await submit(`u${id}`);
+				}
+				for (const id of [1, 2, creator.id, 101, 102, 103, 104, 105]) await reads(id, `g${id}@example.com`);
 				const went = await give({ to: "all", gift: "sponsor", mail: "1" });
 				expect([went.get("mailed"), went.get("unmailed")]).toEqual(["5", "3"]);
 				expect(mails).toHaveLength(5);

@@ -1,9 +1,9 @@
 import { calendar } from "./calendar.js";
-import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
+import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge, withPolicy } from "./dom.js";
 import { countryPicker, datePicker, peoplePicker, stepper, yearOf } from "./fields.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, giftName, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, README_CRUMB, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
+import { acceptPath, arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, giftName, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, README_CRUMB, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
 
 /**
  * @import { Account, Gift, UserDetail } from "../src/api"
@@ -163,6 +163,7 @@ function profileOf(user, profileOwner, managed) {
               tabs.map((tab) => h("a", { href: tabPath(user.login, tab), "data-stay": true, "aria-current": tab === at && "page" }, CLAIM_TEXT.tabs[tab]))),
             form("sign-out", h("button", { class: "btn" }, "Sign out"))),
           managed ? manage(managed, user, () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle)) : [
+            user.ask_email && h("div", { class: "manage" }, askForEmail(user.login)),
             h("div", { class: "sections" }, sectionsOf(user).filter(({ shown }) => shown).map(({ id }) => cards[id]())),
             h("p", { class: "updated" }, "Updated ", h("time", { datetime: new Date(user.refreshed_at).toISOString() }, new Date(user.refreshed_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })))
           ])),
@@ -171,12 +172,12 @@ function profileOf(user, profileOwner, managed) {
 }
 
 /** What only the owner can do. @param {NonNullable<Account["user"]>} account @param {UserDetail} user @param {() => void} editBorder */
-function manage({ weekly, creator, offers }, user, editBorder) {
+function manage({ login, weekly, creator, offers, gift_mail, ask_email }, user, editBorder) {
   const badges = arrangedBadges(user);
   const params = new URLSearchParams(location.search);
   const { error, notice } = manageView(params, creator);
   const { yearlyBorder, yearlyStyle, yearlyTitle } = userView(user);
-  const said = [error && h("p", { class: "error", role: "alert" }, error), notice && h("p", { class: "notice", role: "status" }, notice)];
+  const said = [error && h("p", { class: "error", role: "alert" }, error), notice && h("p", { class: "notice", role: "status" }, notice), ask_email && askForEmail(login)];
   if (ownTab(params, creator) === "give") return h("div", { class: "manage" }, said, giveAway());
   return h("div", { class: "manage" },
     said,
@@ -197,6 +198,7 @@ function manage({ weekly, creator, offers }, user, editBorder) {
         : form("weekly",
           h("input", { type: "email", name: "email", required: true, maxlength: 254, placeholder: "you@example.com", autocomplete: "email", "aria-label": "Email address" }),
           h("button", { class: "btn outline" }, "Get it"))),
+    !ask_email && giftMail(login, gift_mail),
     badges.length > 0 && arrange("badges", "badge", "Achievements", CLAIM_TEXT.badges, badges.map(({ badge, shown }) => ({ ...badge, shown })), user.badge_choice !== null),
     arrange("sections", "section", "Cards on your profile", CLAIM_TEXT.sections, sectionsOf(user), user.sections !== null),
     h("section", { class: "card danger-zone" },
@@ -207,6 +209,22 @@ function manage({ weekly, creator, offers }, user, editBorder) {
 /** What a gift looks like: the medal of a badge, or a ring in the color of a border. @param {string} gift */
 const giftSign = (gift) =>
   isAward(gift) ? h("i", { class: "medal" }, icon(AWARDS[gift].icon)) : h("i", { class: "border-preview ring yearly-winner", "data-style": Number(gift.slice(GIVEN_BORDER.length)) % 12 });
+
+/** Asks the owner whether we may email them about gifts, until they answer. @param {string} login */
+function askForEmail(login) {
+  const { note, title, text, yes, no } = CLAIM_TEXT.giftMail.ask;
+  return h("section", { class: "card offer consent" },
+    icon("envelope"),
+    h("div", {}, h("small", {}, note), h("h2", {}, title), h("p", {}, withPolicy(text))),
+    form("stop-gift-mail", h("a", { class: "btn primary", href: acceptPath(login) }, yes), h("button", { class: "btn" }, no)));
+}
+
+/** What they answered, to change it. @param {string} login @param {string | null} email */
+const giftMail = (login, email) =>
+  h("section", { class: "card offer consent answered" },
+    icon("envelope"),
+    h("div", {}, h("h2", {}, CLAIM_TEXT.giftMail.title), email && h("small", {}, email), h("p", {}, email ? CLAIM_TEXT.giftMail.on : withPolicy(CLAIM_TEXT.giftMail.ask.text))),
+    email ? form("stop-gift-mail", h("button", { class: "btn outline" }, CLAIM_TEXT.giftMail.turnOff)) : h("a", { class: "btn outline", href: acceptPath(login) }, CLAIM_TEXT.giftMail.turnOn));
 
 /** Something the owner was given and has yet to accept. @param {Gift} offer */
 const offered = (offer) =>

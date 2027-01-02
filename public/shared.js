@@ -79,6 +79,8 @@ export const userPath = (login) => `/users/${encodeURIComponent(login)}`;
 /** Where someone claims this profile, and then manages it. Without a name, it's about whoever is signed in. @param {string} [login] @param {string} [problem] A key of CLAIM_PROBLEMS. */
 export const claimPath = (login, problem) =>
   login ? `${userPath(login)}?claim${problem ? `&problem=${problem}` : ""}` : `/claim${problem ? `?problem=${problem}` : ""}`;
+/** Where someone accepts the policy: they sign in, and GitHub also gives their email address. @param {string} [login] */
+export const acceptPath = (login) => `/auth/github?accept${login ? `&login=${encodeURIComponent(login)}` : ""}`;
 /**
  * A tab of someone's own profile. What became of a form goes along in `params`.
  * @param {string} login @param {"overview" | "manage" | "give"} tab @param {URLSearchParams} [params]
@@ -1338,9 +1340,11 @@ export function mailView(pathname, params) {
   if (pathname.startsWith("/claim")) {
     if (params.has("done")) return { title: "Your rank by email", heading: "Your rank is", em: "on its way.", text: "It is in the next weekly email, on Monday or in the days after." };
     if (!token) return { title: "Link expired", heading: "This link has", em: "expired.", text: "Sign in and enter the address again, and we’ll send a new one." };
-    return { title: "Confirm your rank by email", heading: "One last", em: "click.", text: "Confirm that you want this person’s rank in the weekly email to your address, and an email when they are given a badge or border. If you aren’t subscribed yet, this also subscribes you.", form: { action: `/claim/email/confirm?token=${encodeURIComponent(token)}`, button: "Confirm" } };
+    return { title: "Confirm your rank by email", heading: "One last", em: "click.", text: "Confirm that you want this person’s rank in the weekly email to your address. If you aren’t subscribed yet, this also subscribes you.", form: { action: `/claim/email/confirm?token=${encodeURIComponent(token)}`, button: "Confirm" } };
   }
   if (pathname.startsWith("/unsubscribe")) {
+    if (params.has("gifts") && params.has("done")) return { title: "Unsubscribed", heading: "No more", em: "emails.", text: "The address is deleted, and we won’t email you about badges and borders. You can turn it on again on your profile." };
+    if (params.has("gifts") && token) return { title: "Unsubscribe", heading: "No more emails", em: "about gifts?", text: "This deletes the email address that GitHub gave us. You keep your badges and borders.", form: { action: `/unsubscribe?gifts&token=${encodeURIComponent(token)}`, button: "Unsubscribe" } };
     if (params.has("done")) return { title: "Unsubscribed", heading: "You’re", em: "unsubscribed.", text: "Your email address is deleted. You won’t get the weekly top 10 anymore." };
     if (!token) return { title: "Unsubscribe", heading: "Which", em: "address?", text: "Open the unsubscribe link in one of our emails. It knows which address to delete." };
     return { title: "Unsubscribe", heading: "Leave the", em: "weekly top 10?", text: "This deletes your email address. You can subscribe again at any time.", form: { action: `/unsubscribe?token=${encodeURIComponent(token)}`, button: "Unsubscribe" } };
@@ -1378,7 +1382,7 @@ export const PRIVACY = [
   {
     heading: "If you subscribe to the weekly email",
     text: [
-      "We store your email address, when you subscribed and confirmed it, and which email you got last and when. We use them only to send you the week’s top 10 and, if you asked for your rank in it, to tell you about a badge or border we gave you. We never sell or share them for advertising.",
+      "We store your email address, when you subscribed and confirmed it, and which email you got last and when. We use them only to send you the week’s top 10, and we never sell or share them for advertising.",
       "You only get it after you confirm your address. An address that isn’t confirmed is deleted within 8 days.",
       "Every weekly email has an unsubscribe link. Using it deletes your address from our database at once.",
     ],
@@ -1388,16 +1392,17 @@ export const PRIVACY = [
     text: [
       "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge or border we gave you, with the reason and until when, including the badge for starring this project on GitHub. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile. To show the icon of their website, our server gets it from there and keeps it for a day. The website doesn’t learn who looks at the profile.",
       "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture, badges and rank history too.",
-      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture, badges and rank history here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
+      "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture, badges, rank history and the email address from GitHub here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
       "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",
     ],
   },
   {
     heading: "If you claim your profile",
     text: [
-      "You sign in at GitHub, which tells us your account number and username. We get no access to your code, your email address or anything private, and don’t keep the key that GitHub gives us.",
+      "You sign in at GitHub, which tells us your account number and username. We get no access to your code or anything private, and don’t keep the key that GitHub gives us.",
+      "If you accept this policy when you sign in, or later on your profile, GitHub also tells us the main email address of your account. We store it with your account number and when you accepted, and use it only to tell you about a badge or border we gave you. You can turn that off at any time, on your Manage tab or with the link in those emails. That deletes the address, and we keep only your account number and that you said no, so that we don’t ask again. Signing in works without it too.",
       "We store that the profile is claimed, and when, and how you set up your profile: its border, its achievements and the order of its cards. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
-      "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, we also write to it when we give you a badge or border. You can undo the link at any time, which ends both.",
+      "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, you can undo the link at any time.",
     ],
   },
   {
@@ -1414,7 +1419,7 @@ export const PRIVACY = [
   {
     heading: "Who else is involved",
     text: [
-      "Cloudflare hosts the site and its database. Resend delivers the emails, so it receives subscribers’ addresses and keeps its own records of what it sent.",
+      "Cloudflare hosts the site and its database. Resend delivers the emails, so it receives the addresses we write to and keeps its own records of what it sent.",
       "Profile photos and the photos in our New Year countdown load from GitHub, and the Web Story loads its player from Google’s AMP servers. Your browser asks them directly, so they see your IP address.",
     ],
   },
@@ -1427,6 +1432,7 @@ export const BANNED = "Adding accounts isn’t available in your country. You ca
 const CLAIM_PROBLEMS = {
   ...MAIL_PROBLEMS,
   busy: "You asked for this a few times already. Try again tomorrow.",
+  noemail: "You’re signed in, but GitHub gave us no verified email address. Check that your account has one, and try again.",
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
   border: "That border isn’t unlocked. End a year first in your country to unlock it.",
@@ -1457,8 +1463,8 @@ export const CLAIM_TEXT = {
   editBorder: "Edit border",
   reset: "Reset",
   resetTitle: "Back to the default order, with everything on",
-  weekly: "Your own rank and count every Monday, next to the top 10, and an email when we give you a badge or border. We ask the address to confirm first.",
-  weeklyOn: "Your rank and count are in your email every Monday, next to the top 10. We also write when we give you a badge or border.",
+  weekly: "Your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
+  weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
   weeklyState: { on: "On, every Monday", off: "Off" },
   creator: "Only you see this",
   give: "Give away",
@@ -1499,9 +1505,20 @@ export const CLAIM_TEXT = {
     accept: "They have to accept it",
     acceptNote: "It waits on their Manage tab, and shows nowhere until they do.",
     mail: "Tell them by email",
-    mailNote: "Only reaches who gets their rank by email. We know nobody else’s address.",
+    mailNote: "Only reaches who accepted emails about gifts. We know nobody else’s address.",
   },
   offer: "A gift for you",
+  /** Whether we may email them about gifts. `ask` is until they answer. */
+  giftMail: {
+    ask: { note: "We updated our privacy policy", title: "May we email you?", text: ["We’d like to tell you when you get a badge or border. If you accept our ", ", GitHub gives us your email address for that. You can turn it off at any time."], yes: "Accept", no: "No, thanks" },
+    title: "Emails about gifts",
+    on: "We email you there when you get a badge or border.",
+    turnOn: "Turn on",
+    turnOff: "Turn off",
+  },
+  policy: "privacy policy",
+  accept: "Accept and sign in",
+  signIn: ["“Accept” means that you accept our ", ", and that GitHub gives us your email address, so that we can tell you when you get a badge or border. You can turn that off at any time. Without it, we only learn who you are. Either way, we get no access to your code."],
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
@@ -1513,7 +1530,7 @@ export function claimView({ available, user, profile }, params) {
   const problem = params.get("problem") ?? "";
   const signsIn = !user || (profile && !profile.mine);
   const error = Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : signsIn && !available ? CLAIM_PROBLEMS.off : undefined;
-  const base = { error, notice: /** @type {string | undefined} */ (undefined), who: profile ?? (user && { ...user, claimed: user.listed }), signIn: /** @type {{ href: string, text: string } | undefined} */ (undefined) };
+  const base = { error, notice: /** @type {string | undefined} */ (undefined), who: profile ?? (user && { ...user, claimed: user.listed }), signIn: /** @type {{ accept: string, href: string, text: string } | undefined} */ (undefined) };
   if (profile && !profile.mine) {
     const { login, claimed } = profile;
     const title = claimed ? `Manage @${login}` : `Claim @${login}`;
@@ -1526,12 +1543,12 @@ export function claimView({ available, user, profile }, params) {
         : claimed
           ? `This profile is claimed. If it’s yours, sign in to GitHub as @${login} to manage it.`
           : `Is this you? Sign in to GitHub as @${login} to show that this profile is yours. With another account, you claim that one’s profile instead, and are added if you aren’t listed yet.`,
-      signIn: available ? { href: `/auth/github?login=${encodeURIComponent(login)}`, text: user ? "Use another account" : "Sign in with GitHub" } : undefined,
+      signIn: available ? { accept: acceptPath(login), href: `/auth/github?login=${encodeURIComponent(login)}`, text: user ? "Use another account without email" : "Sign in without email" } : undefined,
     };
   }
   if (!user) {
     const title = "Claim your profile";
-    return { ...base, title, heading: title, text: "Sign in with GitHub to claim your profile. If you aren’t on the leaderboard yet, signing in adds you.", signIn: available ? { href: "/auth/github", text: "Sign in with GitHub" } : undefined };
+    return { ...base, title, heading: title, text: "Sign in with GitHub to claim your profile. If you aren’t on the leaderboard yet, signing in adds you.", signIn: available ? { accept: acceptPath(), href: "/auth/github", text: "Sign in without email" } : undefined };
   }
   // Somebody else added them after they signed in.
   if (!user.listed && profile) return { ...base, title: `Claim @${profile.login}`, heading: `Claim @${profile.login}`, text: "You’re signed in with this account, so you can claim the profile right away." };
@@ -1569,7 +1586,7 @@ function givenText(params) {
 /** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params @param {boolean} [creator] */
 export function manageView(params, creator = false) {
   const problem = params.get("problem") ?? "";
-  const done = ["sent", "border", "badges", "sections", "accepted", "declined", "reset"].find((key) => params.has(key));
+  const done = ["sent", "border", "badges", "sections", "accepted", "declined", "reset"].find((key) => params.has(key)) ?? (["on", "off"].includes(params.get("mail") ?? "") ? `mail-${params.get("mail")}` : undefined);
   return {
     error: Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : undefined,
     notice: (creator && givenText(params)) || (done && {
@@ -1580,6 +1597,8 @@ export function manageView(params, creator = false) {
       accepted: "It’s yours. It shows on your profile now.",
       declined: "Gift declined.",
       reset: "Back to the default.",
+      "mail-on": "Thank you. We’ll email you when you get a badge or border.",
+      "mail-off": "OK, no emails about gifts. You can turn them on below at any time.",
     }[done]) || undefined,
   };
 }

@@ -132,6 +132,8 @@ export interface UserDetail extends Person {
 	socials: Social[];
 	/** Only set on the personal server-rendered profile bootstrap. */
 	profile_owner?: boolean;
+	/** Only for its owner: whether they have yet to say if we may email them about gifts. */
+	ask_email?: boolean;
 	joined_at: string;
 	refreshed_at: number;
 	tracked: number;
@@ -187,6 +189,10 @@ export interface Account {
 		creator: boolean;
 		/** Whether their own rank is in a weekly email. */
 		weekly: boolean;
+		/** Where we email them about gifts. Null if we mustn't. */
+		gift_mail: string | null;
+		/** Whether they have yet to say if we may. */
+		ask_email: boolean;
 		/** What they were given and have yet to accept. Only they see it. */
 		offers: Gift[];
 		/** How many people are on the leaderboard, and where this one stands. Empty if they aren't listed. */
