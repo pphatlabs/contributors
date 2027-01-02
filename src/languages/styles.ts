@@ -16,6 +16,7 @@ export { neubrutalism } from "./neubrutalism";
 // Blocks
 export { blocks } from "./blocks";
 // Bento
+export { bento } from "./bento";
 // Magazine
 // Retro
 // Chaos

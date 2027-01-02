@@ -632,6 +632,7 @@ const LANGUAGE_STYLES = {
   // Blocks
   blocks: "A bright, bold mosaic",
   // Bento
+  bento: "Tidy tiles, one fact each",
   // Magazine
   // Retro
   // Chaos
