@@ -1566,7 +1566,7 @@ describe("claiming a profile", () => {
 			expect(mails).toHaveLength(1);
 		});
 
-		it("verifies who shares it, and who claimed before it was asked until they answer", async () => {
+		it("only verifies who shares it, whenever they claimed", async () => {
 			const verified = async () => {
 				const marks = [(await get("/api/users/ann")).claimed, (await get("/api/users")).users.find((user: any) => user.login === "ann").claimed, (await open("/users/ann")).includes("<b>Claimed profile</b>")];
 				expect(new Set(marks).size).toBe(1);
@@ -1587,9 +1587,10 @@ describe("claiming a profile", () => {
 
 			await env.DB.batch([env.DB.prepare("DELETE FROM gift_mail"), env.DB.prepare("UPDATE claims SET claimed_at = ?").bind(Date.UTC(2027, 0, 1))]);
 			forget();
-			expect(await verified()).toBe(true);
-			await act("stop-gift-mail", cookie);
 			expect(await verified()).toBe(false);
+			expect(await open("/users/ann", cookie)).toContain(ASK);
+			await signIn(ann, "?accept");
+			expect(await verified()).toBe(true);
 		});
 
 		it("stores nothing if GitHub gives no verified address", async () => {
