@@ -27,13 +27,11 @@ export function forget() {
 	kept = undefined;
 }
 
-/** Since then, the sign-in page asks for the email address. */
-const ASKED_SINCE = Date.UTC(2027, 0, 2, 4, 41);
 /**
- * Whether a profile gets the verified badge, which is `claimed` everywhere outside this Worker: who shares their email address,
- * and who claimed before that was asked, until they answer. For a query with `c` of claims and `m` of gift_mail, each joined or empty.
+ * Whether a profile gets the verified badge, which is `claimed` everywhere outside this Worker: its owner claimed it and shares
+ * their email address. For a query with `c` of claims and `m` of gift_mail, each joined or empty.
  */
-export const VERIFIED = `(c.github_id IS NOT NULL AND (m.email IS NOT NULL OR (m.github_id IS NULL AND c.claimed_at < ${ASKED_SINCE})))`;
+export const VERIFIED = "(c.github_id IS NOT NULL AND m.email IS NOT NULL)";
 
 /** Only a mark beside a name, so the lists work without. */
 async function claimed(db: D1Database): Promise<Set<number>> {
