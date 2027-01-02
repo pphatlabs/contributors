@@ -239,7 +239,7 @@ app.get("/auth/github/callback", async (c) => {
 		if (signIn.banned) return c.redirect(claimPath(login, "country"), 303);
 		// After the answer, so that nobody waits for it.
 		if (signIn.welcome !== null) c.executionCtx.waitUntil(welcome(c.env, signIn.welcome, originOf(c.req.url)));
-		if (accepted) return c.redirect(signIn.email ? `${claimPath(login)}${login ? "&" : "?"}mail=on` : claimPath(login, "noemail"), 303);
+		if (accepted) return c.redirect(signIn.problem ? claimPath(login, signIn.problem) : `${claimPath(login)}${login ? "&" : "?"}mail=on`, 303);
 	} catch (error) {
 		console.error(JSON.stringify({ message: "sign-in failed", error: String(error) }));
 		return c.redirect(claimPath(login, "signin"), 303);

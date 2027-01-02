@@ -1593,13 +1593,19 @@ describe("claiming a profile", () => {
 		});
 
 		it("stores nothing if GitHub gives no verified address", async () => {
-			vi.spyOn(console, "error").mockImplementation(() => {});
-			for (const none of [() => has("a@b.co", { verified: false }), () => has("1+ann@users.noreply.github.com"), () => has(null), () => void (emails = () => new Response("", { status: 404 }))]) {
+			const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+			for (const none of [() => has("a@b.co", { verified: false }), () => has("1+ann@users.noreply.github.com"), () => has(null)]) {
 				none();
 				const { response, cookie } = await signIn(ann, "?accept");
 				expect(response.headers.get("Location")).toBe("/claim?problem=noemail");
 				expect((await account(cookie)).user).toMatchObject({ listed: true, ask_email: true });
 			}
+			// The app may not read it, which isn't their fault.
+			emails = () => new Response("", { status: 403 });
+			const { response, cookie } = await signIn(ann, "?accept&login=ann");
+			expect(response.headers.get("Location")).toBe("/users/ann?claim&problem=emailoff");
+			expect(await open("/users/ann?tab=manage&problem=emailoff", cookie)).toContain("a problem on our side");
+			expect(logged).toHaveBeenCalledWith(expect.stringContaining("Email addresses"));
 			expect(await stored()).toEqual([]);
 		});
 
