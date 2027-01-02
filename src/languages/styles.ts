@@ -13,6 +13,7 @@
 // Magazine
 // Retro
 // Chaos
+export { chaos } from "./chaos";
 // 3D product
 // Radar
 // Pixel art

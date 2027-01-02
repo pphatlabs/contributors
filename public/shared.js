@@ -629,6 +629,7 @@ const LANGUAGE_STYLES = {
   // Magazine
   // Retro
   // Chaos
+  chaos: "Loud stickers, all over the place",
   // 3D product
   // Radar
   // Pixel art
