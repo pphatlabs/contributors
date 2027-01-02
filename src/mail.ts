@@ -124,13 +124,37 @@ function moved(from: number, to: number) {
 
 const MEDALS = ["#ffd566", "#d5dae2", "#e6a06f"];
 
-/** The week's top 10. Only the token and `me` differ between readers. */
-export async function weeklyMail(origin: string, token: string, { places, before, me }: { places: Place[]; before: Place[]; me?: Standing }): Promise<Mail> {
+const GAP = html`<tr><td height="12" style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr>`;
+
+/** How much of something, as a line. `share` is from 0 to 1. */
+function bar(share: number, color: string, rest: string) {
+	const width = Math.max(1, Math.min(100, Math.round(share * 100)));
+	const part = (size: number, fill: string) => html`<td width="${size}%" height="4" bgcolor="${fill}" style="width:${size}%;height:4px;background-color:${fill};border-radius:2px;font-size:0;line-height:0">&nbsp;</td>`;
+	return html`<table ${TABLE} style="margin-top:8px"><tr>${part(width, color)}${width < 100 && part(100 - width, rest)}</tr></table>`;
+}
+
+/** What happened in the top 10 since the week before, as sentences of names and what is said about them. Empty if that week wasn't saved. */
+function newsOf(places: Place[], before: Place[]): [names: string, rest: string][] {
+	if (!before.length) return [];
+	const was = new Map(before.map(({ login, rank }) => [login, rank]));
+	const nameOf = ({ name, login }: Place) => name?.trim() || login;
+	const ups = places.flatMap((place) => (was.has(place.login) ? [{ place, up: was.get(place.login)! - place.rank }] : [])).sort((a, b) => b.up - a.up);
+	const fresh = places.filter(({ login }) => !was.has(login));
+	return [
+		// If two climbed as much, neither did the most.
+		...(ups[0] && ups[0].up > 0 && ups[0].up !== ups[1]?.up ? [[nameOf(ups[0].place), ` climbed the most, by ${plural(ups[0].up, "place")}.`] as [string, string]] : []),
+		...(fresh.length === 1 ? [[nameOf(fresh[0]!), ` joined the top ${places.length}.`] as [string, string]] : fresh.length ? [[`${fresh.length} people`, ` joined the top ${places.length}.`] as [string, string]] : []),
+	];
+}
+
+/** The week's top 10. Only the token, `me` and `invite` differ between readers. `invite` is for who hasn't asked for their own rank. */
+export async function weeklyMail(origin: string, token: string, { places, before, me, invite }: { places: Place[]; before: Place[]; me?: Standing; invite?: boolean }): Promise<Mail> {
 	const date = day(places[0]!.day, { day: "numeric", month: "long", year: "numeric" });
-	const subject = `Top ${places.length} GitHub contributors, ${date}`;
+	const top = `Top ${places.length} GitHub contributors, ${date}`;
 	const unsubscribe = `${origin}/unsubscribe?token=${token}`;
 	const total = places.reduce((sum, { count }) => sum + count, 0);
-	const [first, ...others] = places as [Place, ...Place[]];
+	const [first, ...behind] = places as [Place, ...Place[]];
+	const [medals, others] = [behind.slice(0, 2), behind.slice(2)];
 	const nameOf = ({ name, login }: Pick<Place, "name" | "login">) => name?.trim() || login;
 	const about = ({ login, country }: Place) => `@${login}${country ? ` · ${countryName(country)}` : ""}`;
 	const photo = (place: Place, size: number) =>
@@ -140,6 +164,17 @@ export async function weeklyMail(origin: string, token: string, { places, before
 		return step && html`<span style="color:${step.color}">${step.text}</span>`;
 	};
 	const mine = me && me.last !== null ? moved(me.last, me.rank) : null;
+	// Names stay out of it, as anyone can choose theirs.
+	const subject = me ? `You’re number ${number(me.rank)} this week${me.last !== null && me.last !== me.rank ? `, ${me.last > me.rank ? "up" : "down"} ${number(Math.abs(me.last - me.rank))}` : ""}. ${top}` : top;
+	// Only against as many people as then.
+	const more = before.length === places.length ? total - before.reduce((sum, { count }) => sum + count, 0) : 0;
+	const sum = places.length > 1 ? `Together they made ${plural(total, "contribution")} in 7 days${more ? `, ${number(Math.abs(more))} ${more > 0 ? "more" : "fewer"} than the top ${places.length} the week before` : ""}.` : "";
+	const news = newsOf(places, before);
+	const lead = behind[0] ? first.count - behind[0].count : 0;
+	const last = places.at(-1)!;
+	const inside = me && places.some(({ login }) => login === me.login);
+	const goal = !me || places.length < 10 ? "" : inside ? `You’re in the top ${places.length}.` : `${plural(Math.max(1, last.count - me.count + 1), "more contribution")} would have put you in the top ${places.length}.`;
+	const offer = "Want your own rank in this email?";
 	const why = "You get this every week because you subscribed and confirmed this address.";
 	const span = "Contributions in the 7 days up to this date, as GitHub counts them.";
 
@@ -152,43 +187,52 @@ export async function weeklyMail(origin: string, token: string, { places, before
 			main: html`<tr><td class="pad" style="padding:0 28px 28px">
 <p style="margin:0 0 10px;${FONT};font-size:13px;line-height:18px;color:${MUTED}">${date}</p>
 <h1 class="big" style="margin:0;${FONT};font-size:40px;line-height:44px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">The week’s top ${places.length}, <span style="${SERIF};letter-spacing:0">ranked by their work.</span></h1>
-<p style="margin:14px 0 0;${FONT};font-size:15px;line-height:23px;color:${MUTED}">Together they made ${plural(total, "contribution")} in 7 days.</p>
+${sum && html`<p style="margin:14px 0 0;${FONT};font-size:15px;line-height:23px;color:${MUTED}">${sum}</p>`}${news.length > 0 && html`<p style="margin:6px 0 0;${FONT};font-size:15px;line-height:23px;color:${MUTED}">${news.map(([names, rest], i) => html`${i > 0 && " "}<span style="color:#ededed">${names}</span>${rest}`)}</p>`}
 </td></tr>
 ${me && html`<tr><td class="pad" bgcolor="#13242d" style="padding:20px 28px;background-color:#13242d;border-radius:24px">
 <table ${TABLE}><tr>
 <td style="${FONT};font-size:13px;line-height:19px;color:${MUTED}"><span style="color:#55cfff;font-weight:600">You</span><br><a href="${origin + userPath(me.login)}" style="font-size:17px;line-height:24px;font-weight:600;color:#ffffff;text-decoration:none;word-break:break-word">${nameOf(me)}</a><br>${plural(me.count, "contribution")}</td>
 <td align="right" style="${FONT};font-size:12px;line-height:18px;color:${MUTED};white-space:nowrap"><span style="font-size:30px;line-height:36px;font-weight:600;letter-spacing:-0.03em;color:#ffffff">#${number(me.rank)}</span><br>of ${number(me.tracked)}${mine && html` &nbsp;<span style="color:${mine.color}">${mine.text}</span>`}</td>
 </tr></table>
+${goal && html`${!inside && bar(me.count / last.count, "#55cfff", "#28404c")}<p style="margin:10px 0 0;${FONT};font-size:13px;line-height:19px;color:#cfcfcf">${goal}</p>`}
 </td></tr>
-<tr><td height="12" style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr>
+${GAP}
 `}<tr><td class="pad" bgcolor="#221f16" style="padding:24px 28px;background-color:#221f16;border-radius:24px">
 <table ${TABLE}><tr>
 <td width="84" valign="middle"><a href="${origin + userPath(first.login)}">${photo(first, 68)}</a></td>
 <td valign="middle" style="${FONT};font-size:13px;line-height:19px;color:${MUTED}"><span style="color:${MEDALS[0]};font-weight:600">Number 1</span> ${move(first)}<br><a href="${origin + userPath(first.login)}" style="font-size:20px;line-height:27px;font-weight:600;color:#ffffff;text-decoration:none;word-break:break-word">${nameOf(first)}</a><br>${about(first)}</td>
-</tr><tr><td colspan="2" style="padding-top:16px;${FONT};font-size:14px;line-height:20px;color:${MUTED}"><span style="font-size:44px;line-height:48px;font-weight:600;letter-spacing:-0.04em;color:#ffffff">${number(first.count)}</span>&nbsp; ${first.count === 1 ? "contribution" : "contributions"}</td></tr></table>
+</tr><tr><td colspan="2" style="padding-top:16px;${FONT};font-size:14px;line-height:20px;color:${MUTED}"><span style="font-size:44px;line-height:48px;font-weight:600;letter-spacing:-0.04em;color:#ffffff">${number(first.count)}</span>&nbsp; ${first.count === 1 ? "contribution" : "contributions"}${lead > 0 && html`<br>${number(lead)} ahead of number 2`}</td></tr></table>
 </td></tr>
-${others.length > 0 && html`<tr><td height="12" style="height:12px;font-size:0;line-height:0">&nbsp;</td></tr>
+${medals.length > 0 && html`${GAP}
+<tr><td><table ${TABLE} style="table-layout:fixed"><tr>${medals.map((place, i) => {
+				const tint = ["#1e2023", "#231c18"][i]!;
+				return html`${i > 0 && html`<td width="12" style="width:12px;font-size:0;line-height:0">&nbsp;</td>`}<td class="pad" valign="top" bgcolor="${tint}" style="padding:22px 24px;background-color:${tint};border-radius:24px;${FONT};font-size:12px;line-height:18px;color:${MUTED};word-break:break-word"><a href="${origin + userPath(place.login)}">${photo(place, 52)}</a>
+<div style="margin-top:12px;font-size:13px;line-height:19px"><span style="color:${MEDALS[place.rank - 1] ?? MUTED};font-weight:600">Number ${place.rank}</span> ${move(place)}</div>
+<a href="${origin + userPath(place.login)}" style="font-size:16px;line-height:22px;font-weight:600;color:#ffffff;text-decoration:none;word-break:break-word">${nameOf(place)}</a><br>${about(place)}
+<div style="margin-top:10px"><span style="font-size:26px;line-height:32px;font-weight:600;letter-spacing:-0.03em;color:#ffffff">${number(place.count)}</span><br>${place.count === 1 ? "contribution" : "contributions"}</div></td>`;
+			})}</tr></table></td></tr>
+`}${others.length > 0 && html`${GAP}
 <tr><td class="pad" bgcolor="#181818" style="padding:8px 28px;background-color:#181818;border-radius:24px">
 <table ${TABLE}>${others.map((place, i) => {
 				const line = i ? "border-top:1px solid #292929;" : "";
 				return html`<tr>
 <td width="32" style="${line}padding:13px 0;${FONT};font-size:15px;line-height:20px;font-weight:600;color:${MEDALS[place.rank - 1] ?? MUTED}">${place.rank}</td>
 <td width="52" style="${line}padding:13px 0"><a href="${origin + userPath(place.login)}">${photo(place, 40)}</a></td>
-<td style="${line}padding:13px 10px 13px 0;${FONT};font-size:12px;line-height:18px;color:${MUTED}"><a href="${origin + userPath(place.login)}" style="font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;word-break:break-word">${nameOf(place)}</a><br>${about(place)}</td>
+<td style="${line}padding:13px 10px 13px 0;${FONT};font-size:12px;line-height:18px;color:${MUTED}"><a href="${origin + userPath(place.login)}" style="font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;word-break:break-word">${nameOf(place)}</a><br>${about(place)}${bar(place.count / first.count, "#8a8a8a", "#292929")}</td>
 <td align="right" style="${line}padding:13px 0;${FONT};font-size:12px;line-height:18px;color:${MUTED};white-space:nowrap"><span style="font-size:16px;line-height:20px;font-weight:600;color:#ffffff">${number(place.count)}</span><br>${move(place)}</td>
 </tr>`;
 			})}</table>
 </td></tr>`}
-<tr><td class="pad" style="padding:28px 28px 0">${button(`${origin}/`, "See the full leaderboard")}</td></tr>`,
+<tr><td class="pad" style="padding:28px 28px 0">${button(`${origin}/`, "See the full leaderboard")}${invite && html`<p style="margin:20px 0 0;${FONT};font-size:14px;line-height:21px;color:#cfcfcf">${offer} ${link(`${origin}/claim`, "Claim your profile")}</p>`}</td></tr>`,
 			foot: html`${span}<br><br>${why}<br>${link(unsubscribe, "Unsubscribe")} &nbsp;·&nbsp; ${link(`${origin}/privacy`, "Privacy policy")}`,
 		}),
 		text: clean(
-			`The week's top ${places.length} GitHub contributors, ${date}\n\n${me ? `You: rank ${number(me.rank)} of ${number(me.tracked)}, ${plural(me.count, "contribution")}${mine ? ` [${mine.text}]` : ""}\n\n` : ""}${places
+			`The week's top ${places.length} GitHub contributors, ${date}\n\n${[sum, ...news.map((one) => one.join(""))].filter(Boolean).map((line) => `${line}\n`).join("")}${sum || news.length ? "\n" : ""}${me ? `You: rank ${number(me.rank)} of ${number(me.tracked)}, ${plural(me.count, "contribution")}${mine ? ` [${mine.text}]` : ""}\n${goal && `${goal}\n`}\n` : ""}${places
 				.map((place) => {
 					const step = moveOf(place, before);
 					return `${place.rank}. ${nameOf(place)} (@${place.login}${place.country ? `, ${countryName(place.country)}` : ""}): ${plural(place.count, "contribution")}${step ? ` [${step.text}]` : ""}`;
 				})
-				.join("\n")}\n\nThe full leaderboard: ${origin}/\n\n${span}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
+				.join("\n")}\n\nThe full leaderboard: ${origin}/\n${invite ? `${offer} Claim your profile: ${origin}/claim\n` : ""}\n${span}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
 		),
 	};
 }
