@@ -229,11 +229,23 @@ function giveAway() {
   const give = /** @type {HTMLButtonElement} */ (h("button", { class: "btn primary", disabled: true }, "Give"));
   const take = /** @type {HTMLButtonElement} */ (h("button", { class: "btn danger", name: "take", value: "1", formnovalidate: true, disabled: true }, "Take away"));
   const field = (/** @type {string} */ name) => /** @type {HTMLInputElement} */ (body.elements.namedItem(name));
-  const several = () => /** @type {RadioNodeList} */ (body.elements.namedItem("to")).value === "several";
+  const mode = () => /** @type {"one" | "several" | "all"} */ (/** @type {RadioNodeList} */ (body.elements.namedItem("to")).value);
+  const several = () => mode() === "several";
   const gifts = () => /** @type {HTMLInputElement[]} */ ([...body.querySelectorAll('[name="gift"]')]);
 
   /** Draws who is picked again, and what would happen to them. */
   const show = () => {
+    const chosen = gifts().some(({ checked }) => checked);
+    const all = mode() === "all";
+    // Who was picked stays, for when it is for them again.
+    name.disabled = all;
+    for (const input of /** @type {NodeListOf<HTMLInputElement>} */ (picked.querySelectorAll("input"))) input.disabled = all;
+    if (all) {
+      give.disabled = take.disabled = !chosen;
+      outcome.textContent = "";
+      for (const input of gifts()) input.parentElement?.classList.remove("owned");
+      return;
+    }
     const rules = { claimed: field("claimed").checked, country: field("country").value || null, least: Number(field("least").value) };
     const why = [...people.values()].map((user) => unfit({ claimed: user.claimed, country: user.country, year: user.periods.find(({ period }) => period === "1y")?.count ?? 0 }, rules));
     picked.replaceChildren(...[...people.values()].map((user, i) => h("li", { class: why[i] && "unfit" },
@@ -243,7 +255,6 @@ function giveAway() {
       h("button", { type: "button", "aria-label": `Remove ${user.login}`, onclick: () => { people.delete(user.login); show(); name.focus(); } }, icon("close")))));
     name.required = !people.size;
     const typed = name.value.trim() !== "";
-    const chosen = gifts().some(({ checked }) => checked);
     const fit = why.filter((reason) => !reason).length;
     for (const input of gifts()) input.parentElement?.classList.toggle("owned", people.size > 0 && [...people.values()].every((user) => user.gifts.some(({ gift }) => gift === input.value)));
     // A name that was typed and not picked goes along too. The server looks it up.
@@ -311,7 +322,7 @@ function giveAway() {
     },
   }));
 
-  const target = (/** @type {"one" | "several"} */ value) => h("label", {}, h("input", {
+  const target = (/** @type {"one" | "several" | "all"} */ value) => h("label", {}, h("input", {
     type: "radio", name: "to", value, checked: value === "one",
     onchange: () => {
       hint.textContent = recipient[value];
@@ -325,7 +336,7 @@ function giveAway() {
   const row = (title, note, control) => h("label", { class: "term" }, h("span", {}, h("b", {}, title), note && h("small", {}, note)), control);
   const toggle = (/** @type {string} */ name, /** @type {string} */ label) => h("span", { class: "toggle" }, h("input", { type: "checkbox", name, value: "1", "aria-label": label }), h("i"));
   const body = form("give",
-    h("fieldset", { class: "who" }, h("legend", {}, "Who"), h("div", { class: "segment" }, target("one"), target("several")), picked, name, hits, hint),
+    h("fieldset", { class: "who" }, h("legend", {}, "Who"), h("div", { class: "segment" }, target("one"), target("several"), target("all")), picked, name, hits, hint),
     h("fieldset", {}, h("legend", {}, "Badges"), Object.entries(AWARDS).map(([id, { name, note, metal }]) => gift(id, metal, h("span", {}, h("b", {}, name), h("small", {}, note))))),
     h("fieldset", { class: "years" }, h("legend", {}, "Borders"), borderYears().map((year) => gift(GIVEN_BORDER + year, "", h("b", {}, year)))),
     h("fieldset", { class: "terms" }, h("legend", {}, "Terms"),
@@ -337,6 +348,9 @@ function giveAway() {
       row(terms.accept, terms.acceptNote, toggle("accept", terms.accept))),
     h("div", { class: "acts" }, give, take, outcome));
   body.addEventListener("change", show);
+  body.addEventListener("submit", (event) => {
+    if (mode() === "all" && !confirm(CLAIM_TEXT.sure[event.submitter === take ? "take" : "give"])) event.preventDefault();
+  });
   return h("section", { class: "card give" },
     h("header", {}, h("h2", {}, CLAIM_TEXT.give), h("span", { class: "chip" }, CLAIM_TEXT.creator)),
     h("p", {}, CLAIM_TEXT.giveText),

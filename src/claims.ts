@@ -229,10 +229,10 @@ export async function forgetEnded(db: D1Database, now: Date) {
 	}
 }
 
-/** Finds people by their names, with what the terms of a gift ask about. By name in lower case. */
-async function peopleNamed(db: D1Database, logins: string[]) {
+/** Finds people by their names, or everyone, with what the terms of a gift ask about. By name in lower case. */
+async function peopleNamed(db: D1Database, logins: string[] | null) {
 	const { results } = await db.prepare(`SELECT u.github_id, u.login, u.country, u.c_1y AS year, c.github_id IS NOT NULL AS claimed FROM users u LEFT JOIN claims c USING (github_id)
-		WHERE u.login COLLATE NOCASE IN (SELECT value FROM json_each(?)) ORDER BY u.refreshed_at`).bind(JSON.stringify(logins)).all<{ github_id: number; login: string; country: string | null; year: number; claimed: number }>();
+		${logins ? "WHERE u.login COLLATE NOCASE IN (SELECT value FROM json_each(?))" : ""} ORDER BY u.refreshed_at`).bind(...(logins ? [JSON.stringify(logins)] : [])).all<{ github_id: number; login: string; country: string | null; year: number; claimed: number }>();
 	// A name can pass from one account to another. The newest wins, as in findUser.
 	return new Map(results.map((person) => [person.login.toLowerCase(), { ...person, claimed: Boolean(person.claimed) }]));
 }
@@ -247,12 +247,12 @@ const onlyCreator = (session: Session) => {
 	if (session.github_id !== CREATOR) throw new Error("Only the creator gives badges and borders");
 };
 
-/** Gives people badges and borders, if they fit the terms. Giving one again changes its terms, and never makes someone accept what they already have. Only for the creator of the site. */
-export async function giveAway(db: D1Database, session: Session, logins: string[], gifts: string[], terms: Terms & { until: string | null; reason: string | null; accept: boolean }): Promise<Outcome> {
+/** Gives people badges and borders, if they fit the terms. Giving one again changes its terms, and never makes someone accept what they already have. Without names, it goes to everyone. Only for the creator of the site. */
+export async function giveAway(db: D1Database, session: Session, logins: string[] | null, gifts: string[], terms: Terms & { until: string | null; reason: string | null; accept: boolean }): Promise<Outcome> {
 	onlyCreator(session);
 	const people = await peopleNamed(db, logins);
 	const skipped: Outcome["skipped"] = [];
-	const got = logins.flatMap((login) => {
+	const got = (logins ?? [...people.keys()]).flatMap((login) => {
 		const person = people.get(login.toLowerCase());
 		const why = person ? unfit(person, terms) : "nobody";
 		if (why) skipped.push([person?.login ?? login, why]);
@@ -285,6 +285,13 @@ export async function takeAway(db: D1Database, session: Session, logins: string[
 		else outcome.skipped.push([person?.login ?? login, person ? "none" : "nobody"]);
 	}
 	return outcome;
+}
+
+/** The same, from everyone who has one of them. Says how many people that were. */
+export async function takeFromAll(db: D1Database, session: Session, gifts: string[]) {
+	onlyCreator(session);
+	const { results } = await db.prepare("DELETE FROM awards WHERE award IN (SELECT value FROM json_each(?)) RETURNING github_id").bind(JSON.stringify(gifts)).all<{ github_id: number }>();
+	return new Set(results.map((row) => row.github_id)).size;
 }
 
 /** Takes what they were given, or turns it down. False if it isn't waiting for them. */

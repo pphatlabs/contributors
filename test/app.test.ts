@@ -1883,6 +1883,22 @@ describe("claiming a profile", () => {
 			expect(await get("/api/users/ann")).toMatchObject({ awards: [], given_borders: ["2025"] });
 		});
 
+		it("gives to everyone who fits, and takes it from everyone", async () => {
+			await env.DB.prepare("UPDATE users SET country = 'KH' WHERE login IN ('ann', 'bob')").run();
+			// A name left in the field doesn't narrow it down.
+			const went = await give({ to: "all", username: "ann", gift: ["sponsor", "border-2025"], country: "KH", accept: "1" });
+			expect([went.get("all"), went.get("unfit"), went.has("waits")]).toEqual(["2", "1", true]);
+			expect(await count("awards")).toBe(4);
+			expect(await pageOf(`/users/maker?${went}`, cookie)).toContain("Given to 2 people. It shows once they accept it on their Manage tab, unless they had it already. 1 person doesn’t fit the terms.");
+			expect((await give({ to: "all", gift: "early" })).get("all")).toBe("3");
+			expect((await give({ to: "all" })).get("problem")).toBe("gift");
+
+			const gone = await give({ to: "all", gift: ["sponsor", "early"], take: "1" });
+			expect(gone.get("lost")).toBe("3");
+			expect((await env.DB.prepare("SELECT DISTINCT award FROM awards").all()).results).toEqual([{ award: "border-2025" }]);
+			expect(await pageOf(`/users/maker?${gone}`, cookie)).toContain("Taken away from 3 people.");
+		});
+
 		it("refuses a form that doesn't add up, and gives nothing", async () => {
 			const fine = { to: "one", username: "bob", gift: "sponsor" };
 			for (const [fields, problem] of [
