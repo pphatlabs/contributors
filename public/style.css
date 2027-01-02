@@ -405,7 +405,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 .manage form { display: flex; align-items: center; gap: 8px; }
 .manage :is(input:not([type="checkbox"]), select) { min-width: 0; min-height: max(40px, var(--target)); background-color: var(--raised); }
 .manage select { padding: 0 32px 0 14px; border: 0; border-radius: 26px; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); color: var(--text); font: inherit; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-position: right 19px center, right 14px center; background-size: 5px 5px; background-repeat: no-repeat; }
-/* The same with a field to search in, which needs the script. */
+/* What opens a panel to choose from, which needs the script, see fields.js. */
 .picker { position: relative; flex: 0 0 240px; min-width: 0; }
 .picker > button { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: max(40px, var(--target)); padding: 0 14px; border: 0; border-radius: 26px; background: var(--raised); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .picker > button:is(:hover, [aria-expanded="true"]) { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.28); }
@@ -425,6 +425,37 @@ h1 + .claimed { width: 18px; height: 18px; }
 .options li.at { background: rgb(var(--ink) / 0.08); }
 .options [aria-selected="true"] { font-weight: 500; }
 .options [aria-selected="true"] > .icon:last-child { color: var(--accent); }
+/* A calendar, with the usual choices above it. */
+.options.dates { left: auto; width: 344px; padding: 12px; }
+.shortcuts { display: flex; flex-wrap: wrap; gap: 4px; }
+.shortcuts button { min-height: max(30px, calc(var(--target) - 6px)); padding: 0 8px; border: 0; border-radius: 999px; background: rgb(var(--ink) / 0.06); color: var(--body); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.shortcuts button:hover { background: rgb(var(--ink) / 0.12); }
+.shortcuts [aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.turn { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 4px; }
+.turn b { font-size: 13px; font-weight: 500; }
+.turn button { display: grid; place-items: center; width: var(--target); height: var(--target); border: 0; border-radius: 10px; background: none; cursor: pointer; }
+.turn button:hover:enabled { background: rgb(var(--ink) / 0.07); }
+.turn button:disabled { opacity: 0.3; cursor: default; }
+.days { border-radius: 10px; }
+.days:focus-visible { outline: 0; }
+.days [role="row"] { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.days [role="row"] > :is(small, span) { display: grid; place-items: center; height: 36px; border-radius: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.days [role="row"] > small { height: 26px; color: var(--faint); font-size: 11px; }
+.days [aria-selected] { cursor: pointer; }
+.days [aria-selected]:hover { background: rgb(var(--ink) / 0.07); }
+.days .today { color: var(--accent); font-weight: 600; }
+.days:focus-visible .at { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.days [aria-selected="true"], .days [aria-selected="true"]:hover { background: var(--strong); color: var(--on-strong); font-weight: 500; }
+.days [aria-disabled], .days [aria-disabled]:hover { background: none; color: var(--faint); opacity: 0.5; cursor: default; }
+/* A number, with both of its buttons at the end. */
+.stepper { position: relative; display: flex; flex: 0 0 240px; align-items: center; min-width: 0; }
+.manage .stepper input { width: 100%; padding-right: calc(2 * var(--target) + 12px); appearance: textfield; }
+.stepper input::-webkit-inner-spin-button { display: none; }
+.stepper button { position: absolute; right: 4px; display: grid; place-items: center; width: calc(var(--target) - 4px); height: calc(var(--target) - 4px); border: 0; border-radius: 50%; background: rgb(var(--ink) / 0.07); color: var(--text); cursor: pointer; }
+.stepper button:first-of-type { right: calc(var(--target) + 4px); }
+.stepper button:hover:enabled { background: rgb(var(--ink) / 0.14); }
+.stepper button:disabled { opacity: 0.4; cursor: default; }
+.stepper .icon { width: 14px; height: 14px; }
 .manage .btn.danger { min-height: max(40px, var(--target)); }
 .chip { display: inline-block; padding: 0 9px; border-radius: 999px; background: rgb(var(--ink) / 0.07); color: var(--muted); font-size: 11.5px; font-weight: 500; line-height: 20px; white-space: nowrap; }
 .manage h2 .chip { margin-left: 4px; }
@@ -1214,8 +1245,9 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
   .views a { padding: 0 10px; white-space: nowrap; }
   .views .btn { padding: 0 10px; white-space: nowrap; }
   .manage { grid-template-columns: minmax(0, 1fr); }
-  .manage .term:has(> :is(input, select, .picker)) { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
-  .term > :is(input, select, .picker, [name="reason"]) { flex: none; width: 100%; }
+  .manage .term:has(> :is(input, select, .picker, .stepper)) { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
+  .term > :is(input, select, .picker, .stepper, [name="reason"]) { flex: none; width: 100%; }
+  .options.dates { left: 0; width: auto; }
   .manage .offer { flex-wrap: wrap; }
   .offer form { flex-basis: 100%; }
   .give .years { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
