@@ -397,6 +397,28 @@ describe("project badges", () => {
 	});
 });
 
+describe("the Newbie badge", () => {
+	it("marks people in the list for their first 7 days on it", async () => {
+		accounts = [{ id: 1, login: "ann", days: [3] }, { id: 2, login: "bob" }, { id: 3, login: "cy" }];
+		for (const { login } of accounts) await submit(login);
+		const age = (login: string, ms: number) => env.DB.prepare("UPDATE users SET added_at = ? WHERE login = ?").bind(Date.now() - ms, login).run();
+		const newbies = async () => (await get("/api/users")).users.filter((u: any) => u.newbie).map((u: any) => u.login);
+		const marks = async () => (await (await send("/")).text()).split('<span class="role newbie" title="New on this leaderboard">Newbie</span>').length - 1;
+		expect(await newbies()).toEqual(["ann", "bob", "cy"]);
+		// On the podium and in the table.
+		expect(await marks()).toBe(3);
+
+		await age("bob", 7 * 86_400_000 - 60_000);
+		await age("cy", 7 * 86_400_000);
+		expect(await newbies()).toEqual(["ann", "bob"]);
+		expect(await marks()).toBe(2);
+
+		// Reading them from GitHub again doesn't make them new again.
+		await refresh();
+		expect(await newbies()).toEqual(["ann", "bob"]);
+	});
+});
+
 describe("the Lover badge", () => {
 	const lovers = async () => {
 		const found = [];

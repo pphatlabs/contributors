@@ -1,4 +1,4 @@
-import { ALL_PERIODS, AWARDS, day, FAQ, FAQ_PAGE, LANGUAGES, OVERVIEW, PERIODS, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, README_TEMPLATES, README_THEMES, REPO_URL, SECTIONS, SUBSCRIBE_PAGE } from "../public/shared.js";
+import { ALL_PERIODS, AWARDS, day, FAQ, FAQ_PAGE, LANGUAGES, NEWBIE_DAYS, OVERVIEW, PERIODS, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, README_TEMPLATES, README_THEMES, REPO_URL, SECTIONS, SUBSCRIBE_PAGE } from "../public/shared.js";
 import { FEED } from "./feed";
 import { SITE_DESCRIPTION } from "./pages";
 import { STORY } from "./story";
@@ -26,7 +26,7 @@ Address: \`${origin}/\`
 - Countries can be chosen from a strip under the headline, each with its number of users.
 - People with the same count share a rank.
 - "Add a user" takes a GitHub username, \`@username\` or profile link, without signing in. Organizations can't be added. Adding isn't available in some countries.
-- Marks beside a name: a check for a profile that its owner claimed and shared their email address for, and the roles Creator and Contributor for the people who build the site.
+- Marks beside a name: a check for a profile that its owner claimed and shared their email address for, and the roles Creator and Contributor for the people who build the site. In the list, Newbie marks who was added in the last ${NEWBIE_DAYS} days.
 - The \`/\` key jumps to the search and Escape clears it. The footer has a switch between a dark theme, the default, and a light one.
 
 ## Profiles
@@ -123,7 +123,7 @@ JSON, without a key. Prefer it over reading the pages. An error is \`{ "error": 
 
 A page of the leaderboard. Parameters, all optional: \`period\` (${code(Object.keys(PERIODS))}), \`country\`, \`q\`, \`page\`.
 
-- \`users\`: up to ${PAGE_SIZE} of \`{ login, name, avatar_url, country, count, rank, role, claimed }\`.
+- \`users\`: up to ${PAGE_SIZE} of \`{ login, name, avatar_url, country, count, rank, role, claimed, newbie }\`. \`newbie\` is true for the first ${NEWBIE_DAYS} days after someone was added.
 - \`matches\`: how many people the search and country leave. \`pageSize\` and \`page\` say which of them these are.
 - \`top\`: the highest count in the country. \`tracked\`: everyone on the leaderboard. \`unplaced\`: those without a country.
 - \`leaders\`: the top people of the past 7 days. \`countries\`: \`{ country, users, count }\` for each country.

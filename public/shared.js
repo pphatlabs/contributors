@@ -26,6 +26,13 @@ export const medalOf = ({ count, rank }) => (count > 0 ? MEDALS[rank - 1] : unde
 /** The people who build this project: the name of their badge, and what it means. @type {Record<Role, [string, string]>} */
 export const ROLES = { creator: ["Creator", "Created this leaderboard"], contributor: ["Contributor", "Contributed to this leaderboard's code"] };
 
+/** How long someone is new on the leaderboard, in days. */
+export const NEWBIE_DAYS = 7;
+/** The badge in the list of who is new: its name, and what it means. */
+export const NEWBIE = ["Newbie", "New on this leaderboard"];
+/** @param {number} addedAt When they were added. */
+export const isNewbie = (addedAt, now = Date.now()) => now - addedAt < NEWBIE_DAYS * 86_400_000;
+
 /** What the check beside a name says when pointed at, and to screen readers. @param {string} login */
 export const claimedBy = (login) => `Claimed by the owner, @${login}`;
 
