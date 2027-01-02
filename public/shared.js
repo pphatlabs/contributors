@@ -1367,12 +1367,15 @@ export const CLAIM_TEXT = {
   badges: "Choose what everyone sees on your profile and README cards, and in what order. New ones come last.",
   sections: "Put them in the order everyone sees. One with nothing to show is left out.",
   tabs: { overview: "Overview", manage: "Manage" },
-  border: "Use the default border, always the newest one you have, or any year you’ve earned or were given.",
+  border: "The ring around your photo. Pick the default, always your newest, or any year you have.",
+  defaultBorder: "Default border",
   editBorder: "Edit border",
-  weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
+  weekly: "Your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
-  award: "Only you see this. The badge shows first on their profile.",
-  giveBorder: "Only you see this. The year sets the color and shows on the border. They can switch to another one they have.",
+  weeklyState: { on: "On, every Monday", off: "Off" },
+  creator: "Only you see this",
+  award: "Shows first on their profile.",
+  giveBorder: "The year sets its color. They can switch to another one they have.",
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
@@ -1409,6 +1412,9 @@ export function claimView({ available, user, profile }, params) {
   return { ...base, title: "Profile not listed", heading: "Profile not listed", text: params.has("removed") ? "Your profile and rank history were deleted. It can take up to an hour for every page to update. Only you can add your profile again." : `@${user.login} isn’t on the leaderboard. Only you can add yourself back if you left.` };
 }
 
+/** Beside the title of a list with switches. @param {number} shown @param {number} all */
+export const shownText = (shown, all) => `${number(shown)} of ${number(all)} shown`;
+
 /** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params */
 export function manageView(params) {
   const problem = params.get("problem") ?? "";
@@ -1443,6 +1449,7 @@ export const ICONS = {
   minimize: "M5 12h14",
   restore: "M4 9h11v11H4zM9 9V4h11v11h-5",
   down: "M12 5v14M19 12l-7 7-7-7",
+  envelope: "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M2.5 7.5 12 13.5l9.5-6",
   grip: "M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01",
   left: "M19 12H5M12 19l-7-7 7-7",
   company: "M3 21h18M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M15 9h2a2 2 0 0 1 2 2v10M9 7h2M9 11h2M9 15h2",

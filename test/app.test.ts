@@ -1774,7 +1774,7 @@ describe("claiming a profile", () => {
 		const creatorPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
 		expect(creatorPage).toContain("<h1>maker</h1>");
 		expect(creatorPage).toContain("Give a badge");
-		expect(creatorPage).toContain('<section class="stacked award">');
+		expect(creatorPage).toContain('<section class="card creator-tools">');
 		expect(creatorPage).toContain('<button class="btn outline">Give</button>');
 		expect(creatorPage).not.toContain('<option value="project-contributor">');
 		expect((await act("award", cookie, { username: "@BOB", award: "sponsor" })).headers.get("Location")).toBe("/claim?given");
