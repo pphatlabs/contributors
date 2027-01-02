@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryChoices, countryName, giftName, GIVE_LIMIT, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, README_CRUMB, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, SKIPPED, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryChoices, countryName, flagOf, giftName, GIVE_LIMIT, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, README_CRUMB, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, SKIPPED, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
 
 /**
  * @import { Account, Gift, RankedUser, UserDetail, UserList } from "../src/api"
@@ -341,7 +341,7 @@ function giveAway() {
     h("fieldset", { class: "years" }, h("legend", {}, "Borders"), borderYears().map((year) => gift(GIVEN_BORDER + year, "", h("b", {}, year)))),
     h("fieldset", { class: "terms" }, h("legend", {}, "Terms"),
       row(terms.claimed, "", toggle("claimed", terms.claimed)),
-      row(terms.country, "", h("select", { name: "country" }, h("option", { value: "" }, "Any country"), countryChoices().map(({ code, name }) => h("option", { value: code }, name)))),
+      row(terms.country, "", h("select", { name: "country" }, h("option", { value: "" }, "Any country"), countryChoices().map(({ code, name }) => h("option", { value: code, "data-flag": flagOf(code) }, name)))),
       row(terms.least, "", h("input", { type: "number", name: "least", min: 0, max: 9999999, step: 1, inputmode: "numeric", placeholder: "0" })),
       row(terms.until, terms.untilNote, h("input", { type: "date", name: "until", min: new Date().toISOString().slice(0, 10) })),
       row(terms.reason, terms.reasonNote, h("input", { name: "reason", maxlength: REASON_LIMIT, placeholder: "Winner of the New Year giveaway", autocomplete: "off" })),

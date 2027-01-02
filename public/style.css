@@ -405,6 +405,22 @@ h1 + .claimed { width: 18px; height: 18px; }
 .manage form { display: flex; align-items: center; gap: 8px; }
 .manage :is(input:not([type="checkbox"]), select) { min-width: 0; min-height: max(40px, var(--target)); background-color: var(--raised); }
 .manage select { padding: 0 32px 0 14px; border: 0; border-radius: 26px; box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.14); color: var(--text); font: inherit; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-position: right 19px center, right 14px center; background-size: 5px 5px; background-repeat: no-repeat; }
+/* The open list, in the browsers that let it be styled. The others show their own. The flag isn't in the text, as typing a letter jumps to what starts with it. */
+@supports (appearance: base-select) {
+  .manage select, .manage select::picker(select) { appearance: base-select; }
+  .manage select { align-items: center; cursor: pointer; }
+  .manage select:is(:hover, :open) { box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.28); }
+  .manage select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .manage select::picker-icon { display: none; }
+  .manage select::picker(select) { max-height: 320px; margin-block: 6px; padding: 6px; border: 0; border-radius: 16px; background: light-dark(var(--card), var(--raised)); box-shadow: 0 16px 40px rgb(0 0 0 / 0.28), inset 0 0 0 1px var(--line); color: var(--text); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(var(--ink) / 0.24) transparent; }
+  .manage option { display: flex; align-items: center; gap: 10px; min-height: var(--target); padding: 6px 10px; border-radius: 10px; font-size: 13px; line-height: 18px; cursor: pointer; }
+  .manage option::before { content: attr(data-flag); flex: none; width: 20px; font: 16px/18px Flags, sans-serif; text-align: center; }
+  .manage option:not([data-flag])::before { content: none; }
+  .manage option::checkmark { order: 1; flex: none; margin-left: auto; color: var(--accent); }
+  .manage option:is(:hover, :focus-visible) { outline: 0; background: rgb(var(--ink) / 0.07); }
+  .manage option:checked { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 500; }
+  .manage option:checked:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+}
 .manage .btn.danger { min-height: max(40px, var(--target)); }
 .chip { display: inline-block; padding: 0 9px; border-radius: 999px; background: rgb(var(--ink) / 0.07); color: var(--muted); font-size: 11.5px; font-weight: 500; line-height: 20px; white-space: nowrap; }
 .manage h2 .chip { margin-left: 4px; }
