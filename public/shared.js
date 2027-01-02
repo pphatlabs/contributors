@@ -644,6 +644,7 @@ const LANGUAGE_STYLES = {
   // Radar
   radar: "A display from a spaceship",
   // Pixel art
+  pixel: "The screen of an old game",
   // Diagram
   // Flow
   // Isometric

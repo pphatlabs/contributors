@@ -28,6 +28,7 @@ export { product } from "./product";
 // Radar
 export { radar } from "./radar";
 // Pixel art
+export { pixel } from "./pixel";
 // Diagram
 // Flow
 // Isometric
