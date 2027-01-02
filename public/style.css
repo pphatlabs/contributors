@@ -214,12 +214,13 @@ th { padding: 8px 0; color: var(--faint); font-size: 12px; line-height: 16px; te
 .board tbody td:last-child { border-radius: 0 14px 14px 0; }
 .rank span { display: inline-grid; place-items: center; min-width: 34px; height: 34px; border-radius: 10px; color: var(--faint); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
-/* Who builds this project, in the style of GitHub's Staff label. */
+/* Who builds this project, and who is new on the list, in the style of GitHub's Staff label. */
 .name { display: flex; align-items: center; gap: 7px; }
 .person .name { flex-wrap: wrap; gap: 2px 10px; }
 .role { flex: none; padding: 0 7px; border: 1px solid; border-radius: 999px; font-size: 10.5px; line-height: 18px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
 .role.creator { border-color: #8957e5; color: #ab7df8; }
 .role.contributor { border-color: #238636; color: #3fb950; }
+.role.newbie { border-color: #1f6feb; color: #58a6ff; }
 
 /* The first three places: a metal tile and a quiet highlight. */
 @property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
@@ -1331,6 +1332,7 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
   .toolbar .pills :is([aria-current], [aria-pressed="true"])::after { background: var(--accent); box-shadow: none; }
   .role.creator { border-color: #8250df; color: #8250df; }
   .role.contributor { border-color: #1a7f37; color: #1a7f37; }
+  .role.newbie { border-color: #0969da; color: #0969da; }
   .avatar { background: var(--raised); }
   .steps [aria-current]::before { color: #ffffff; }
   .countries a[aria-current] { background: var(--raised); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent); }

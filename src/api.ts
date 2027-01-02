@@ -18,6 +18,8 @@ export interface RankedUser extends Person {
 	role: Role | null;
 	/** They signed in with GitHub to show that it's theirs. */
 	claimed: boolean;
+	/** Added to the leaderboard within the last NEWBIE_DAYS, see public/shared.js. */
+	newbie: boolean;
 }
 
 /** `GET /api/users` */
