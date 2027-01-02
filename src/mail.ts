@@ -294,6 +294,9 @@ function borderColor(year: number) {
 	return `#${channel(0)}${channel(8)}${channel(4)}`;
 }
 
+/** A dark shade of a color, for the card behind it. Mail programs know no transparent colors. */
+const shade = (color: string) => `#${[1, 3, 5].map((at) => Math.round(24 + (parseInt(color.slice(at, at + 2), 16) - 24) * 0.14).toString(16).padStart(2, "0")).join("")}`;
+
 /** Tells someone what they were given. `accept` if it waits until they agree. */
 export async function giftMail(origin: string, { token, login, name, avatar_url, gifts }: Receiver, { reason, until, accept }: { reason: string | null; until: string | null; accept: boolean }): Promise<Mail> {
 	const one = gifts.length === 1;
@@ -303,16 +306,33 @@ export async function giftMail(origin: string, { token, login, name, avatar_url,
 	const href = accept ? `${origin}/claim` : origin + userPath(login);
 	const label = accept ? "Accept or decline" : "See your profile";
 	const it = one ? "it" : "them";
-	const intro = `${name?.trim() || login}, TopContributor gave you ${one ? "something" : `${gifts.length} things`} for your profile.`;
+	const called = name?.trim() || login;
+	const borders = gifts.filter((gift) => !isAward(gift));
+	const intro = accept
+		? `${called}, TopContributor has ${one ? "something" : `${gifts.length} things`} for your profile. Do you want ${it}?`
+		: `${called}, TopContributor gave you ${one ? "something" : `${gifts.length} things`} for your profile.`;
+	const lasts = until ? `${untilText(until)}, then ${one ? "it goes" : "they go"} away` : `${one ? "It’s" : "They’re"} yours to keep`;
 	const next = accept
-		? `Nobody else sees ${it} until you accept. Sign in with GitHub as @${login} to choose.`
-		: `${one ? "It’s" : "They’re"} on your profile already.${gifts.some((gift) => !isAward(gift)) ? " You can pick your border on the Manage tab." : ""}`;
-	const noteOf = (gift: string) => (isAward(gift) ? "A badge, first on your profile" : "A border around your photo");
-	const look = (gift: string) => {
-		if (!isAward(gift)) return html`<img src="${avatarUrl(avatar_url, 46)}" width="46" height="46" alt="" style="display:block;padding:3px;border:3px solid ${borderColor(Number(gift.slice(GIVEN_BORDER.length)))};border-radius:50%">`;
+		? [
+				{ title: `Sign in as @${login}`, text: "With GitHub, as before." },
+				{ title: "Accept or decline", text: `The choice is at the top of your Manage tab. Nobody else sees ${it} until you accept.` },
+			]
+		: [
+				...(borders.length < gifts.length ? [{ title: gifts.length - borders.length === 1 ? "Your badge is on your profile" : "Your badges are on your profile", text: "Among your achievements, for everyone to see." }] : []),
+				...(borders.length ? [{ title: borders.length === 1 ? "Your border is ready" : "Your borders are ready", text: "Pick the one around your photo on your Manage tab.", href: `${origin}/claim` }] : []),
+			];
+	const noteOf = (gift: string) => (isAward(gift) ? `Badge · ${AWARDS[gift].note}` : "Border · Around your photo");
+	const colorOf = (gift: string) => (isAward(gift) ? SIGNS[gift].face : borderColor(Number(gift.slice(GIVEN_BORDER.length))));
+	const look = (gift: string, size: number) => {
+		if (!isAward(gift)) {
+			const line = Math.round(size / 18);
+			const photo = size - 4 * line;
+			return html`<img src="${avatarUrl(avatar_url, photo)}" width="${photo}" height="${photo}" alt="" style="display:block;padding:${line}px;border:${line}px solid ${colorOf(gift)};border-radius:50%">`;
+		}
 		const { sign, face, ink } = SIGNS[gift];
-		return html`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="58" height="58" align="center" valign="middle" bgcolor="${face}" style="width:58px;height:58px;border-radius:18px;background-color:${face};font-family:Arial,sans-serif;font-size:30px;line-height:58px;color:${ink}">${sign}</td></tr></table>`;
+		return html`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="${size}" height="${size}" align="center" valign="middle" bgcolor="${face}" style="width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.3)}px;background-color:${face};font-family:Arial,sans-serif;font-size:${Math.round(size * 0.52)}px;line-height:${size}px;color:${ink}">${sign}</td></tr></table>`;
 	};
+	const tint = shade(colorOf(gifts[0]!));
 	const why = "You get this because you accepted emails about badges and borders. Unsubscribing deletes your address, and your profile loses the verified badge.";
 
 	return {
@@ -320,25 +340,34 @@ export async function giftMail(origin: string, { token, login, name, avatar_url,
 		html: await frame({
 			origin,
 			title: subject,
-			preview: reason ?? next,
-			main: html`<tr><td class="pad" bgcolor="#181818" style="padding:36px 28px;background-color:#181818;border-radius:24px">
-<h1 class="big" style="margin:0;${FONT};font-size:36px;line-height:40px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">${one ? "A gift" : `${gifts.length} gifts`} <span style="${SERIF};letter-spacing:0">for you.</span></h1>
-<p style="margin:16px 0 12px;${FONT};font-size:16px;line-height:25px;color:#cfcfcf">${intro}</p>
-<table ${TABLE}>${gifts.map((gift, i) => {
-				const line = i ? "border-top:1px solid #292929;" : "";
-				return html`<tr>
-<td width="74" valign="middle" style="${line}padding:14px 0">${look(gift)}</td>
-<td valign="middle" style="${line}padding:14px 0;${FONT};font-size:13px;line-height:19px;color:${MUTED}"><span style="font-size:18px;line-height:25px;font-weight:600;color:#ffffff">${giftName(gift)}</span><br>${noteOf(gift)}</td>
-</tr>`;
-			})}</table>
-${(reason || until) && html`<table ${TABLE} style="margin-top:10px"><tr><td bgcolor="#222222" style="padding:16px 18px;background-color:#222222;border-radius:16px;${FONT};font-size:15px;line-height:23px;color:#ededed;word-break:break-word">${reason}${reason && until && raw("<br>")}${until && html`<span style="font-size:13px;line-height:20px;color:${MUTED}">${untilText(until)}</span>`}</td></tr></table>`}
-<p style="margin:20px 0 24px;${FONT};font-size:15px;line-height:23px;color:#cfcfcf">${next}</p>
-${button(href, label)}
-</td></tr>`,
+			preview: reason ?? `${gifts.map(giftName).join(", ")}. ${lasts}.`,
+			main: html`<tr><td class="pad" style="padding:0 28px 28px">
+<h1 class="big" style="margin:0;${FONT};font-size:40px;line-height:44px;font-weight:500;letter-spacing:-0.03em;color:#ffffff">${one ? "A gift" : `${gifts.length} gifts`} <span style="${SERIF};letter-spacing:0">for you.</span></h1>
+<p style="margin:14px 0 0;${FONT};font-size:16px;line-height:25px;color:#cfcfcf;word-break:break-word">${intro}</p>
+</td></tr>
+${one
+	? html`<tr><td class="pad" align="center" bgcolor="${tint}" style="padding:40px 28px 34px;background-color:${tint};border-radius:24px">
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td>${look(gifts[0]!, 108)}</td></tr></table>
+<p style="margin:22px 0 0;${FONT};font-size:26px;line-height:32px;font-weight:600;letter-spacing:-0.02em;color:#ffffff">${giftName(gifts[0]!)}</p>
+<p style="margin:4px 0 0;${FONT};font-size:14px;line-height:21px;color:#cfcfcf">${noteOf(gifts[0]!)}</p>
+<p style="margin:14px 0 0;${FONT};font-size:13px;line-height:19px;color:${colorOf(gifts[0]!)}">${lasts}</p>
+</td></tr>`
+	: html`<tr><td class="pad" bgcolor="${tint}" style="padding:10px 28px 18px;background-color:${tint};border-radius:24px">
+<table ${TABLE}>${gifts.map((gift) => html`<tr>
+<td width="76" valign="middle" style="padding:12px 0">${look(gift, 60)}</td>
+<td valign="middle" style="padding:12px 0;${FONT};font-size:13px;line-height:19px;color:#cfcfcf"><span style="font-size:18px;line-height:25px;font-weight:600;color:#ffffff">${giftName(gift)}</span><br>${noteOf(gift)}</td>
+</tr>`)}</table>
+<p style="margin:8px 0 0;${FONT};font-size:13px;line-height:19px;color:${colorOf(gifts[0]!)}">${lasts}</p>
+</td></tr>`}
+${reason && html`${GAP}
+<tr><td class="pad" bgcolor="#181818" style="padding:22px 28px;background-color:#181818;border-radius:24px;${FONT};font-size:13px;line-height:19px;color:${MUTED}">Why you got ${it}<br><span style="${SERIF};font-size:24px;line-height:32px;color:#ffffff;word-break:break-word">${reason}</span></td></tr>`}
+${GAP}
+${points(next.map((step, i) => ({ sign: accept ? String(i + 1) : "\u2713\ufe0e", ...step })))}
+<tr><td class="pad" style="padding:28px 28px 0">${button(href, label)}</td></tr>`,
 			foot: html`${why}<br>${link(unsubscribe, "Unsubscribe")} &nbsp;·&nbsp; ${link(`${origin}/privacy`, "Privacy policy")}`,
 		}),
 		text: clean(
-			`${intro}\n\n${gifts.map((gift) => `- ${giftName(gift)}: ${noteOf(gift)}`).join("\n")}\n\n${reason ? `Reason: ${reason}\n` : ""}${until ? `${untilText(until)}\n` : ""}${reason || until ? "\n" : ""}${next}\n\n${label}: ${href}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
+			`${intro}\n\n${gifts.map((gift) => `- ${giftName(gift)}: ${noteOf(gift)}`).join("\n")}\n\n${reason ? `Reason: ${reason}\n` : ""}${lasts}.\n\n${next.map(({ title, text }) => `${title}. ${text}`).join("\n")}\n\n${label}: ${href}\n\n${why}\nUnsubscribe: ${unsubscribe}\nPrivacy policy: ${origin}/privacy\n`,
 		),
 	};
 }
