@@ -320,6 +320,10 @@ export function earnedBadges(user) {
 export const ALL_PERIODS = "contribution-stats";
 /** The one with the languages of their repositories. */
 export const LANGUAGES = "languages";
+export const LANGUAGE_RINGS = "language-rings";
+export const LANGUAGE_NEON = "language-neon";
+/** The styles of that card. Only the first is among the stats, as the numbers are the same. Their ids are in people's READMEs. */
+export const LANGUAGE_CARDS = [{ id: LANGUAGES, label: "Top languages" }, { id: LANGUAGE_RINGS, label: "Language rings" }, { id: LANGUAGE_NEON, label: "Neon languages" }];
 /** Their ids are in addresses too, next to those of the badges. @param {UserDetail} user @returns {Stat[]} */
 export function statsOf(user) {
   const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
@@ -636,14 +640,14 @@ export const smallCardPath = (login, id, theme) => `${userPath(login)}/cards/${i
 export const SMALL_CARD = { width: 390, height: 96 };
 export const TALL_CARD = { width: 390, height: 212 };
 /** @param {string} id */
-const sizeOf = (id) => (id === ALL_PERIODS || id === LANGUAGES ? TALL_CARD : SMALL_CARD);
-/** What the studio shows with a picture: the big cards, and after the first one the languages, if there are any. @param {UserDetail} user */
-export function picturedCards({ login, languages }) {
-  const cards = PROFILE_CARDS.map((card) => ({ id: card.id, name: card.name, note: card.note, size: card.size, big: true, code: cardCode(login, card), src: (/** @type {"dark" | "light"} */ theme) => profileCardPath(login, card, theme) }));
-  if (!languages.length) return cards;
-  const label = "Top languages";
-  const small = { id: LANGUAGES, name: label, note: languages.slice(0, 3).map(({ name }) => name).join(", "), size: TALL_CARD, big: false, code: smallCardCode(login, { id: LANGUAGES, label }), src: (/** @type {"dark" | "light"} */ theme) => smallCardPath(login, LANGUAGES, theme) };
-  return [...cards.slice(0, 1), small, ...cards.slice(1)];
+const sizeOf = (id) => (id === ALL_PERIODS || LANGUAGE_CARDS.some((card) => card.id === id) ? TALL_CARD : SMALL_CARD);
+/** The languages card in each style, for the studio. None if there are no languages. @param {UserDetail} user */
+export function languageCards({ login, languages }) {
+  if (!languages.length) return [];
+  const note = languages.slice(0, 3).map(({ name }) => name).join(", ");
+  return LANGUAGE_CARDS.map(({ id, label }) => ({
+    id, name: label, note, size: TALL_CARD, code: smallCardCode(login, { id, label }), src: (/** @type {"dark" | "light"} */ theme) => smallCardPath(login, id, theme),
+  }));
 }
 /** Its code, on one line, so that lines in a row are cards in a row. Without its numbers, as the picture changes and this doesn't. @param {string} login @param {{ id: string, label: string }} card */
 export const smallCardCode = (login, { id, label }) =>
@@ -1662,6 +1666,7 @@ export const ICONS = {
   tasks: "M13 5h8M13 12h8M13 19h8M3 17l2 2 4-4M3 7l2 2 4-4",
   award: "M12 14a6 6 0 1 0 0-12 6 6 0 0 0 0 12M15.5 12.9 17 22l-5-3-5 3 1.5-9.1",
   trophy: "M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M6 4h12v5a6 6 0 0 1-12 0zM12 15v5M8 20h8",
+  code: "m8 9-3 3 3 3M16 9l3 3-3 3M13.5 7l-3 10",
   idcard: "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M8.5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5.5 16a3 3 0 0 1 6 0M15 10h3.5M15 14h3.5",
   layout: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M3 9h18M9 21V9",
   bars: "M6 20v-6M12 20V4M18 20V10",

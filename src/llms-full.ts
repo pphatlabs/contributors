@@ -1,4 +1,4 @@
-import { ALL_PERIODS, AWARDS, day, FAQ, FAQ_PAGE, LANGUAGES, NEWBIE_DAYS, OVERVIEW, PERIODS, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, README_TEMPLATES, README_THEMES, REPO_URL, SECTIONS, SUBSCRIBE_PAGE } from "../public/shared.js";
+import { ALL_PERIODS, AWARDS, day, FAQ, FAQ_PAGE, LANGUAGE_CARDS, LANGUAGE_NEON, LANGUAGE_RINGS, LANGUAGES, NEWBIE_DAYS, OVERVIEW, PERIODS, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, README_TEMPLATES, README_THEMES, REPO_URL, SECTIONS, SUBSCRIBE_PAGE } from "../public/shared.js";
 import { FEED } from "./feed";
 import { SITE_DESCRIPTION } from "./pages";
 import { STORY } from "./story";
@@ -95,7 +95,7 @@ Ids of the big cards:
 
 ${PROFILE_CARDS.slice(1).map(({ id, name, note }) => `- \`${id}\`: ${name}. ${note}.`).join("\n")}
 
-Ids of the numbers: ${code([ALL_PERIODS, LANGUAGES, "rank", "place", "year", "total", "current-streak"])}. \`${ALL_PERIODS}\` has every period, \`${LANGUAGES}\` has the main languages of the person's own public repositories, and \`place\` is the rank in the country. The ids of the achievements are in the table above, and only those the person has earned show something.
+Ids of the numbers: ${code([ALL_PERIODS, ...LANGUAGE_CARDS.map(({ id }) => id), "rank", "place", "year", "total", "current-streak"])}. \`${ALL_PERIODS}\` has every period, \`${LANGUAGES}\` has the main languages of the person's own public repositories, \`${LANGUAGE_RINGS}\` shows them as rings and \`${LANGUAGE_NEON}\` in neon, always dark, and \`place\` is the rank in the country. The ids of the achievements are in the table above, and only those the person has earned show something.
 
 To follow the reader's light or dark mode on GitHub:
 
