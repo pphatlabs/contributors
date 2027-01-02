@@ -3,6 +3,8 @@
  * and its name here is the id of the profile card. It also needs a line in LANGUAGE_STYLES in public/shared.js.
  */
 
+// Logos, which has no profile card. It is in LANGUAGE_CARDS itself.
+export { logos } from "./logos";
 // Cyberpunk
 export { cyberpunk } from "./cyberpunk";
 // Tactile
