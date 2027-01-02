@@ -14,6 +14,7 @@ export { glass } from "./glass";
 // Neubrutalism
 export { neubrutalism } from "./neubrutalism";
 // Blocks
+export { blocks } from "./blocks";
 // Bento
 // Magazine
 // Retro

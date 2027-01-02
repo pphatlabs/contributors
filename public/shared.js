@@ -630,6 +630,7 @@ const LANGUAGE_STYLES = {
   // Neubrutalism
   neubrutalism: "Loud blocks, hard shadows",
   // Blocks
+  blocks: "A bright, bold mosaic",
   // Bento
   // Magazine
   // Retro
