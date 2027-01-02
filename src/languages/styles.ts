@@ -1,0 +1,23 @@
+/**
+ * The languages card in the style of each profile card in src/readme.ts, with the same colors and materials. Each has a file,
+ * and its name here is the id of the profile card. It also needs a line in LANGUAGE_STYLES in public/shared.js.
+ */
+
+// Cyberpunk
+// Tactile
+// Desk
+// Glass
+// Neubrutalism
+// Blocks
+// Bento
+// Magazine
+// Retro
+// Chaos
+// 3D product
+// Radar
+// Pixel art
+// Diagram
+// Flow
+// Isometric
+
+export {};

@@ -322,8 +322,6 @@ export const ALL_PERIODS = "contribution-stats";
 export const LANGUAGES = "languages";
 export const LANGUAGE_RINGS = "language-rings";
 export const LANGUAGE_NEON = "language-neon";
-/** The styles of that card. Only the first is among the stats, as the numbers are the same. Their ids are in people's READMEs. */
-export const LANGUAGE_CARDS = [{ id: LANGUAGES, label: "Top languages" }, { id: LANGUAGE_RINGS, label: "Language rings" }, { id: LANGUAGE_NEON, label: "Neon languages" }];
 /** Their ids are in addresses too, next to those of the badges. @param {UserDetail} user @returns {Stat[]} */
 export function statsOf(user) {
   const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
@@ -619,6 +617,36 @@ export const DIAGRAM = { id: "diagram", name: "Diagram", note: "Boxes at work, j
 export const FLOW = { id: "flow", name: "Flow", note: "The past year as a river", alt: "ranks, contributions, streak and achievements along a river of the past year", size: { width: 860, height: 360 } };
 export const ISOMETRIC = { id: "isometric", name: "Isometric", note: "The past year as a city", alt: "ranks, contributions, streak and achievements beside an isometric city of the past year", size: { width: 860, height: 410 } };
 export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TACTILE, DESK, GLASS, NEUBRUTALISM, BLOCKS, BENTO, MAGAZINE, RETRO, CHAOS, PRODUCT, RADAR, PIXEL, DIAGRAM, FLOW, ISOMETRIC];
+/** The profile cards with a languages card to match, and what to say about that one. Each is drawn by its file in src/languages. @type {Record<string, string>} */
+const LANGUAGE_STYLES = {
+  // Cyberpunk
+  // Tactile
+  // Desk
+  // Glass
+  // Neubrutalism
+  // Blocks
+  // Bento
+  // Magazine
+  // Retro
+  // Chaos
+  // 3D product
+  // Radar
+  // Pixel art
+  // Diagram
+  // Flow
+  // Isometric
+};
+/**
+ * The languages card in each style: three of its own, then those that match a profile card, which `style` names. Only the
+ * first is among the stats, as the numbers are the same. Their ids are in people's READMEs.
+ * @type {{ id: string, label: string, note?: string, style?: string }[]}
+ */
+export const LANGUAGE_CARDS = [
+  { id: LANGUAGES, label: "Top languages" },
+  { id: LANGUAGE_RINGS, label: "Language rings" },
+  { id: LANGUAGE_NEON, label: "Neon languages", note: NEON.note },
+  ...PROFILE_CARDS.filter(({ id }) => id in LANGUAGE_STYLES).map(({ id, name }) => ({ id: `language-${id}`, label: `${name} languages`, note: LANGUAGE_STYLES[id], style: id })),
+];
 /** @typedef {typeof OVERVIEW} ProfileCard */
 /** @param {string} login @param {ProfileCard} card @param {"dark" | "light"} theme */
 export const profileCardPath = (login, { id }, theme) => (id === OVERVIEW.id ? cardSvgPath(login, theme) : smallCardPath(login, id, theme));
@@ -644,8 +672,8 @@ const sizeOf = (id) => (id === ALL_PERIODS || LANGUAGE_CARDS.some((card) => card
 /** The languages card in each style, for the studio. None if there are no languages. @param {UserDetail} user */
 export function languageCards({ login, languages }) {
   if (!languages.length) return [];
-  const note = languages.slice(0, 3).map(({ name }) => name).join(", ");
-  return LANGUAGE_CARDS.map(({ id, label }) => ({
+  const names = languages.slice(0, 3).map(({ name }) => name).join(", ");
+  return LANGUAGE_CARDS.map(({ id, label, note = names }) => ({
     id, name: label, note, size: TALL_CARD, code: smallCardCode(login, { id, label }), src: (/** @type {"dark" | "light"} */ theme) => smallCardPath(login, id, theme),
   }));
 }
