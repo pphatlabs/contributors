@@ -17,6 +17,7 @@
 // Radar
 // Pixel art
 // Diagram
+export { diagram } from "./diagram";
 // Flow
 // Isometric
 

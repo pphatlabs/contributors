@@ -633,6 +633,7 @@ const LANGUAGE_STYLES = {
   // Radar
   // Pixel art
   // Diagram
+  diagram: "Boxes at work, joined by arrows",
   // Flow
   // Isometric
 };
