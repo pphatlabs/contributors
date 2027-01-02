@@ -1220,7 +1220,7 @@ describe("the weekly email", () => {
 	it("subscribes only who confirms, by the button and not by the link alone", async () => {
 		expect(await goes(post("/subscribe", { email: "ann@example.com" }))).toBe("/subscribe?sent");
 		expect(mails).toHaveLength(1);
-		expect(mails[0]).toMatchObject({ to: "ann@example.com", subject: "Confirm your weekly top 10" });
+		expect(mails[0]).toMatchObject({ from: "TopContributor <info@topcontributor.dev>", to: "ann@example.com", subject: "Confirm your weekly top 10" });
 		const token = tokenIn(mails[0]!.html);
 		expect(tokenIn(mails[0]!.text)).toBe(token);
 		// The link as text too, for when the button doesn't work.
