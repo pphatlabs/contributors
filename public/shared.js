@@ -647,6 +647,8 @@ export const LANGUAGE_CARDS = [
   { id: LANGUAGE_NEON, label: "Neon languages", note: NEON.note },
   ...PROFILE_CARDS.filter(({ id }) => id in LANGUAGE_STYLES).map(({ id, name }) => ({ id: `language-${id}`, label: `${name} languages`, note: LANGUAGE_STYLES[id], style: id })),
 ];
+/** What the styles are called in their addresses: all but the first, which is among the other cards. */
+export const LANGUAGE_STYLE_NAMES = LANGUAGE_CARDS.slice(1).map(({ id }) => id.replace("language-", ""));
 /** @typedef {typeof OVERVIEW} ProfileCard */
 /** @param {string} login @param {ProfileCard} card @param {"dark" | "light"} theme */
 export const profileCardPath = (login, { id }, theme) => (id === OVERVIEW.id ? cardSvgPath(login, theme) : smallCardPath(login, id, theme));
@@ -659,8 +661,8 @@ export const cardCode = (login, card = OVERVIEW) => [
   "  </picture>",
   "</a>",
 ].join("\n");
-/** One badge or stat as a picture, drawn by src/readme.ts. @param {string} login @param {string} id @param {"dark" | "light"} theme */
-export const smallCardPath = (login, id, theme) => `${userPath(login)}/cards/${id}.svg?theme=${theme}`;
+/** One badge or stat as a picture, drawn by src/readme.ts. The styles of the languages card have a folder of their own. @param {string} login @param {string} id @param {"dark" | "light"} theme */
+export const smallCardPath = (login, id, theme) => `${userPath(login)}/${id.startsWith("language-") ? id.replace("-", "/") : `cards/${id}`}.svg?theme=${theme}`;
 /**
  * All as wide, so that they line up: two in a row on a computer, and one that fills the line on a phone. The last 8 pixels
  * are empty, as a README has no other way to keep them apart.
@@ -907,7 +909,7 @@ const imageView = (alt) => node("span", { class: "image" }, [alt.trim() || "Imag
 /** Each kind of thing within a line, by name. */
 const INLINE = new RegExp(
   [
-    String.raw`<a [^<>]*>\s*<picture>\s*<source [^<>]*>\s*<img [^<>]*https://topcontributor\.dev/users/(?<login>[\w-]+)/cards/(?<card>[\w-]+)\.svg[^<>]*>\s*</picture>\s*</a>`,
+    String.raw`<a [^<>]*>\s*<picture>\s*<source [^<>]*>\s*<img [^<>]*https://topcontributor\.dev/users/(?<login>[\w-]+)/(?:cards/(?<card>[\w-]+)|language/(?<style>[\w-]+))\.svg[^<>]*>\s*</picture>\s*</a>`,
     String.raw`\\(?<escaped>[!-/:-@[-\x60{-~])`,
     String.raw`(?<ticks>\x60+)(?<code>[^\x60]|[^\x60][\s\S]*?[^\x60])\k<ticks>(?!\x60)`,
     String.raw`!\[(?<alt>[^\]]*)\]\([^)]*\)`,
@@ -945,7 +947,8 @@ function inline(text, depth, linked = false) {
     end = match.index + match[0].length;
     const bold = is.bold ?? is.bold2;
     const em = is.em ?? is.em2;
-    if (is.login && is.card) nodes.push(linked ? imageView(is.card) : smallCardView(is.login, is.card));
+    const card = is.style ? `language-${is.style}` : is.card;
+    if (is.login && card) nodes.push(linked ? imageView(card) : smallCardView(is.login, card));
     else if (is.escaped) nodes.push(is.escaped);
     else if (is.code) nodes.push(node("code", {}, [is.code.replace(/\n/g, " ").replace(/^ (.*\S.*) $/, "$1")]));
     else if (is.alt !== undefined) nodes.push(imageView(is.alt));
