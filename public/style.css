@@ -850,7 +850,8 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .beside .earned { grid-template-columns: minmax(0, 1fr); }
 .beside aside li { position: relative; }
 .beside aside li[draggable] { cursor: grab; }
-.beside .earned li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: start; column-gap: 14px; min-height: 96px; padding: 10px 14px; background: radial-gradient(70% 120% at 0% 50%, color-mix(in srgb, var(--metal) 20%, transparent), transparent), var(--card); text-align: left; }
+.beside .earned { gap: 12px; }
+.beside .earned li { border-radius: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: start; column-gap: 14px; min-height: 96px; padding: 10px 14px; background: radial-gradient(70% 120% at 0% 50%, color-mix(in srgb, var(--metal) 20%, transparent), transparent), var(--card); text-align: left; }
 .beside .earned .badge-name { justify-content: flex-start; }
 .beside .earned li > :where(:not(.add)) { grid-column: 2; }
 .beside .earned span.trophy { grid-area: 1 / 1 / span 4; align-self: center; margin: 0; }
@@ -860,8 +861,8 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .beside .earned small:not(.next) { margin-bottom: 8px; }
 .beside .earned .next { margin-top: 5px; }
 .beside .earned small + .next { margin-top: 0; }
-.whole { display: grid; gap: 10px; list-style: none; }
-.whole li { padding: 8px 8px 10px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.whole { display: grid; gap: 12px; list-style: none; }
+.whole li { padding: 8px 8px 12px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
 .whole li:has([aria-pressed="true"]) { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .whole img { display: block; width: 100%; height: auto; }
 .whole .light, [data-theme="light"] .whole .dark { display: none; }
@@ -869,12 +870,14 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .whole :is(b, small) { display: block; margin: 0 38px 0 6px; }
 .whole b { margin-top: 10px; color: var(--text); font-size: 14px; line-height: 19px; }
 .whole small { color: var(--muted); font-size: 12px; line-height: 16px; }
-.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.stats li { padding: 12px 10px 12px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-.stats b { display: block; color: var(--text); font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.stats { border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); list-style: none; }
+.stats li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 8px 8px 12px; }
+.stats li:not([hidden]) ~ li { border-top: 1px solid var(--line); }
+.stats span { flex: 1; min-width: 0; color: var(--body); font-size: 13px; line-height: 18px; }
 .stats small { display: block; color: var(--muted); font-size: 12px; line-height: 16px; }
-.templates { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.templates button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 10px 14px 10px 10px; border: 0; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease; }
+.stats b { color: var(--text); font-size: 14px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.templates { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.templates button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 8px 12px 8px 8px; border: 0; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background-color 150ms ease; }
 .templates button:focus-visible { outline-offset: -2px; }
 .templates [aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .templates span { flex: 1; min-width: 0; }
@@ -883,11 +886,11 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .templates .icon { width: 16px; height: 16px; color: var(--accent); }
 .templates [aria-pressed="false"] .icon { visibility: hidden; }
 /* A README, seen from far away. */
-.sketch { display: flex; flex: none; flex-direction: column; gap: 4px; width: 44px; height: 52px; padding: 6px; border-radius: 8px; background: rgb(var(--ink) / 0.06); overflow: hidden; }
+.sketch { display: flex; flex: none; flex-direction: column; gap: 4px; width: 44px; height: 52px; padding: 6px; border-radius: 4px; background: rgb(var(--ink) / 0.06); overflow: hidden; }
 .sketch i { flex: none; height: 3px; border-radius: 2px; background: rgb(var(--ink) / 0.22); }
 .sketch .title { width: 60%; height: 4px; background: rgb(var(--ink) / 0.55); }
-.sketch .big { height: 13px; border-radius: 3px; background: var(--accent); opacity: 0.75; }
-.sketch .pair { height: 8px; background: linear-gradient(90deg, var(--accent) calc(50% - 1px), transparent 0 calc(50% + 1px), var(--accent) 0); opacity: 0.75; }
+.sketch .big { height: 13px; border-radius: 3px; background: rgb(var(--ink) / 0.34); }
+.sketch .pair { height: 8px; background: linear-gradient(90deg, rgb(var(--ink) / 0.34) calc(50% - 1px), transparent 0 calc(50% + 1px), rgb(var(--ink) / 0.34) 0); }
 /* With the card of its theme, as wide as there is room for. */
 .sketch.page { width: auto; height: auto; gap: 5px; padding: 8px; }
 .page .title { width: 40%; }
@@ -895,14 +898,12 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .page img { display: block; width: 100%; height: auto; border-radius: 4px; }
 .page .light, [data-theme="light"] .page .dark { display: none; }
 [data-theme="light"] .page .light { display: block; }
-.themes button { position: relative; flex-direction: column; align-items: stretch; gap: 10px; height: 100%; padding: 10px; }
-.themes .icon { position: absolute; top: 11px; right: 14px; }
-.add { position: absolute; right: 8px; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgb(var(--ink) / 0.08); cursor: pointer; }
+.themes button { position: relative; flex-direction: column; align-items: stretch; gap: 8px; height: 100%; padding: 8px; }
+.themes .icon { position: absolute; right: 12px; bottom: 12px; }
+.add { position: absolute; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: rgb(var(--ink) / 0.06); cursor: pointer; transition: background-color 150ms ease; }
 .earned .add { bottom: 5px; }
 .whole .add { bottom: 14px; }
-.stats .add { top: 8px; }
-.stats :is(.wide, li:last-child:nth-child(even)) { grid-column: 1 / -1; }
-.stats .wide { padding-right: 44px; }
+.stats .add { position: relative; right: auto; flex: none; }
 .add .icon { grid-area: 1 / 1; width: 14px; height: 14px; color: var(--body); }
 .add[aria-pressed="true"] { background: var(--accent); }
 .add[aria-pressed="true"] .icon { color: var(--bg); }
@@ -928,7 +929,6 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
   :is(.shelf, .starters) { position: static; max-height: none; margin-right: 0; overflow: visible; mask: none; animation: none; }
   .beside summary { position: static; }
   .beside summary::before { content: none; }
-  .stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
   .whole { grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); }
   .templates { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
   .beside .earned { grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); }
@@ -937,7 +937,29 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 }
 /* A page of its own, about as wide as a README on GitHub. */
 .readme, .back:has(+ .readme) { width: 100%; max-width: 900px; margin-inline: auto; }
-.studio-title p { max-width: 640px; margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 22px; text-wrap: pretty; }
+/* The bar of the studio, over the whole width: the way here, which ends in the title, and what is done with the whole README. */
+.studio-bar { position: sticky; z-index: 12; top: 0; display: flex; flex: none; align-items: center; gap: 8px; height: 53px; margin-inline: -24px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+.studio-bar .back { flex: none; flex-wrap: nowrap; gap: 8px; margin: 0; }
+.studio-bar .back a { gap: 8px; }
+.studio-bar h1 { min-width: 0; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 24px; letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
+.studio-bar p { min-width: 0; margin-left: 8px; padding-left: 16px; overflow: hidden; border-left: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+.studio-bar .tools { display: flex; flex: none; gap: 8px; margin-left: auto; }
+.studio-bar .btn { min-height: calc(var(--target) - 4px); padding: 0 12px; border-radius: 8px; }
+.studio-bar .primary .icon { color: inherit; }
+.studio-bar .theme:not(:hover) { background: none; box-shadow: none; }
+@media (width < 1600px) { .studio-bar p span { display: none; } }
+/* Without room it is still read out. */
+@media (width < 1280px) { .studio-bar p { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; clip-path: inset(50%); } }
+/* The names and lines give way to the arrow and the picture. The footer has the button for the theme. */
+@media (width < 960px) {
+  main:has(> .studio) { margin-top: -12px; }
+  .studio-bar + .studio { margin-top: 16px; }
+  .studio-bar .back a > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .studio-bar .back a { justify-content: center; min-width: var(--target); }
+  .studio-bar .back { gap: 0; }
+  .studio-bar :is(.sep, .theme) { display: none; }
+  .editor .head { top: 53px; }
+}
 .readme .label { margin: 18px 0 8px; color: var(--faint); font-size: 12px; line-height: 16px; font-weight: 500; }
 /* The card, in the version for the page's theme. */
 .readme .preview { display: block; border-radius: 22px; }
@@ -972,7 +994,7 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .readme pre { flex: 1 1 320px; min-width: 0; padding: 8px 0; border-radius: 8px; }
 .readme code { color: var(--body); font: 12.5px/20px ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* The editor, after GitHub's: one box, with the tabs and tools in its head. */
-.editor { position: relative; --title: #79c0ff; --sign: #ffa657; --tag: #7ee787; --value: #a5d6ff; overflow: clip; border: 1px solid rgb(var(--ink) / 0.14); border-radius: 16px; background: rgb(0 0 0 / 0.28); transition: border-color 150ms ease; }
+.editor { position: relative; --title: #79c0ff; --sign: #ffa657; --tag: #7ee787; --value: #a5d6ff; overflow: clip; border: 1px solid rgb(var(--ink) / 0.14); border-radius: 12px; background: rgb(0 0 0 / 0.28); transition: border-color 150ms ease; }
 .editor:has(textarea:focus) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 /* Copy stays within reach on the way down a long README. */
 .editor .head { position: sticky; z-index: 2; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-bottom: 1px solid rgb(var(--ink) / 0.1); background: var(--card); }
@@ -989,9 +1011,6 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .format span + span { margin-left: 4px; padding-left: 4px; border-left: 1px solid var(--line); }
 .format button { display: grid; place-items: center; width: 30px; height: calc(var(--target) - 4px); border: 0; border-radius: 6px; background: none; }
 .format .icon { width: 16px; height: 16px; }
-.editor .tools { display: flex; gap: 6px; margin-left: auto; }
-.editor .btn { min-height: calc(var(--target) - 4px); padding: 0 12px; border-radius: 8px; }
-.editor .tools .primary .icon { color: inherit; }
 /* The box lies over the colored lines, so both need the same font, width and way to wrap. They grow with the text, and what holds them scrolls. */
 .editor .text { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 200px; max-height: 640px; overflow: hidden auto; font: 12.5px/20px ui-monospace, Consolas, monospace; font-variant-ligatures: none; --gutter: 52px; }
 .editor .text > * { grid-area: 1 / 1; padding: 10px 14px 10px var(--gutter); white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; tab-size: 4; }
@@ -1016,24 +1035,23 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 .saved.bad { color: var(--bad); }
 .saved.bad::before { background: var(--bad); }
 .sheet:focus-visible { outline-offset: -2px; }
-/* What the library has: a tab for each kind, with how many there are beside its icon. */
-.tabs { display: flex; gap: 2px; padding: 4px; border-radius: 18px; background: rgb(var(--ink) / 0.05); box-shadow: inset 0 0 0 1px var(--rule); }
-.tabs button { flex: 1 1 auto; min-width: 0; padding: 9px 5px 8px; border: 0; border-radius: 14px; background: none; color: var(--muted); font: inherit; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; }
+/* What the library has: a tab for each kind, with how many of them are in the README. Blue is for what is in there, here and below. */
+.tabs { display: flex; justify-content: space-between; gap: 4px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+.tabs button { position: relative; min-width: 0; height: 48px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; cursor: pointer; transition: color 150ms ease; }
 .tabs button:focus-visible { outline-offset: -2px; }
-.tabs [aria-selected="true"] { background: rgb(var(--ink) / 0.1); box-shadow: inset 0 0 0 1px rgb(var(--ink) / 0.08), 0 2px 8px rgb(0 0 0 / 0.25); color: var(--text); }
-[data-theme="light"] .tabs [aria-selected="true"] { background: var(--card); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 2px 6px rgb(0 0 0 / 0.1); }
-.tab { position: relative; display: grid; justify-items: center; gap: 6px; font-size: 11.5px; line-height: 15px; }
-.tab > span { display: flex; align-items: center; gap: 5px; }
-.tab small { min-width: 18px; padding: 0 5px; border-radius: 9px; background: rgb(var(--ink) / 0.08); color: var(--muted); font-size: 10.5px; font-weight: 500; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.tab .some { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
-.tab .icon { width: 18px; height: 18px; color: inherit; }
-.tabs [aria-selected="true"] .icon { color: var(--accent); }
-.tabs button:has(.zero) { color: var(--faint); }
-.tab .zero { background: none; color: var(--faint); }
+.tabs [aria-selected="true"] { color: var(--text); }
+.tabs [aria-selected="true"]::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; background: var(--text); }
+.tab { display: flex; align-items: baseline; gap: 4px; font-size: 13px; line-height: 20px; }
+.tab b { font-weight: 500; }
+.tab small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tab small:not(.some, .zero) { display: none; }
+.tab .some { color: var(--accent); }
+.tabs button:has(.zero), .tab .zero { color: var(--faint); }
 .starters h2 { margin-bottom: 12px; }
-.starters h3 { margin: 22px 0 12px; }
+.starters h3 { margin: 24px 0 12px; }
 .starters :is(h2, h3) { padding: 0 4px; color: var(--text); font-size: 14px; font-weight: 600; line-height: 20px; }
-.library .find { flex: none; margin: 10px 0 0; }
+.library .find { flex: none; margin: 12px 0 0; }
+.library .find input { border-radius: 8px; background: var(--card); }
 .shelf { margin-top: 12px; }
 .none { padding: 28px 12px; color: var(--muted); font-size: 13px; text-align: center; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .format { order: 1; flex-basis: 100%; justify-content: space-between; } .format span + span { margin-left: 0; } .editor .text { --gutter: 40px; } .editor .text > * { padding-right: 10px; } .lines div::before { width: calc(var(--gutter) - 12px); } .editor .doc { padding: 16px; } }
@@ -1043,24 +1061,31 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
 @media (forced-colors: active) { .lines span { visibility: hidden; } .lines { color: Canvas; forced-color-adjust: none; } .lines div::before { color: CanvasText; } }
 /* With room, the page is a workspace as large as the window. Its parts scroll, and the page doesn't. The footer is on every other page. */
 @media (width >= 960px) {
-  body:has(.studio) { height: 100dvh; padding: 12px 16px 16px; }
+  body:has(.studio) { height: 100dvh; padding: 0; }
   body:has(.studio) > footer { display: none; }
   main:has(> .studio) { display: flex; flex-direction: column; min-height: 0; max-width: none; margin: 0; }
-  .back:has(+ .studio) { flex: none; margin: 0 0 8px; padding: 0 4px; }
-  /* The title across, then the cards, the README and the templates. The page puts the README first, as on phones. */
-  .studio { flex: 1; grid-template: auto minmax(0, 1fr) / 260px minmax(0, 1fr) 116px; gap: 14px 20px; align-items: stretch; min-height: 0; }
-  .studio > * { grid-row: 2; }
-  .studio > .studio-title { grid-area: 1 / 1 / auto / -1; display: flex; align-items: baseline; gap: 14px; padding: 0 4px; }
-  .studio-title h1 { flex: none; font-size: 22px; line-height: 30px; }
-  .studio-title p { max-width: none; margin: 0; font-size: 13px; line-height: 20px; }
+  .studio-bar { margin: 0; }
+  /* The cards, the README and the templates. The page puts the README first, as on phones. */
+  .studio { flex: 1; grid-template: minmax(0, 1fr) / 296px minmax(0, 1fr) 148px; gap: 0; align-items: stretch; min-height: 0; }
+  /* Panels from edge to edge, with one line under their headings and one between them. */
+  .studio { position: relative; isolation: isolate; }
+  .studio::before { content: ""; position: absolute; z-index: -1; top: 48px; right: 0; left: 0; height: 1px; background: var(--line); }
+  .studio > aside { padding-left: 16px; padding-right: 16px; }
+  .studio > .starters { margin: 0; padding-left: 16px; }
+  .studio .readme { border: solid var(--line); border-width: 0 1px; }
+  .studio .editor { border: 0; border-radius: 0; box-shadow: none; }
+  .studio .editor:has(textarea:focus) .head { border-color: var(--accent); }
+  .studio .tabs { margin-inline: -16px; padding-inline: 20px; border-color: transparent; }
+  .studio > * { grid-row: 1; }
   .studio > aside { grid-column: 1; }
   .studio > .readme { grid-column: 2; }
   .studio > .starters { grid-column: 3; }
-  .starters button { position: relative; flex-direction: column; align-items: stretch; gap: 10px; padding: 10px; }
-  .templates:not(.themes) button > .icon { position: absolute; top: 12px; right: 12px; }
+  .starters button { position: relative; flex-direction: column; align-items: stretch; gap: 8px; padding: 8px; }
+  .templates:not(.themes) button > .icon { position: absolute; top: 8px; right: 8px; }
   .starters small { display: none; }
   /* As high as the bar of the editor. */
-  .starters h2 { margin: 0; line-height: 49px; }
+  .starters :is(h2, h3) { position: sticky; z-index: 1; top: 0; margin: 0 0 12px; background: var(--bg); line-height: 48px; }
+  .starters h3 { margin-top: 12px; }
   .studio .readme { display: flex; flex-direction: column; min-height: 0; max-width: none; overflow: auto; }
   .studio .readme:has(.editor) { overflow: visible; }
   .studio .editor { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -1076,20 +1101,24 @@ span.trophy .icon { position: relative; z-index: 1; width: 30px; height: 30px; c
   .shelf { height: calc(100% - 12px); }
   .library > .shelf { flex: 1; min-height: 0; }
 }
-@media (width >= 1280px) { .studio { grid-template-columns: 300px minmax(0, 1fr) 200px; } .starters small { display: block; } }
+@media (width >= 1280px) {
+  .studio { grid-template-columns: 340px minmax(0, 1fr) 272px; }
+  .themes small { display: block; }
+  /* Two by two, so that the themes show without scrolling. */
+  .templates:not(.themes) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
 /* Before the script has drawn the studio, the page has the same frame around the first cards. Without the script, it has everything that works without it instead. */
 .foot .wait { width: 180px; height: 18px; }
 @media (scripting: enabled) {
   .readme .plain, .shelf summary, .shelf details + details { display: none; }
   .beside .shelf details ul { margin-top: 0; }
 }
-@media (scripting: none) { .studio .wait { display: none !important; } }
+@media (scripting: none) { :is(.studio, .studio-bar) .wait { display: none !important; } }
 @media (width >= 960px) and (scripting: none) {
-  .studio { grid-template-columns: 300px minmax(0, 1fr); }
+  .studio { grid-template-columns: 340px minmax(0, 1fr); }
   .studio .readme:has(.editor) { overflow: auto; }
   .studio .editor { flex: none; }
 }
-@media (960px <= width < 1440px) { .format { order: 1; flex-basis: 100%; justify-content: flex-start; } }
 .updated { margin-top: 20px; color: var(--faint); font-size: 12.5px; text-align: center; }
 
 dialog { width: min(420px, calc(100vw - 32px)); margin: auto; padding: 24px; border: 0; border-radius: 24px; background: var(--card); box-shadow: 0 24px 60px rgb(0 0 0 / 0.6), inset 0 0 0 1px var(--line); color: var(--text); }
@@ -1189,10 +1218,11 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
   :is(.views a, .views .btn):hover { color: var(--text); }
   .beside summary:hover, .templates button:hover { background: var(--raised); }
   .badge:hover { background: var(--raised); }
-  .tabs button:not([aria-selected="true"]):hover { background: rgb(var(--ink) / 0.06); color: var(--text); }
+  .tabs button:hover { color: var(--text); }
+  .add[aria-pressed="false"]:hover { background: rgb(var(--ink) / 0.14); }
   .switch button:hover { color: var(--text); }
   .format button:hover { background: rgb(var(--ink) / 0.1); }
-  .format button:hover .icon, .editor .btn:hover .icon { color: var(--text); transform: none; }
+  .format button:hover .icon, .studio-bar .btn:hover .icon { color: var(--text); transform: none; }
   .btn.outline:hover { background: rgb(var(--ink) / 0.08); }
   .btn.outline:hover .icon { color: inherit; transform: none; }
   .visit:hover { grid-template-columns: 1fr; padding: 0 calc(var(--size) + 4px) 0 16px; }
@@ -1238,6 +1268,7 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
 @media (width < 860px) { .columns, .about { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 @media (width < 640px) {
   body { padding-inline: 12px; }
+  .studio-bar { margin-inline: -12px; padding-inline: 8px 12px; }
   footer { justify-content: center; }
   footer :is(a, .theme) { width: 44px; height: 44px; }
   main { margin-top: 40px; }

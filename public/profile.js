@@ -3,7 +3,7 @@ import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBad
 import { countryPicker, datePicker, peoplePicker, stepper, yearOf } from "./fields.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { acceptPath, arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, giftName, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, README_CRUMB, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
+import { acceptPath, arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, giftName, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
 
 /**
  * @import { Account, Gift, UserDetail } from "../src/api"
@@ -51,15 +51,7 @@ export const profile = (login, openAdd, account) => about(login, openAdd, (user)
 /** The page that the button on a profile leads to. @param {string} login @param {OpenAdd} openAdd */
 export const readmePage = (login, openAdd) => about(login, openAdd, (user) => ({
   ...readmePageView(user),
-  nodes: [
-    h("nav", { class: "back", "aria-label": "Breadcrumb" },
-      h("a", { href: "/" }, icon("left"), "Leaderboard"),
-      h("span", { class: "sep", "aria-hidden": "true" }, "/"),
-      h("a", { href: userPath(user.login) }, user.login),
-      h("span", { class: "sep", "aria-hidden": "true" }, "/"),
-      h("span", { "aria-current": "page" }, README_CRUMB)),
-    readme(user),
-  ],
+  nodes: readme(user),
 }));
 
 /** @param {UserDetail} user @param {boolean} profileOwner @param {Account["user"]} [managed] Set on the Manage tab. @returns {Page} */

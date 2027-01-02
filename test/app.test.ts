@@ -2608,16 +2608,16 @@ describe("badges for READMEs", () => {
 		const page = await (await send("/users/ann/readme")).text();
 		expect(page).toContain("<h1>README studio</h1>");
 		// Not "intro": that is the home page's, and the two would style each other.
-		expect(page).toContain('<div class="studio-title"><h1>');
+		expect(page).toContain('<header class="studio-bar"><nav class="back" aria-label="Breadcrumb">');
 		expect(page).not.toMatch(/class="[^"]*\bintro\b/);
 		expect(page).toContain("<title>README for ");
-		expect(page).toContain('Leaderboard</a><span class="sep" aria-hidden="true">/</span><a href="/users/ann">ann</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">README</span></nav>');
+		expect(page).toMatch(/<span>Leaderboard<\/span><\/a><span class="sep" aria-hidden="true">\/<\/span><a href="\/users\/ann"><img [^>]*><span>ann<\/span><\/a><span class="sep" aria-hidden="true">\/<\/span><\/nav><h1>README studio<\/h1>/);
 		// The parts that need the script are there, but can't be used yet.
-		for (const part of ['<div class="head wait" inert>', '<section class="starters wait" inert>', '<div class="tabs wait" inert>', '<div class="find wait" inert>']) expect(page).toContain(part);
+		for (const part of ['<div class="tools wait" inert>', '<div class="head wait" inert>', '<section class="starters wait" inert>', '<div class="tabs wait" inert>', '<div class="find wait" inert>']) expect(page).toContain(part);
 		// Cards for it are beside it: what they earned, if anything, and their numbers.
 		expect(await (await send("/users/bob/readme")).text()).toContain('</ul></details><details><summary><h2>Achievements</h2><small>1</small></summary><ul class="earned"><li class="');
 		expect(await (await send("/users/bob/readme")).text()).toContain("<details><summary><h2>Stats</h2>");
-		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li class="wide"><b>Contribution stats</b><small>Contributions and rank, from 24h to total</small></li><li><b>#2</b><small>Of 2 worldwide</small></li><li><b>#1</b><small>In Cambodia</small></li>');
+		expect(page).toContain('</ul></details><details><summary><h2>Stats</h2><small>6</small></summary><ul class="stats"><li><span>Contribution stats<small>Contributions and rank, from 24h to total</small></span></li><li><span>Rank worldwide</span><b>#2</b></li><li><span>Rank in Cambodia</span><b>#1</b></li>');
 		expect(page).toContain('<div class="shelf"><details open><summary><h2>Profile cards</h2><small>20</small></summary><ul class="whole"><li><img class="dark" src="/users/ann/card.svg?theme=dark"');
 		expect(page).toContain('<img class="light" src="/users/ann/cards/activity.svg?theme=light" alt="" width="860" height="320" loading="lazy"><b>Activity</b>');
 		// The other layout of the big card. Its photo is inside it, too.
@@ -2705,7 +2705,7 @@ describe("badges for READMEs", () => {
 		const studio = await (await send("/users/ann/readme")).text();
 		// On a tab of their own, in every style.
 		expect(studio).toMatch(/<small>20<\/small><\/summary><ul class="whole">/);
-		expect(studio).toContain("<b>Languages</b></span></button>");
+		expect(studio).toContain("<b>Languages</b><small></small></span></button>");
 		expect(studio).toMatch(/<h2>Languages<\/h2><small>\d+<\/small><\/summary><ul class="whole"><li><img class="dark" src="\/users\/ann\/cards\/languages\.svg\?theme=dark" alt="" width="390" height="212" loading="lazy"><img class="light" [^>]*><b>Top languages<\/b><small>Go, Rust<\/small><\/li>/);
 		expect(studio).toContain('src="/users/ann/language/rings.svg?theme=light" alt="" width="390" height="212" loading="lazy"><b>Language rings</b>');
 		const addressOf = (id: string) => (id === "languages" ? "cards/languages" : id.replace("language-", "language/"));

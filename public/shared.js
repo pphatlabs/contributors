@@ -505,11 +505,11 @@ export const medalCount = (badges) =>
 export const HOME = "https://topcontributor.dev";
 
 export const README_TITLE = "README studio";
-/** Where it is in the breadcrumb, after the leaderboard and the profile. */
-export const README_CRUMB = "README";
 /** The button on a profile that leads to it. */
 export const README_BUTTON = "Generate README";
-export const README_TEXT = "Add cards, make the text your own, then copy it into your profile README. The cards update by themselves and follow GitHub’s light or dark mode.";
+export const README_TEXT = "Add cards, edit the text, then copy it into your profile README.";
+/** After that, where there is room. */
+export const README_NOTE = "Cards update by themselves and follow GitHub’s light or dark mode.";
 /** @param {string} login */
 export const readmePath = (login) => `${userPath(login)}/readme`;
 /** What its page is called. It has no path of its own, as search engines should list the profile instead. @param {UserDetail} user */

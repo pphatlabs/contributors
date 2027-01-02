@@ -1,6 +1,6 @@
-import { ask, badgeCard, h, icon } from "./dom.js";
+import { ask, avatar, badgeCard, h, icon } from "./dom.js";
 import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
-import { badgesOf, cardCode, isCardRow, languageCards, LANGUAGES, markdownView, plural, PROFILE_CARDS, profileCardPath, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
+import { badgesOf, cardCode, isCardRow, languageCards, LANGUAGES, markdownView, plural, PROFILE_CARDS, profileCardPath, README_LIMITS, README_NOTE, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf, userPath } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -61,7 +61,7 @@ export function readme(user) {
   /** @param {{ id: string, name: string, note: string }} about @param {HTMLElement} sketch */
   const templateOf = ({ id, name, note }, sketch) => {
     const code = readmeCode(user, id);
-    const button = h("button", { type: "button", onclick: () => use(code, button) }, sketch, h("span", {}, h("b", {}, name), h("small", {}, note)), icon("check"));
+    const button = h("button", { type: "button", title: note, onclick: () => use(code, button) }, sketch, h("span", {}, h("b", {}, name), h("small", {}, note)), icon("check"));
     return { code, button };
   };
   const layouts = README_TEMPLATES.map((one) => templateOf(one, h("i", { class: "sketch", "aria-hidden": "true" }, one.sketch.map((part) => h("i", { class: part })))));
@@ -84,14 +84,14 @@ export function readme(user) {
   });
   // The words are what the search looks through, in the order of the list. Only the first shows at first. The counts say what is in the README without opening them.
   const groups = [
-    { name: "Profile cards", sign: icon("idcard"), ...pictured(whole) },
-    { name: "Languages", sign: icon("code"), ...pictured(languages) },
-    { name: "Achievements", sign: icon("award"), words: badges.map(({ badge }) => `${badge.name} ${badge.label} ${badge.note}`), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
-    { name: "Stats", sign: icon("bars"), words: stats.map(({ stat }) => `${stat.name} ${stat.label} ${stat.note}`), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },
+    { name: "Profile cards", ...pictured(whole) },
+    { name: "Languages", ...pictured(languages) },
+    { name: "Achievements", words: badges.map(({ badge }) => `${badge.name} ${badge.label} ${badge.note}`), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
+    { name: "Stats", words: stats.map(({ stat }) => `${stat.name} ${stat.label} ${stat.note}`), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", drags(card), h("span", {}, stat.label, stat.wide && h("small", {}, stat.note)), !stat.wide && h("b", {}, stat.name), card.button))) },
   ];
 
   const shown = groups.filter(({ list }) => list.childElementCount > 0).map((group) => ({ ...group, none: h("p", { class: "none", hidden: true }) }));
-  const library = tabs("Cards for your README", shown.map(({ name, sign, count, list, none }) => [name.toLowerCase().replace(" ", "-"), h("span", { class: "tab" }, h("span", {}, sign, count), h("b", {}, name.replace("Profile cards", "Cards"))), h("div", { class: "shelf" }, list, none)]));
+  const library = tabs("Cards for your README", shown.map(({ name, count, list, none }) => [name.toLowerCase().replace(" ", "-"), h("span", { class: "tab" }, h("b", {}, name.replace("Profile cards", "Cards")), count), h("div", { class: "shelf" }, list, none)]));
   // With this id, "/" and Escape work as in the search of the leaderboard, see public/app.js.
   const search = h("input", { id: "search", type: "search", maxlength: 100, placeholder: "Search cards", "aria-label": "Search cards, achievements and stats", "aria-keyshortcuts": "/", autocomplete: "off", spellcheck: "false", oninput: find });
   const results = h("p", { class: "sr", role: "status" });
@@ -220,7 +220,7 @@ export function readme(user) {
       const added = cards.filter(({ code }) => box.value.includes(code)).length;
       const searching = search.value.trim() !== "";
       const found = all.filter((one) => !(/** @type {HTMLElement} */ (one).hidden)).length;
-      const [short, long] = searching ? [found, `${found} found`] : added ? [`${added}/${all.length}`, `${added} of ${all.length} in the README`] : [all.length, String(all.length)];
+      const [short, long] = searching ? [found, `${found} found`] : [added || "", `${added} of ${all.length} in the README`];
       count.replaceChildren(h("span", { "aria-hidden": "true" }, String(short)), h("span", { class: "sr" }, ` ${long}`));
       count.className = searching ? (found ? "some" : "zero") : added ? "some" : "";
     }
@@ -360,19 +360,27 @@ export function readme(user) {
   const editor = h("div", { class: "editor", ondragover, ondragleave, ondrop },
     h("div", { class: "head" },
       h("div", { class: "switch", role: "group", "aria-label": "View" }, views),
-      format,
-      h("div", { class: "tools" }, theme, reset, h("button", { type: "button", class: "btn primary", onclick: copy }, icon("copy"), label))),
+      format),
     h("div", { class: "panes" }, text, right),
     h("div", { class: "foot" }, saved, size, h("span", { class: "limits" }, README_LIMITS)),
     mark);
   look(view);
-  return h("div", { class: "beside studio" },
-    h("div", { class: "studio-title" }, h("h1", {}, README_TITLE), h("p", {}, README_TEXT)),
+  // The way here ends in the title. What is done with the whole README is at the other end.
+  const bar = h("header", { class: "studio-bar" },
+    h("nav", { class: "back", "aria-label": "Breadcrumb" },
+      h("a", { href: "/" }, icon("left"), h("span", {}, "Leaderboard")),
+      h("span", { class: "sep", "aria-hidden": "true" }, "/"),
+      h("a", { href: userPath(user.login) }, avatar(user.avatar_url, 24), h("span", {}, user.login)),
+      h("span", { class: "sep", "aria-hidden": "true" }, "/")),
+    h("h1", {}, README_TITLE),
+    h("p", {}, README_TEXT, " ", h("span", {}, README_NOTE)),
+    h("div", { class: "tools" }, theme, reset, h("button", { type: "button", class: "btn primary", onclick: copy }, icon("copy"), label)));
+  return [bar, h("div", { class: "beside studio" },
     h("section", { class: "readme" }, editor),
     // They replace the README instead of going into it, so they aren't with the cards.
     h("section", { class: "starters", "aria-labelledby": "starters" }, h("h2", { id: "starters" }, "Templates"), h("ul", { class: "templates" }, layouts.map(({ button }) => h("li", {}, button))),
       h("h3", {}, "Themes"), h("ul", { class: "templates themes" }, themes.map(({ button }) => h("li", {}, button)))),
-    h("aside", { class: "library", "aria-label": "Cards for your README" }, library.list, h("div", { class: "find" }, icon("search"), search, h("kbd", { class: "hint", "aria-hidden": "true" }, "/")), results, library.panels));
+    h("aside", { class: "library", "aria-label": "Cards for your README" }, library.list, h("div", { class: "find" }, icon("search"), search, h("kbd", { class: "hint", "aria-hidden": "true" }, "/")), results, library.panels))];
 }
 
 /** Without capitals and accents, for the search. @param {string} text */
