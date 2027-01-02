@@ -624,6 +624,7 @@ const LANGUAGE_STYLES = {
   // Tactile
   tactile: "A screen and faders",
   // Desk
+  desk: "Brass, paper and pencils",
   // Glass
   // Neubrutalism
   // Blocks
