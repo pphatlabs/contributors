@@ -15,6 +15,7 @@
 // Chaos
 // 3D product
 // Radar
+export { radar } from "./radar";
 // Pixel art
 // Diagram
 // Flow

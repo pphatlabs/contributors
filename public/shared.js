@@ -631,6 +631,7 @@ const LANGUAGE_STYLES = {
   // Chaos
   // 3D product
   // Radar
+  radar: "A display from a spaceship",
   // Pixel art
   // Diagram
   // Flow
