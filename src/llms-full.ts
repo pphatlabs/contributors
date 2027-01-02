@@ -90,6 +90,7 @@ All are live SVG pictures that need no key. Cards take \`?theme=dark\` (the defa
 - \`${origin}/users/{username}/card.svg\`: the ${OVERVIEW.name.toLowerCase()} card, with ${OVERVIEW.alt}.
 - \`${origin}/users/{username}/cards/{id}.svg\`: other big cards, one number, or one achievement.
 - \`${origin}/users/{username}/language/{style}.svg\`: the \`${LANGUAGES}\` card in another style: ${code(LANGUAGE_STYLE_NAMES)}. \`neon\` is always dark, and those with the name of a big card look like it.
+- \`${origin}/users/{username}/language/logos/{name}.svg\`: one of the person's languages with its logo, such as \`typescript\`, \`cplusplus\`, \`csharp\` or \`jupyter-notebook\`.
 - \`${origin}/users/{username}/badge.svg\`: a small badge. \`?show=\` takes \`country\` (the default), \`rank\`, \`streak\` or \`contributions\`.
 
 Ids of the big cards:

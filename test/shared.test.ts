@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UserDetail } from "../src/api";
 import zones from "../public/new-year/zones.json";
-import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, dayAfter, findCountries, isCardRow, levelText, listPath, longestStreak, markdownView, medalCount, medalOf, midnightIn, monthDays, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
+import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, dayAfter, findCountries, isCardRow, languageSlug, levelText, listPath, longestStreak, markdownView, medalCount, medalOf, midnightIn, monthDays, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -335,6 +335,11 @@ describe("what the Worker and the browser share", () => {
 		expect(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" })).toContain('width="390"');
 		expect(md(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" }))).toContain("width=390 height=212");
 		expect(md(smallCardCode("ann", { id: "languages", label: "Top languages" }))).toContain("width=390 height=212");
+		const cpp = smallCardCode("ann", { id: `language-logos/${languageSlug("C++")}`, label: "C++ repositories" });
+		expect(cpp).toContain("/users/ann/language/logos/cplusplus.svg?theme=dark");
+		expect(md(cpp)).toContain("<a class=mini href=/users/ann data-card=language-logos/cplusplus><img class=dark src=/users/ann/language/logos/cplusplus.svg?theme=dark");
+		expect(md(cpp)).toContain("width=390 height=96");
+		expect(["C#", "Jupyter Notebook", "Visual Basic 6.0"].map(languageSlug)).toEqual(["csharp", "jupyter-notebook", "visual-basic-6-0"]);
 		// Its other styles have an address of their own. At first they had the one of the other cards.
 		const rings = smallCardCode("ann", { id: "language-rings", label: "Language rings" });
 		expect(rings).toContain("/users/ann/language/rings.svg?theme=dark");

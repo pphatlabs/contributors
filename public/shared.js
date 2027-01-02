@@ -653,7 +653,7 @@ const LANGUAGE_STYLES = {
   isometric: "A tower for each language",
 };
 /**
- * The languages card in each style: three of its own, then those that match a profile card, which `style` names. Only the
+ * The languages card in each style: four of its own, then those that match a profile card. `style` names what src/languages draws. Only the
  * first is among the stats, as the numbers are the same. Their ids are in people's READMEs.
  * @type {{ id: string, label: string, note?: string, style?: string }[]}
  */
@@ -661,8 +661,13 @@ export const LANGUAGE_CARDS = [
   { id: LANGUAGES, label: "Top languages" },
   { id: LANGUAGE_RINGS, label: "Language rings" },
   { id: LANGUAGE_NEON, label: "Neon languages", note: NEON.note },
+  { id: "language-logos", label: "Language logos", note: "The logo of each, as large as its share", style: "logos" },
   ...PROFILE_CARDS.filter(({ id }) => id in LANGUAGE_STYLES).map(({ id, name }) => ({ id: `language-${id}`, label: `${name} languages`, note: LANGUAGE_STYLES[id], style: id })),
 ];
+/** What the id of a single language with its logo begins with. */
+export const LANGUAGE_LOGO = "language-logos/";
+/** A language's name in an address, such as "cplusplus" and "jupyter-notebook". @param {string} name */
+export const languageSlug = (name) => name.toLowerCase().replaceAll("+", "plus").replaceAll("#", "sharp").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 /** What the styles are called in their addresses: all but the first, which is among the other cards. */
 export const LANGUAGE_STYLE_NAMES = LANGUAGE_CARDS.slice(1).map(({ id }) => id.replace("language-", ""));
 /** @typedef {typeof OVERVIEW} ProfileCard */
@@ -687,13 +692,15 @@ export const SMALL_CARD = { width: 390, height: 96 };
 export const TALL_CARD = { width: 390, height: 212 };
 /** @param {string} id */
 const sizeOf = (id) => (id === ALL_PERIODS || LANGUAGE_CARDS.some((card) => card.id === id) ? TALL_CARD : SMALL_CARD);
-/** The languages card in each style, for the studio. None if there are no languages. @param {UserDetail} user */
+/** The languages card in each style, for the studio, and after the one with the logos each language on its own. None if there are no languages. @param {UserDetail} user */
 export function languageCards({ login, languages }) {
   if (!languages.length) return [];
   const names = languages.slice(0, 3).map(({ name }) => name).join(", ");
-  return LANGUAGE_CARDS.map(({ id, label, note = names }) => ({
-    id, name: label, note, size: TALL_CARD, code: smallCardCode(login, { id, label }), src: (/** @type {"dark" | "light"} */ theme) => smallCardPath(login, id, theme),
-  }));
+  const all = languages.reduce((sum, { repos }) => sum + repos, 0);
+  /** @param {{ id: string, label: string }} card @param {string} name @param {string} note @param {{ width: number, height: number }} size */
+  const offer = (card, name, note, size) => ({ id: card.id, name, note, size, code: smallCardCode(login, card), src: (/** @type {"dark" | "light"} */ theme) => smallCardPath(login, card.id, theme) });
+  const single = languages.map(({ name, repos }) => offer({ id: LANGUAGE_LOGO + languageSlug(name), label: `${name} repositories` }, name, `${number(repos)} of ${plural(all, "repository", "repositories")}`, SMALL_CARD));
+  return LANGUAGE_CARDS.flatMap((card) => [offer(card, card.label, card.note ?? names, TALL_CARD), ...(card.style === "logos" ? single : [])]);
 }
 /** Its code, on one line, so that lines in a row are cards in a row. Without its numbers, as the picture changes and this doesn't. @param {string} login @param {{ id: string, label: string }} card */
 export const smallCardCode = (login, { id, label }) =>
@@ -925,7 +932,7 @@ const imageView = (alt) => node("span", { class: "image" }, [alt.trim() || "Imag
 /** Each kind of thing within a line, by name. */
 const INLINE = new RegExp(
   [
-    String.raw`<a [^<>]*>\s*<picture>\s*<source [^<>]*>\s*<img [^<>]*https://topcontributor\.dev/users/(?<login>[\w-]+)/(?:cards/(?<card>[\w-]+)|language/(?<style>[\w-]+))\.svg[^<>]*>\s*</picture>\s*</a>`,
+    String.raw`<a [^<>]*>\s*<picture>\s*<source [^<>]*>\s*<img [^<>]*https://topcontributor\.dev/users/(?<login>[\w-]+)/(?:cards/(?<card>[\w-]+)|language/(?<style>[\w-]+(?:/[\w-]+)?))\.svg[^<>]*>\s*</picture>\s*</a>`,
     String.raw`\\(?<escaped>[!-/:-@[-\x60{-~])`,
     String.raw`(?<ticks>\x60+)(?<code>[^\x60]|[^\x60][\s\S]*?[^\x60])\k<ticks>(?!\x60)`,
     String.raw`!\[(?<alt>[^\]]*)\]\([^)]*\)`,

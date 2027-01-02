@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { csrf } from "hono/csrf";
 import { HTTPException } from "hono/http-exception";
-import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, GIVE_LIMIT, HOME, isGift, isPeriod, ownTab, PROFILE_CARDS, REASON_LIMIT, tabPath, winnersPath } from "../public/shared.js";
+import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, GIVE_LIMIT, HOME, LANGUAGE_LOGO, isGift, isPeriod, ownTab, PROFILE_CARDS, REASON_LIMIT, tabPath, winnersPath } from "../public/shared.js";
 import type { Account, MailProblem, UserDetail } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
@@ -168,6 +168,8 @@ const sendCard = async (c: Context<{ Bindings: Env }>, login: string, id: string
 // One of someone's achievements or numbers, for the same place, or the big card in another layout.
 // The rings and neon languages cards were here at first, as language-rings and language-neon, and READMEs may still ask for them.
 app.get("/users/:login/cards/:file{[a-z0-9-]+\\.svg}", (c) => sendCard(c, c.req.param("login"), c.req.param("file").replace(".svg", "")));
+// One language with its logo, by its name there, see languageSlug in public/shared.js.
+app.get("/users/:login/language/logos/:file{[a-z0-9-]+\\.svg}", (c) => sendCard(c, c.req.param("login"), `${LANGUAGE_LOGO}${c.req.param("file").replace(".svg", "")}`));
 // The languages card in another style.
 app.get("/users/:login/language/:file{[a-z0-9-]+\\.svg}", (c) => sendCard(c, c.req.param("login"), `language-${c.req.param("file").replace(".svg", "")}`));
 app.get("/users/:login/website-icon", (c) => siteIcon(c.env, c.req.param("login"), (work) => c.executionCtx.waitUntil(work)));

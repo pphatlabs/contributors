@@ -1,8 +1,9 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, earnedBadges, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, LANGUAGE_NEON, LANGUAGE_RINGS, LANGUAGES, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, earnedBadges, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, LANGUAGE_LOGO, LANGUAGE_NEON, LANGUAGE_RINGS, LANGUAGES, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { clip, COLORS, cutBox, FONT, GAP, MONO, PIXEL_FONT, pixelFit, pixelPath, pixelText, SERIF, THEMES, type Theme, topLanguages } from "./draw";
 import { styledLanguages } from "./languages";
+import { languageLogo } from "./languages/logos";
 import { getUser } from "./users";
 
 /**
@@ -1938,6 +1939,7 @@ export async function smallCard(db: D1Database, login: string, id: string, theme
 	if (user && id === LANGUAGES) return languagesCard(user, theme);
 	if (user && id === LANGUAGE_RINGS) return languageRings(user, theme);
 	if (user && id === LANGUAGE_NEON) return languageNeon(user);
+	if (user && id.startsWith(LANGUAGE_LOGO)) return languageLogo(user, id.slice(LANGUAGE_LOGO.length), theme);
 	const styled = user && styledLanguages(user, id, theme);
 	if (styled) return styled;
 	if (user && id === ACTIVITY.id) return activityCard(user, theme);

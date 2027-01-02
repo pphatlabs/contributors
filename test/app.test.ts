@@ -1,6 +1,7 @@
 import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { LOGOS } from "../src/languages/logos-data";
 import { BANNED, FAQ, LANGUAGE_CARDS, PRIVACY, PROFILE_CARDS, README_TEMPLATES, SECTIONS } from "../public/shared.js";
 import { weeklyMail } from "../src/mail";
 import { forget } from "../src/board";
@@ -1050,6 +1051,7 @@ describe("pages", () => {
 		expect(text).toContain("https://example.com/users/{username}/readme");
 		expect(text).toContain("https://example.com/users/{username}/card.svg");
 		expect(text).toContain("https://example.com/users/{username}/cards/{id}.svg");
+		expect(text).toContain("https://example.com/users/{username}/language/logos/{name}.svg");
 		expect(text).toContain("https://example.com/users/{username}/language/{style}.svg` (`rings`, `neon`");
 		expect(text).toContain("`country-month`");
 		expect(text).toContain("`country-year`");
@@ -2744,6 +2746,25 @@ describe("badges for READMEs", () => {
 				if (styled.includes("animation:")) expect(styled, id).toContain("prefers-reduced-motion: reduce) { * { animation: none !important; } }");
 			}
 		}
+
+		// Logos in their own colors, or else a letter, and dots for the rest.
+		const logos = await (await send("/users/ann/language/logos.svg")).text();
+		for (const name of ["Go", "Rust"]) expect(logos).toContain(`d="${LOGOS[name]![1]}"`);
+		const letters = await (await send("/users/bob/language/logos.svg")).text();
+		expect(letters).toMatch(/text-anchor="middle" >A<\/text>/);
+		expect(letters.match(/<circle /g)).toHaveLength(3);
+		// Each on its own as well, also those that the other cards count as the rest.
+		const go = await send("/users/ann/language/logos/go.svg");
+		expect(go.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
+		const single = await go.text();
+		expect(single).toContain("<title>Go of @ann: 75%, 3 of 4 repositories</title>");
+		expect(single).toContain('width="390" height="96"');
+		expect(single).toContain(`d="${LOGOS.Go![1]}"`);
+		expect(await text("/users/bob/language/logos/f.svg")).toBe("F of @bob: 10%, 1 of 10 repositories");
+		expect(await text("/users/ann/language/logos/cplusplus.svg")).toBe("C++ of @ann: In no repository at the moment");
+		expect(await text("/users/cy/language/logos/go.svg")).toBe("Go of @cy: Languages will show here soon");
+		expect(await text("/users/nobody/language/logos/go.svg")).toBe("@nobody: Not on the leaderboard yet");
+		expect(studio).toMatch(/src="\/users\/ann\/language\/logos\/rust\.svg\?theme=light" alt="" width="390" height="96" loading="lazy"><b>Rust<\/b><small>1 of 4 repositories<\/small>/);
 
 		// They follow what GitHub says.
 		accounts[0]!.extra = inLanguages(["Zig"]);
