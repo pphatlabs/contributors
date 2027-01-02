@@ -1,5 +1,5 @@
 import type { Gift, Period, Role, UserDetail, UserList } from "./api";
-import { currentStreak, GIVEN_BORDER, isAward, isGift, longestStreak } from "../public/shared.js";
+import { currentStreak, GIVEN_BORDER, isAward, isGift, isNewbie, longestStreak } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf, isBanned } from "./country";
 import { fetchContributors, fetchStargazers, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
@@ -67,7 +67,7 @@ export async function listUsers(db: D1Database, { period, search, page, country 
 		pageSize: PAGE_SIZE,
 		matches: found.length,
 		top: sorted[0]?.[column] ?? 0,
-		users: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ user, rank }) => ({ ...person(user), count: user[column], rank, role: roleOf(user), claimed: user.claimed })),
+		users: found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(({ user, rank }) => ({ ...person(user), count: user[column], rank, role: roleOf(user), claimed: user.claimed, newbie: isNewbie(user.added_at) })),
 		tracked: all.length,
 		leaders: all.filter((user) => user.c_7d > 0).sort((a, b) => b.c_7d - a.c_7d || byName(a, b)).slice(0, LEADERS).map(person),
 		countries,

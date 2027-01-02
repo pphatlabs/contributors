@@ -12,6 +12,7 @@ export interface Entry {
 	c_1m: number;
 	c_1y: number;
 	c_total: number;
+	added_at: number;
 	refreshed_at: number;
 }
 
@@ -49,7 +50,7 @@ export async function everyone(db: D1Database): Promise<Entry[]> {
 	if (kept && now - kept.at < KEEP) return kept.entries;
 	try {
 		const [{ results }, claims] = await Promise.all([
-			db.prepare("SELECT github_id, login, name, avatar_url, country, contributor, c_24h, c_7d, c_1m, c_1y, c_total, refreshed_at FROM users").all<Omit<Entry, "claimed">>(),
+			db.prepare("SELECT github_id, login, name, avatar_url, country, contributor, c_24h, c_7d, c_1m, c_1y, c_total, added_at, refreshed_at FROM users").all<Omit<Entry, "claimed">>(),
 			claimed(db),
 		]);
 		const entries = results.map((user) => ({ ...user, claimed: claims.has(user.github_id) }));

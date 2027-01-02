@@ -1,4 +1,4 @@
-import { avatarUrl, CLAIM_TEXT, claimedBy, flagOf, ICONS, levelText, listPath, medalOf, number, PERIODS, PRIVACY_PAGE, ROLES } from "./shared.js";
+import { avatarUrl, CLAIM_TEXT, claimedBy, flagOf, ICONS, levelText, listPath, medalOf, NEWBIE, number, PERIODS, PRIVACY_PAGE, ROLES } from "./shared.js";
 
 /**
  * @import { Role } from "../src/api"
@@ -131,6 +131,9 @@ export const withPolicy = ([before, after]) => [before, h("a", { href: PRIVACY_P
 
 /** Marks the people who build this project. Nothing for everyone else. @param {Role | null} role */
 export const roleBadge = (role) => role && h("span", { class: `role ${role}`, title: ROLES[role][1] }, ROLES[role][0]);
+
+/** Marks who was added in the last days. Only in the list. @param {{ newbie: boolean }} user */
+export const newbieBadge = ({ newbie }) => newbie && h("span", { class: "role newbie", title: NEWBIE[1] }, NEWBIE[0]);
 
 /** Beside the name of who claimed their profile. The label also shows on hover, see style.css. @param {{ login: string, claimed: boolean }} user */
 export const claimedMark = ({ login, claimed }) => claimed && h("span", { class: "claimed", role: "img", "aria-label": claimedBy(login) });
