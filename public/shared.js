@@ -620,6 +620,7 @@ export const PROFILE_CARDS = [OVERVIEW, ACTIVITY, PROJECTS, NEON, CYBERPUNK, TAC
 /** The profile cards with a languages card to match, and what to say about that one. Each is drawn by its file in src/languages. @type {Record<string, string>} */
 const LANGUAGE_STYLES = {
   // Cyberpunk
+  cyberpunk: "Sharp, yellow and glitched",
   // Tactile
   // Desk
   // Glass

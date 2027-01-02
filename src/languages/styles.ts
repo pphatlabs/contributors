@@ -4,6 +4,7 @@
  */
 
 // Cyberpunk
+export { cyberpunk } from "./cyberpunk";
 // Tactile
 // Desk
 // Glass
