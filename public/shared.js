@@ -634,6 +634,7 @@ const LANGUAGE_STYLES = {
   // Pixel art
   // Diagram
   // Flow
+  flow: "One river, many arms",
   // Isometric
 };
 /**

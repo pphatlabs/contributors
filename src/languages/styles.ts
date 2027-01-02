@@ -18,6 +18,7 @@
 // Pixel art
 // Diagram
 // Flow
+export { flow } from "./flow";
 // Isometric
 
 export {};
