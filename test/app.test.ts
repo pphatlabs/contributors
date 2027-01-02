@@ -1207,7 +1207,7 @@ describe("the weekly email", () => {
 
 	it("tells email addresses from other text", () => {
 		for (const email of ["a@b.co", " ann.lee+x@mail.example.com "]) expect(parseEmail(email)).toBe(email.trim());
-		for (const other of ["", "ann", "a@b", "a b@c.com", "a@b.com, c@d.com", "Ann <a@b.com>", "a@b.com\nBcc: c@d.com", `${"a".repeat(250)}@b.com`, null, 7]) expect(parseEmail(other)).toBeNull();
+		for (const other of ["", "ann", "a@b", "a b@c.com", "a@b.com, c@d.com", "Ann <a@b.com>", "a@b.com\nBcc: c@d.com", "...@gmail.com", `${"a".repeat(250)}@b.com`, null, 7]) expect(parseEmail(other)).toBeNull();
 	});
 
 	it("subscribes only who confirms, by the button and not by the link alone", async () => {
@@ -1258,6 +1258,17 @@ describe("the weekly email", () => {
 		expect(response.headers.get("Location")).toBe("/subscribe?sent");
 		expect(log.mock.calls[0]![0]).toMatch(/http:\/\/localhost:8787\/subscribe\/confirm\?token=[a-f\d]{48}/);
 		expect(mails).toHaveLength(0);
+	});
+
+	it("takes a Gmail address with and without dots as one", async () => {
+		for (const email of ["a.n.n@gmail.com", "ann@gmail.com", "An.N@Gmail.com", "b.o.b@example.com"]) await post("/subscribe", { email });
+		expect(mails.map((mail) => mail.to)).toEqual(["ann@gmail.com", "b.o.b@example.com"]);
+
+		// Stored before the dots were removed. The last is there without them too.
+		const add = (email: string) => env.DB.prepare("INSERT INTO subscribers (email, token, asked_at, confirmed_at, week) VALUES (?1, ?1, 1, 1, '2999-01-01')").bind(email).run();
+		for (const email of ["e.v.e@gmail.com", "j.o@googlemail.com", "e.v.e@mail.gmail.com", "a.nn@gmail.com"]) await add(email);
+		await at("2027-01-04T00:00:00Z");
+		expect((await rows()).filter((row) => row.confirmed_at).map((row) => row.email)).toEqual(["eve@gmail.com", "jo@googlemail.com", "e.v.e@mail.gmail.com", "a.nn@gmail.com"]);
 	});
 
 	it("keeps most of the day's emails for the weekly one", async () => {
