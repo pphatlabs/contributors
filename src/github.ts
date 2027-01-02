@@ -95,6 +95,30 @@ export async function fetchContributors(token: string, repo: string): Promise<nu
 	return (await res.json<{ id: number }[]>()).map(({ id }) => id);
 }
 
+/** Each page is one request, see BATCH in src/users.ts. */
+const STAR_PAGES = 3;
+
+/** The account ids of who starred a repository, newest first. `complete` is false if there are more than it reads. */
+export async function fetchStargazers(token: string, repo: string): Promise<{ ids: number[]; complete: boolean }> {
+	const [owner, name] = repo.split("/") as [string, string];
+	const ids: number[] = [];
+	let after: string | undefined;
+	for (let page = 0; page < STAR_PAGES; page++) {
+		const { repository } = await query<{ repository: { stargazers: { nodes: { databaseId: number }[]; pageInfo: { hasNextPage: boolean; endCursor: string } } } }>(
+			token,
+			`query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) {
+				stargazers(first: 100, after: $after, orderBy: { field: STARRED_AT, direction: DESC }) { nodes { databaseId } pageInfo { hasNextPage endCursor } }
+			} }`,
+			{ owner, name, ...(after && { after }) },
+		);
+		const { nodes, pageInfo } = repository.stargazers;
+		ids.push(...nodes.map(({ databaseId }) => databaseId));
+		if (!pageInfo.hasNextPage) return { ids, complete: true };
+		after = pageInfo.endCursor;
+	}
+	return { ids, complete: false };
+}
+
 /**
  * Reads a user's profile and contributions.
  *

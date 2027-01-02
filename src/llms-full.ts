@@ -55,7 +55,7 @@ Medals come in gold, silver and bronze. The id is the one in the API and in the 
 | \`years\` | Years with contributions | 10 | 5 | 3 |
 
 - The country ones need at least 5 people there who contributed in that time.
-- Without a metal: \`claimed\` for a claimed profile, and \`project-contributor\` for the people GitHub lists as contributors to this project.
+- Without a metal: \`claimed\` for a claimed profile, \`project-contributor\` for the people GitHub lists as contributors to this project, and \`lover\` for the people who starred it on GitHub.
 - Given by the creator of the site: ${Object.entries(AWARDS).map(([id, { name, note }]) => `\`${id}\` (${name}: ${note.toLowerCase()})`).join(", ")}.
 
 ## Claiming and managing a profile
@@ -133,7 +133,7 @@ One profile, or \`404\` if they aren't listed.
 - From GitHub: \`login\`, \`name\`, \`avatar_url\`, \`bio\`, \`company\`, \`location\`, \`website\`, \`followers\`, \`repos\`, \`top_repos\`, \`socials\`, \`joined_at\`.
 - Counts: \`periods\` (\`{ period, count, rank }\` for each of the 5), \`years\`, \`days\` (a \`start\` date and one count per UTC day, oldest first), \`best_streak\`, \`missing_years\` (earlier years still to be counted).
 - Ranks: \`country\`, \`country_rank\`, \`country_tracked\`, \`country_active\`, \`tracked\`, \`history\` (the last 90 saved days), \`finishes\` (top 10 finishes), \`country_places\` (months and years ended in the top 3 of the country), \`nearby\`.
-- The profile here: \`role\`, \`project_contributor\`, \`claimed\`, \`awards\`, \`refreshed_at\`, and what its owner chose: \`border_year\`, \`claim_border\`, \`badge_choice\` and \`sections\`. The last two are null until they choose.
+- The profile here: \`role\`, \`project_contributor\`, \`project_lover\`, \`claimed\`, \`awards\`, \`refreshed_at\`, and what its owner chose: \`border_year\`, \`claim_border\`, \`badge_choice\` and \`sections\`. The last two are null until they choose.
 
 ### POST ${origin}/api/users
 

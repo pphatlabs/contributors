@@ -36,6 +36,7 @@ const METALS: Record<string, [metal: string, deep: string, pale: string]> = {
 	bronze: ["#f0a873", "#96532a", "#ffdfc6"],
 	rose: ["#ff8fb1", "#b3305f", "#ffe1ea"],
 	violet: ["#b69cff", "#6240c4", "#ece5ff"],
+	ruby: ["#ff5468", "#a3142e", "#ffd6db"],
 };
 /** As in public/dom.js, which only runs in a browser. This one has no line under it, for on a photo. */
 const CROWN = "M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z";

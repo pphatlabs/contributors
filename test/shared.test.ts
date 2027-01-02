@@ -34,6 +34,15 @@ describe("what the Worker and the browser share", () => {
 		expect(badgesOf({ ...user, claimed: false }).some(({ id }) => id === "claimed")).toBe(false);
 	});
 
+	it("gives who starred the project the Lover badge", () => {
+		const user = { login: "ann", project_lover: true, awards: [], periods: [], years: {}, best_streak: 0, country: null, country_places: [], finishes: NO_FINISHES } as unknown as Parameters<typeof badgesOf>[0];
+		const badge = badgesOf(user).find(({ id }) => id === "lover")!;
+		expect(badge).toEqual({ id: "lover", label: "Lover", icon: "heart", metal: "ruby", name: "Lover", note: "Starred this project" });
+		expect(levelText(badge)).toBe("Lover");
+		expect(badgeDetail(user, badge)).toMatchObject({ tier: "Project", summary: "@ann loves TopContributor and starred it on GitHub." });
+		expect(badgesOf({ ...user, project_lover: false }).some(({ id }) => id === "lover")).toBe(false);
+	});
+
 	it("earns the Contributor badge from GitHub's project contributors list", () => {
 		const user = { login: "ann", project_contributor: true, awards: [], periods: [], years: {}, best_streak: 0, country: null, country_places: [], finishes: NO_FINISHES } as unknown as Parameters<typeof badgesOf>[0];
 		const badge = badgesOf(user).find(({ id }) => id === "project-contributor")!;

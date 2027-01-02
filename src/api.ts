@@ -108,6 +108,8 @@ export interface UserDetail extends Person {
 	role: Role | null;
 	/** GitHub lists this account as a contributor to this repository. */
 	project_contributor: boolean;
+	/** They starred this repository on GitHub. */
+	project_lover: boolean;
 	claimed: boolean;
 	bio: string | null;
 	company: string | null;

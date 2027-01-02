@@ -2,7 +2,7 @@ import type { Award, Period, Role, UserDetail, UserList } from "./api";
 import { currentStreak, isAward, longestStreak } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf, isBanned } from "./country";
-import { fetchContributors, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
+import { fetchContributors, fetchStargazers, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
 import { finishesOf, placesOf, ranksOf } from "./history";
 
 /** Everyone who claimed their profile before 2027 has the border of 2026, even if they didn't end that year first in their country. */
@@ -133,14 +133,18 @@ export async function standingOf(db: D1Database, id: number): Promise<Pick<UserD
 	return { tracked: all.length, periods: entry ? periodsOf(all, entry) : [] };
 }
 
+/** In the table `awards` too, but not in AWARDS, as GitHub's list of stars decides who has it and nobody can give it. */
+const LOVER = "lover";
+
 /** Only badges, so a profile works without. */
-async function awardsOf(db: D1Database, id: number): Promise<Award[]> {
+async function awardsOf(db: D1Database, id: number): Promise<{ awards: Award[]; project_lover: boolean }> {
 	try {
 		const { results } = await db.prepare("SELECT award FROM awards WHERE github_id = ?").bind(id).all<{ award: string }>();
-		return results.map(({ award }) => award).filter(isAward);
+		const given = results.map(({ award }) => award);
+		return { awards: given.filter(isAward), project_lover: given.includes(LOVER) };
 	} catch (error) {
 		console.error(JSON.stringify({ message: "awards not read", error: String(error) }));
-		return [];
+		return { awards: [], project_lover: false };
 	}
 }
 
@@ -156,7 +160,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		db.prepare("SELECT * FROM claims WHERE github_id = ?").bind(row.github_id).first<{ claimed_at: number; border_year: string | null; badges?: string | null; sections?: string | null }>(),
 	]);
 	const all = await everyoneWith(db, row.github_id);
-	const [history, finishes, country_places, awards, profile] = await reading;
+	const [history, finishes, country_places, { awards, project_lover }, profile] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
 	const selectedBorder = profile?.border_year;
 	const claim_border = profile && profile.claimed_at < CLAIM_BORDER.before ? CLAIM_BORDER.year : null;
@@ -169,6 +173,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		login: row.login,
 		role: roleOf(row),
 		project_contributor: Boolean(row.contributor),
+		project_lover,
 		claimed: all.some((user) => user.github_id === row.github_id && user.claimed),
 		name: row.name,
 		avatar_url: row.avatar_url,
@@ -271,14 +276,14 @@ export async function addUser(env: Env, login: string, id?: number) {
 	return user.login;
 }
 
-// The free plan allows 50 subrequests per run. A refresh takes at most two, and the contributors one.
+// The free plan allows 50 subrequests per run. A refresh takes at most two, the contributors one and the stars three.
 const BATCH = 20;
 const PARALLEL = 5;
 /** GitHub counts per day, so checking anyone more often only uses up database writes. */
 const REST = 55 * 60_000;
 
-/** Refreshes the users checked longest ago. The contributors are read too if `contributors` is set. */
-export async function refreshUsers(env: Env, contributors: boolean) {
+/** Refreshes the users checked longest ago. The contributors and the stars of this project are read too if `project` is set. */
+export async function refreshUsers(env: Env, project: boolean) {
 	const { results } = await env.DB.prepare("SELECT github_id, node_id, login, years FROM users WHERE checked_at <= ? ORDER BY checked_at LIMIT ?")
 		.bind(Date.now() - REST, BATCH)
 		.all<{ github_id: number; node_id: string; login: string; years: string }>();
@@ -308,12 +313,23 @@ export async function refreshUsers(env: Env, contributors: boolean) {
 	};
 
 	for (let i = 0; i < results.length && !limited; i += PARALLEL) await Promise.all(results.slice(i, i + PARALLEL).map(refresh));
-	if (contributors && !limited) {
+	if (project && !limited) {
 		try {
 			const ids = JSON.stringify(await fetchContributors(env.GITHUB_TOKEN, REPO));
 			await env.DB.prepare("UPDATE users SET contributor = NOT contributor WHERE contributor <> (github_id IN (SELECT value FROM json_each(?)))").bind(ids).run();
 		} catch (error) {
 			console.error(JSON.stringify({ message: "contributors not read", error: String(error) }));
+		}
+		try {
+			const { ids, complete } = await fetchStargazers(env.GITHUB_TOKEN, REPO);
+			const list = JSON.stringify(ids);
+			await env.DB.batch([
+				env.DB.prepare("INSERT OR IGNORE INTO awards (github_id, award, given_at) SELECT github_id, ?, ? FROM users WHERE github_id IN (SELECT value FROM json_each(?))").bind(LOVER, Date.now(), list),
+				// With only the newest stars read, who isn't among them may still have an older one.
+				...(complete ? [env.DB.prepare("DELETE FROM awards WHERE award = ? AND github_id NOT IN (SELECT value FROM json_each(?))").bind(LOVER, list)] : []),
+			]);
+		} catch (error) {
+			console.error(JSON.stringify({ message: "stars not read", error: String(error) }));
 		}
 	}
 	console.log(JSON.stringify({ message: "refresh done", ...tally, limited }));

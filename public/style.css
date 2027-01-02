@@ -608,6 +608,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 @container (width < 340px) { .odd small { visibility: hidden; } }
 .rose { --metal: #ff8fb1; --deep: #b3305f; --pale: #ffe1ea; }
 .violet { --metal: #b69cff; --deep: #6240c4; --pale: #ece5ff; }
+.ruby { --metal: #ff5468; --deep: #a3142e; --pale: #ffd6db; }
 .earned { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; list-style: none; }
 /* Narrower, the names no longer fit on one line. */
 @media (width < 1180px) { .earned { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

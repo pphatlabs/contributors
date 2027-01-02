@@ -208,6 +208,7 @@ export function earnedBadges(user) {
   /** @type {Badge[]} */
   const badges = /** @type {Award[]} */ (Object.keys(AWARDS)).filter((award) => user.awards.includes(award)).map((award) => ({ ...AWARDS[award], id: award, label: AWARDS[award].name, given: true }));
   if (user.project_contributor) badges.push({ id: "project-contributor", label: "Contributor", icon: "commit", metal: "gold", name: "Contributor", note: "Code Contribute" });
+  if (user.project_lover) badges.push({ id: "lover", label: "Lover", icon: "heart", metal: "ruby", name: "Lover", note: "Starred this project" });
   if (user.claimed) badges.push({ id: "claimed", label: "Claimed profile", icon: "star", metal: "violet", name: "Claimed profile", note: "Claimed with GitHub" });
   /**
    * @param {string} id
@@ -284,7 +285,7 @@ export function statsOf(user) {
 export const badgeTitle = ({ name, times }) => (times ? `${name} ×${number(times)}` : name);
 
 /** The line at the foot of a badge. @param {Badge} badge */
-export const levelText = ({ next, given, id }) => (next ? next.text : given ? "Special" : id === "claimed" ? "Claimed" : id === "project-contributor" ? "Contributor" : "Highest level");
+export const levelText = ({ next, given, id }) => (next ? next.text : given ? "Special" : id === "claimed" ? "Claimed" : id === "project-contributor" ? "Contributor" : id === "lover" ? "Lover" : "Highest level");
 
 const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
 const ORDINAL = /** @type {Record<Intl.LDMLPluralRule, string>} */ ({ zero: "th", one: "st", two: "nd", few: "rd", many: "th", other: "th" });
@@ -315,6 +316,14 @@ export function badgeDetail(user, badge) {
       tier: "Project",
       summary: `GitHub lists @${user.login} as a contributor to TopContributor.`,
       unlocked: { lead: "Project contribution", note: "GitHub contributors for pphatlabs/contributors" },
+      history: [{ label: badge.name, note: badge.note, done: true }],
+    };
+  }
+  if (badge.id === "lover") {
+    return {
+      tier: "Project",
+      summary: `@${user.login} loves TopContributor and starred it on GitHub.`,
+      unlocked: { lead: "Project star", note: "GitHub stars for pphatlabs/contributors" },
       history: [{ label: badge.name, note: badge.note, done: true }],
     };
   }
@@ -455,7 +464,7 @@ export const README_LIMITS = "Tables, HTML and images from other sites only show
 export const README_ABOUT = "Write a few lines about yourself here.";
 
 /** For the metals of the badges, as Markdown has no icons of ours. @type {Record<string, string>} */
-const EMOJI = { gold: "🥇", silver: "🥈", bronze: "🥉", rose: "💖", violet: "⭐" };
+const EMOJI = { gold: "🥇", silver: "🥈", bronze: "🥉", rose: "💖", violet: "⭐", ruby: "❤️" };
 
 /** GitHub's names for the kinds of social account, as people know them. Others show their address. */
 const SOCIALS = /** @type {Record<string, string>} */ ({
@@ -1127,6 +1136,11 @@ export const FAQ = [
     answer: "Add your profile to the leaderboard. The badge is earned automatically when GitHub lists your account as a contributor to this repository. That list refreshes about once an hour, so it can take that long to appear. No one needs to award it manually.",
   },
   {
+    question: "How do I earn the Lover badge?",
+    answer: "Star this project on GitHub, and have your profile on the leaderboard. The badge appears within about an hour. If you take the star back, the badge goes too.",
+    link: { text: "Star it on GitHub", href: REPO_URL },
+  },
+  {
     question: "Why are my private contributions missing?",
     answer: "They only count if you show them on your GitHub profile. Turn on private contributions in your profile’s contribution settings, and they are included the next time your counts update.",
   },
@@ -1288,7 +1302,7 @@ export const PRIVACY = [
   {
     heading: "If you are on the leaderboard",
     text: [
-      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge we gave you. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile. To show the icon of their website, our server gets it from there and keeps it for a day. The website doesn’t learn who looks at the profile.",
+      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge we gave you, including the one for starring this project on GitHub. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile. To show the icon of their website, our server gets it from there and keeps it for a day. The website doesn’t learn who looks at the profile.",
       "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture, badges and rank history too.",
       "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture, badges and rank history here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
       "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",
