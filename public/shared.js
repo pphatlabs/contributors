@@ -1464,6 +1464,16 @@ export const CLAIM_TEXT = {
   giveText: "A badge shows first on their profile. A border goes around their photo, and they can switch to another one they have.",
   to: { one: "One person", several: "Several people", all: "Everyone" },
   recipient: { one: "Anyone on the leaderboard.", several: `Up to ${GIVE_LIMIT}, separated by commas.`, all: "Everyone who is on the leaderboard now and fits the terms. Who joins later doesn’t get it." },
+  person: {
+    find: "Name or GitHub username",
+    list: "People on the leaderboard",
+    nobody: "Nobody with that name is on the leaderboard.",
+    year: "contributions in the past year",
+    has: "Has:",
+    hasNone: "Has no badge or border from you yet",
+    skipped: "Won’t get it:",
+    change: "Change",
+  },
   sure: { give: "Give this to everyone on the leaderboard who fits the terms?", take: "Take this away from everyone who has it?" },
   terms: {
     claimed: "Only who claimed their profile",
