@@ -19,5 +19,6 @@
 // Diagram
 // Flow
 // Isometric
+export { isometric } from "./isometric";
 
 export {};
