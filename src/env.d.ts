@@ -6,7 +6,7 @@ interface Secrets {
 	/** A GitHub OAuth app. Without both, nobody can claim a profile. */
 	GITHUB_CLIENT_ID?: string;
 	GITHUB_CLIENT_SECRET?: string;
-	/** For local work: who /login signs in, without GitHub. Ignored anywhere but on localhost. */
+	/** For local work: who you are signed in as, without GitHub. Ignored anywhere but on localhost. */
 	DEV_LOGIN?: string;
 	/** Nobody in these countries can add an account, and nobody can add an account located in them. Viewing still works. Two-letter codes, like "AA,BB". Without it, nobody is banned. */
 	BANNED_COUNTRIES?: string;

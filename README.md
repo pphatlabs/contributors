@@ -100,7 +100,7 @@ People sign in with GitHub to show that a profile is theirs. The link on a profi
 2. `pnpm wrangler secret put GITHUB_CLIENT_ID` and `pnpm wrangler secret put GITHUB_CLIENT_SECRET`. For local work, put them in `.dev.vars`. Without them, the page says that signing in isn't available.
 3. `pnpm migrate`, before the deploy: nobody can be added or refreshed without the new tables.
 
-- `/login` starts the sign-in too. For local work without an OAuth app, put `DEV_LOGIN=` and a username that is in your local database in `.dev.vars`: `http://localhost:8787/login` then signs you in as them. It only works on `localhost`.
+- `/login` starts the sign-in too. For local work without an OAuth app, put `DEV_LOGIN=` and a username that is in your local database in `.dev.vars`: `http://localhost:8787/login` and the sign-in buttons then sign you in as them and claim their profile. It only works on `localhost`. Take it out to try GitHub's own sign-in there.
 - It asks GitHub for no scope, uses the token once to read who signed in, and doesn't keep it.
 - Who leaves is deleted. Only their account number stays, in `removed`, so that nobody can add them again. They can come back by signing in.
 - To take someone off by hand, add their number to `removed` and delete them from `users`, `rank_history`, `country_places`, `claims` and `awards`.

@@ -204,12 +204,13 @@ app.get("/claim", async (c) => {
 	return send(c.env.ASSETS, c.req.url, claimPage(await accountOf(c.env, session), searchParams));
 });
 // On localhost, DEV_LOGIN stands in for GitHub. See devSignIn.
-app.on("GET", ["/login", "/login/"], async (c) => {
+app.on("GET", ["/login", "/login/", "/auth/github"], async (c, next) => {
 	const dev = await devSignIn(c.env, new URL(c.req.url).hostname);
-	if (!dev) return c.redirect("/auth/github", 302);
+	if (!dev) return next();
 	setCookie(c, "session", dev.token, { ...COOKIE, maxAge: SESSION_DAYS * 86_400 });
 	return c.redirect(claimPath(dev.login), 303);
 });
+app.on("GET", ["/login", "/login/"], (c) => c.redirect("/auth/github", 302));
 app.get("/auth/github", async (c) => {
 	// Whose profile they came from, and go back to.
 	const login = parseLogin(c.req.query("login"));

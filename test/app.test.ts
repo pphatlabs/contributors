@@ -1612,7 +1612,14 @@ describe("claiming a profile", () => {
 		try {
 			const response = await login("http://localhost:8787");
 			expect(response.headers.get("Location")).toBe("/users/ann?claim");
-			expect((await account(cookieIn(response, "session")!.split(";")[0])).user.login).toBe("ann");
+			// Claimed as well, so the Manage tab is there.
+			expect((await account(cookieIn(response, "session")!.split(";")[0])).user).toMatchObject({ login: "ann", listed: true });
+			// Where the buttons go.
+			const button = (host: string) => exports.default.fetch(new Request(`${host}/auth/github?login=ann`, { redirect: "manual" }));
+			const pressed = await button("http://localhost:8787");
+			expect(pressed.headers.get("Location")).toBe("/users/ann?claim");
+			expect(cookieIn(pressed, "session")).toBeDefined();
+			expect((await button("https://example.com")).headers.get("Location")).toMatch(/^https:\/\/github\.com\/login\/oauth\/authorize/);
 			for (const host of ["https://example.com", "https://topcontributor.dev", "https://localhost.example.com"]) {
 				const refused = await login(host);
 				expect(refused.headers.get("Location")).toBe("/auth/github");

@@ -66,13 +66,15 @@ async function openSession(db: D1Database, github_id: number, login: string) {
 }
 
 /**
- * Signs in without GitHub, as the listed user that DEV_LOGIN in .dev.vars names. Null anywhere but on localhost,
+ * Signs in without GitHub, as the listed user that DEV_LOGIN in .dev.vars names, and claims their profile as GitHub's sign-in does. Null anywhere but on localhost,
  * which no deployed Worker answers to, so setting DEV_LOGIN there by mistake lets nobody in.
  */
 export async function devSignIn(env: Env, hostname: string) {
 	if (hostname !== "localhost" || !env.DEV_LOGIN) return null;
 	const user = await findUser(env.DB, env.DEV_LOGIN);
-	return user && { token: await openSession(env.DB, user.github_id, user.login), login: user.login };
+	if (!user) return null;
+	await claim(env, user);
+	return { token: await openSession(env.DB, user.github_id, user.login), login: user.login };
 }
 
 /** Signs someone in and claims their profile, adding it if it isn't there yet and `mayAdd` is set. Gives back the cookie, and whether they weren't added for that reason. */
