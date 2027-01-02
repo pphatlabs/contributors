@@ -2146,6 +2146,8 @@ describe("claiming a profile", () => {
 				await give({ username: "bob", gift: ["sponsor", "early"], accept: "1", mail: "1" });
 				expect(mails[1]!.subject).toBe("A gift for you: Early member");
 				expect(mails[1]!.text).not.toContain("Sponsor");
+				expect(mails[1]!.text).toContain("It’s yours to keep.");
+				expect(mail!.text).toContain(", then they go away.");
 				expect(mails[1]!.text).toContain("Accept or decline: https://example.com/claim\n");
 				const again = await give({ username: "bob", gift: "sponsor", mail: "1" });
 				expect(again.get("mailed")).toBe("0");
