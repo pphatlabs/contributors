@@ -638,6 +638,7 @@ const LANGUAGE_STYLES = {
   // Retro
   retro: "The space age of the 1970s",
   // Chaos
+  chaos: "Loud stickers, all over the place",
   // 3D product
   // Radar
   // Pixel art

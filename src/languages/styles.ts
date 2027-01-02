@@ -22,6 +22,7 @@ export { magazine } from "./magazine";
 // Retro
 export { retro } from "./retro";
 // Chaos
+export { chaos } from "./chaos";
 // 3D product
 // Radar
 // Pixel art
