@@ -92,6 +92,12 @@ export interface Repo {
 	language: string | null;
 }
 
+/** How many of someone's own public repositories are mainly in a language. */
+export interface Language {
+	name: string;
+	repos: number;
+}
+
 /** A social account on someone's GitHub profile. `provider` is GitHub's, such as "TWITTER", "LINKEDIN" or "GENERIC". */
 export interface Social {
 	provider: string;
@@ -131,6 +137,8 @@ export interface UserDetail extends Person {
 	repos: number;
 	/** The most stars first, at most 4. Empty until the profile refreshes after they were first stored. */
 	top_repos: Repo[];
+	/** Of their 100 repositories pushed to last, without forks, the most repositories first. Empty until the profile refreshes after they were first stored. */
+	languages: Language[];
 	socials: Social[];
 	/** Only set on the personal server-rendered profile bootstrap. */
 	profile_owner?: boolean;

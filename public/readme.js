@@ -1,6 +1,6 @@
 import { ask, badgeCard, h, icon } from "./dom.js";
 import { changeTo, colorText, enterText, FORMATS, formatText, withCard, withoutCard } from "./editor.js";
-import { badgesOf, cardCode, isCardRow, markdownView, plural, PROFILE_CARDS, profileCardPath, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
+import { badgesOf, isCardRow, LANGUAGES, markdownView, picturedCards, plural, profileCardPath, README_LIMITS, README_TABS, README_TEMPLATES, README_TEXT, README_THEMES, README_TITLE, readmeCode, SMALL_CARD, smallCardCode, statsOf } from "./shared.js";
 
 /**
  * @import { UserDetail } from "../src/api"
@@ -52,10 +52,11 @@ export function readme(user) {
     return card;
   };
   const badges = badgesOf(user).map((badge) => ({ badge, card: cardOf(badge) }));
-  const stats = statsOf(user).map((stat) => ({ stat, card: cardOf(stat) }));
-  const whole = PROFILE_CARDS.map((one) => ({ one, card: cardOf({ id: one.id, label: `${one.name} card` }, cardCode(user.login, one)) }));
-  const big = whole.map(({ card }) => card);
-  const cards = [...big, ...[...badges, ...stats].map(({ card }) => card)];
+  // The languages are among the cards with a picture.
+  const stats = statsOf(user).filter(({ id }) => id !== LANGUAGES).map((stat) => ({ stat, card: cardOf(stat) }));
+  const whole = picturedCards(user).map((one) => ({ one, card: cardOf({ id: one.id, label: `${one.name} card` }, one.code) }));
+  const big = whole.filter(({ one }) => one.big).map(({ card }) => card);
+  const cards = [...[...whole, ...badges, ...stats].map(({ card }) => card)];
   /** @param {{ id: string, name: string, note: string }} about @param {HTMLElement} sketch */
   const templateOf = ({ id, name, note }, sketch) => {
     const code = readmeCode(user, id);
@@ -73,8 +74,8 @@ export function readme(user) {
   const drags = (card) => ({ draggable: "true", ondragstart: (/** @type {DragEvent} */ event) => drag(event, card), ondragend: stop });
   // The words are what the search looks through, in the order of the list. Only the first shows at first. The counts say what is in the README without opening them.
   const groups = [
-    { name: "Profile cards", sign: icon("idcard"), words: whole.map(({ one }) => `${one.name} ${one.note}`), cards: big, count: h("small"), list: h("ul", { class: "whole" }, whole.map(({ one, card }) => h("li", drags(card),
-      /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => picture({ class: theme, src: profileCardPath(user.login, one, theme), alt: "", ...one.size, loading: "lazy", draggable: "false" })),
+    { name: "Profile cards", sign: icon("idcard"), words: whole.map(({ one }) => `${one.name} ${one.note}`), cards: whole.map(({ card }) => card), count: h("small"), list: h("ul", { class: "whole" }, whole.map(({ one, card }) => h("li", drags(card),
+      /** @type {("dark" | "light")[]} */ (["dark", "light"]).map((theme) => picture({ class: theme, src: one.src(theme), alt: "", ...one.size, loading: "lazy", draggable: "false" })),
       h("b", {}, one.name), h("small", {}, one.note), card.button))) },
     { name: "Achievements", sign: icon("award"), words: badges.map(({ badge }) => `${badge.name} ${badge.label} ${badge.note}`), cards: badges.map(({ card }) => card), count: h("small"), list: h("ul", { class: "earned" }, badges.map(({ badge, card }) => badgeCard(badge, drags(card), card.button))) },
     { name: "Stats", sign: icon("bars"), words: stats.map(({ stat }) => `${stat.name} ${stat.label} ${stat.note}`), cards: stats.map(({ card }) => card), count: h("small"), list: h("ul", { class: "stats" }, stats.map(({ stat, card }) => h("li", { class: stat.wide && "wide", ...drags(card) }, h("b", {}, stat.name), h("small", {}, stat.note), card.button))) },

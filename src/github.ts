@@ -1,4 +1,4 @@
-import type { Repo, Social } from "./api";
+import type { Language, Repo, Social } from "./api";
 
 export interface Snapshot {
 	github_id: number;
@@ -13,6 +13,7 @@ export interface Snapshot {
 	followers: number;
 	repos: number;
 	top_repos: Repo[];
+	languages: Language[];
 	socials: Social[];
 	joined_at: string;
 	c_24h: number;
@@ -47,6 +48,7 @@ interface GitHubUser {
 	followers: { totalCount: number };
 	repositories: { totalCount: number };
 	top?: { nodes: { name: string; url: string; description: string | null; stargazerCount: number; primaryLanguage: { name: string } | null }[] };
+	languages?: { nodes: { primaryLanguage: { name: string } | null }[] };
 	socialAccounts?: { nodes: { provider: string; displayName: string; url: string }[] };
 	contributionsCollection: {
 		contributionYears: number[];
@@ -83,6 +85,13 @@ async function query<T>(token: string, text: string, variables: Record<string, s
 	if (error?.type === "RATE_LIMITED" || error?.type === "RATE_LIMIT") throw new RateLimited(error.message);
 	if (error || !data) throw new Error(`GitHub: ${error?.message ?? "empty answer"}`);
 	return data;
+}
+
+/** How many repositories each language is the main one of, the most first. Some have none, such as those with only text. */
+function languagesOf(repos: { primaryLanguage: { name: string } | null }[]): Language[] {
+	const counts = new Map<string, number>();
+	for (const { primaryLanguage } of repos) if (primaryLanguage) counts.set(primaryLanguage.name, (counts.get(primaryLanguage.name) ?? 0) + 1);
+	return [...counts].map(([name, repos]) => ({ name, repos })).sort((a, b) => b.repos - a.repos || (a.name < b.name ? -1 : 1));
 }
 
 /** The account ids of everyone with commits in a public repository, up to the first hundred. */
@@ -140,6 +149,9 @@ export async function fetchUser(
 		top: repositories(first: 5, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, orderBy: { field: STARGAZERS, direction: DESC }) {
 			nodes { name url description stargazerCount primaryLanguage { name } }
 		}
+		languages: repositories(first: 100, ownerAffiliations: OWNER, privacy: PUBLIC, isFork: false, orderBy: { field: PUSHED_AT, direction: DESC }) {
+			nodes { primaryLanguage { name } }
+		}
 		socialAccounts(first: 10) { nodes { provider displayName url } }
 		contributionsCollection {
 			contributionYears
@@ -191,6 +203,7 @@ export async function fetchUser(
 			.filter((repo) => repo.name.toLowerCase() !== user.login.toLowerCase())
 			.slice(0, 4)
 			.map((repo) => ({ name: repo.name, url: repo.url, description: repo.description || null, stars: repo.stargazerCount, language: repo.primaryLanguage?.name ?? null })),
+		languages: languagesOf(user.languages?.nodes ?? []),
 		socials: (user.socialAccounts?.nodes ?? []).map((account) => ({ provider: account.provider, name: account.displayName, url: account.url })),
 		joined_at: user.createdAt,
 		c_24h: last(1),

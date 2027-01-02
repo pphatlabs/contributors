@@ -314,10 +314,12 @@ export function earnedBadges(user) {
 
 /**
  * A number of someone's, as a card for their README.
- * @typedef {{ id: string, label: string, icon: "globe" | "pin" | "commit" | "joined" | "flame", name: string, note: string, wide?: boolean }} Stat
+ * @typedef {{ id: string, label: string, icon: "globe" | "pin" | "commit" | "joined" | "flame" | "code", name: string, note: string, wide?: boolean }} Stat
  */
 /** The one with every period. */
 export const ALL_PERIODS = "contribution-stats";
+/** The one with the languages of their repositories. */
+export const LANGUAGES = "languages";
 /** Their ids are in addresses too, next to those of the badges. @param {UserDetail} user @returns {Stat[]} */
 export function statsOf(user) {
   const of = (/** @type {Period} */ period) => user.periods.find((one) => one.period === period) ?? { count: 0, rank: 0 };
@@ -325,6 +327,7 @@ export function statsOf(user) {
   const place = user.country && user.country_rank ? countryName(user.country) : "";
   return [
     { id: ALL_PERIODS, label: "Contribution stats", icon: "commit", name: "Contribution stats", note: "Contributions and rank, from 24h to total", wide: true },
+    ...(user.languages.length ? [/** @type {Stat} */ ({ id: LANGUAGES, label: "Top languages", icon: "code", name: "Top languages", note: user.languages.slice(0, 3).map(({ name }) => name).join(", "), wide: true })] : []),
     { id: "rank", label: "Rank worldwide", icon: "globe", name: `#${number(year.rank)}`, note: `Of ${number(user.tracked)} worldwide` },
     ...(place ? [/** @type {Stat} */ ({ id: "place", label: `Rank in ${place}`, icon: "pin", name: `#${number(user.country_rank ?? 0)}`, note: `In ${place}` })] : []),
     { id: "year", label: "Contributions in the past year", icon: "joined", name: number(year.count), note: "Past year" },
@@ -633,7 +636,15 @@ export const smallCardPath = (login, id, theme) => `${userPath(login)}/cards/${i
 export const SMALL_CARD = { width: 390, height: 96 };
 export const TALL_CARD = { width: 390, height: 212 };
 /** @param {string} id */
-const sizeOf = (id) => (id === ALL_PERIODS ? TALL_CARD : SMALL_CARD);
+const sizeOf = (id) => (id === ALL_PERIODS || id === LANGUAGES ? TALL_CARD : SMALL_CARD);
+/** What the studio shows with a picture: the big cards, and after the first one the languages, if there are any. @param {UserDetail} user */
+export function picturedCards({ login, languages }) {
+  const cards = PROFILE_CARDS.map((card) => ({ id: card.id, name: card.name, note: card.note, size: card.size, big: true, code: cardCode(login, card), src: (/** @type {"dark" | "light"} */ theme) => profileCardPath(login, card, theme) }));
+  if (!languages.length) return cards;
+  const label = "Top languages";
+  const small = { id: LANGUAGES, name: label, note: languages.slice(0, 3).map(({ name }) => name).join(", "), size: TALL_CARD, big: false, code: smallCardCode(login, { id: LANGUAGES, label }), src: (/** @type {"dark" | "light"} */ theme) => smallCardPath(login, LANGUAGES, theme) };
+  return [...cards.slice(0, 1), small, ...cards.slice(1)];
+}
 /** Its code, on one line, so that lines in a row are cards in a row. Without its numbers, as the picture changes and this doesn't. @param {string} login @param {{ id: string, label: string }} card */
 export const smallCardCode = (login, { id, label }) =>
   `<a href="${HOME}${userPath(login)}"><picture><source media="(prefers-color-scheme: dark)" srcset="${HOME}${smallCardPath(login, id, "dark")}"><img alt="${label} of @${login}" src="${HOME}${smallCardPath(login, id, "light")}" width="${sizeOf(id).width}"></picture></a>`;
@@ -704,7 +715,7 @@ export function readmeCode(user, template = "full") {
       ...repositories, ...links,
     ],
     simple: () => [hello, about.text, bullets(facts), ...links],
-    // The one with every period is higher than the others, so it goes last.
+    // Those with every period and the languages are higher than the others, so they go last.
     stats: () => [hello, about.text, `## ${numbers.heading}`, cards([...statsOf(user)].sort((a, b) => Number(a.wide ?? false) - Number(b.wide ?? false))), ...links],
     showcase: () => [hello, about.text, big, ...(badges.length ? [`## ${achievements.heading}`, cards(badges)] : []), ...repositories, ...links],
   };
@@ -1381,7 +1392,7 @@ export const PRIVACY_PAGE = {
   title: "Privacy Policy · TopContributor",
   description: "What TopContributor stores about people on the leaderboard and about subscribers to the weekly email, who else sees it, and how to have it deleted.",
   subtitle: "What we store, why, and how to have it deleted.",
-  updated: "2027-01-02",
+  updated: "2027-01-03",
 };
 
 /** Keep it true: if what the Worker stores or sends changes, change this and the date above. @type {{ heading: string, text: string[] }[]} */
@@ -1397,7 +1408,7 @@ export const PRIVACY = [
   {
     heading: "If you are on the leaderboard",
     text: [
-      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge or border we gave you, with the reason and until when, including the badge for starring this project on GitHub. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile. To show the icon of their website, our server gets it from there and keeps it for a day. The website doesn’t learn who looks at the profile.",
+      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, how many of their repositories are in each programming language, join date and contribution counts. We also store any badge or border we gave you, with the reason and until when, including the badge for starring this project on GitHub. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile. To show the icon of their website, our server gets it from there and keeps it for a day. The website doesn’t learn who looks at the profile.",
       "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture, badges and rank history too.",
       "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture, badges, rank history and the email address from GitHub here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
       "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",

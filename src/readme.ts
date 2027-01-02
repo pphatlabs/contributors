@@ -1,5 +1,5 @@
 import { html, raw } from "hono/html";
-import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, earnedBadges, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
+import { ACTIVITY, ALL_PERIODS, avatarUrl, badgesOf, badgeTitle, BENTO, BLOCKS, CHAOS, countryName, CYBERPUNK, DESK, DIAGRAM, earnedBadges, FLOW, GLASS, ISOMETRIC, levelsOf, levelText, LANGUAGES, longestStreak, MAGAZINE, medalOf, monthsOf, NEON, NEUBRUTALISM, number, PERIODS, PIXEL, plural, PRODUCT, PROJECTS, RADAR, RETRO, SMALL_CARD, statsOf, TACTILE, TALL_CARD, userView } from "../public/shared.js";
 import type { UserDetail } from "./api";
 import { getUser } from "./users";
 
@@ -238,11 +238,58 @@ const faceOf = (name: string, photo: string | null, crown: string | undefined, x
 	}${crown && crownOn(x, y, r + 4.5, crown)}`;
 
 /** GitHub's colors for the most common languages. Others get the accent. */
-const LANGUAGES: Record<string, string> = {
+const COLORS: Record<string, string> = {
 	JavaScript: "#f1e05a", TypeScript: "#3178c6", Python: "#3572a5", Java: "#b07219", Kotlin: "#a97bff", Go: "#00add8", Rust: "#dea584", PHP: "#4f5d95",
 	Ruby: "#701516", C: "#555555", "C++": "#f34b7d", "C#": "#178600", Swift: "#f05138", Dart: "#00b4ab", Shell: "#89e051", HTML: "#e34c26", CSS: "#663399",
 	Vue: "#41b883", Svelte: "#ff3e00", Lua: "#000080", "Jupyter Notebook": "#da5b0b", "Objective-C": "#438eff", Scala: "#c22d40", Elixir: "#6e4a7e",
+	R: "#198ce7", Haskell: "#5e5086", Perl: "#0298c3", Clojure: "#db5855", OCaml: "#ef7a08", Julia: "#a270ba", Zig: "#ec915c", Nix: "#7e7eff", Astro: "#ff5a03",
+	SCSS: "#c6538c", Blade: "#f7523f", Dockerfile: "#384d54", Makefile: "#427819", "Vim Script": "#199f4b", TeX: "#3d6117", HCL: "#844fba", Solidity: "#aa6746",
 };
+/** For languages without a color here, so that those next to each other differ. */
+const SPARE = ["#55a5ff", "#b69cff", "#f0a873", "#ff8fb1", "#5fd0b5"];
+
+/** Squares for `count` things, as large as fit in the room and at most 40 pixels, in columns from the left like the calendar. */
+function squaresIn(count: number, width: number, height: number) {
+	const gapOf = (size: number) => (size > 16 ? 5 : 3);
+	const fit = (size: number, room: number) => Math.floor((room + gapOf(size)) / (size + gapOf(size)));
+	let size = 40;
+	while (size > 4 && fit(size, height) * fit(size, width) < count) size--;
+	const step = size + gapOf(size);
+	// No more rows than needed, so that a few stand beside each other. They stay in the middle of the room.
+	const rows = Math.ceil(count / fit(size, width));
+	const top = Math.round((height - (rows * step - gapOf(size))) / 2);
+	return { size, spots: Array.from({ length: count }, (_, i) => [Math.floor(i / rows) * step, top + (i % rows) * step] as const) };
+}
+
+/** What someone's own public repositories are mainly written in: the top language, a square for each repository, and the other languages. */
+function languagesCard(user: UserDetail, theme: Theme): Promise<string> {
+	const t = THEMES[theme];
+	const [left, right, most] = [20, TALL_CARD.width - 20, 5];
+	const all = user.languages.reduce((sum, { repos }) => sum + repos, 0);
+	const named = user.languages.slice(0, user.languages.length > most ? most - 1 : most);
+	const rest = all - named.reduce((sum, { repos }) => sum + repos, 0);
+	const list = [
+		...named.map(({ name, repos }, i) => ({ name, repos, color: COLORS[name] ?? SPARE[i]! })),
+		...(rest ? [{ name: "Other", repos: rest, color: t.muted }] : []),
+	].map((one) => ({ ...one, share: `${Math.round((one.repos / all) * 100)}%` }));
+	const [first, ...others] = list;
+	const none = user.repos > 0 ? "Languages will show here soon" : "No public repositories yet";
+	const label = `Top languages of @${user.login}: ${first ? list.map(({ name, share }) => `${name} ${share}`).join(", ") : none}`;
+	const head = (text: string) => html`<text x="${left}" y="31" font-size="13" fill="${t.muted}">${text}</text><text x="${right}" y="31" font-size="12" text-anchor="end" fill="${t.muted}">@${clip(user.login, 18)}</text>`;
+	if (!first) return smallFrame(TALL_CARD, t, [t.accent, t.accent, t.accent], label, html`${head("Top languages")}<text x="${TALL_CARD.width / 2}" y="118" font-size="13.5" text-anchor="middle" fill="${t.muted}">${none}</text>`);
+
+	// The squares get the room that the lines for the others leave.
+	const lines = Math.ceil(others.length / 2);
+	const { size, spots } = squaresIn(all, right - left, 108 - lines * 24);
+	const colors = list.flatMap(({ repos, color }) => Array<string>(repos).fill(color));
+	const squares = spots.map(([x, y], i) => html`<rect x="${left + x + 0.5}" y="${76.5 + y}" width="${size - 1}" height="${size - 1}" rx="${Math.min(8, size / 4)}" fill="${colors[i]}" stroke="${t.line}"/>`);
+	const column = (right - left + 24) / 2;
+	const legend = others.map(({ name, share, color }, i) => {
+		const [x, y] = [left + (i % 2) * column, 188 - (lines - 1 - Math.floor(i / 2)) * 24];
+		return html`<rect x="${x + 0.5}" y="${y - 9.5}" width="9" height="9" rx="2.5" fill="${color}" stroke="${t.line}"/><text x="${x + 17}" y="${y}" font-size="13" fill="${t.body}">${clip(name, 16)}</text><text x="${x + column - 24}" y="${y}" font-size="13" font-weight="600" text-anchor="end" fill="${t.text}">${share}</text>`;
+	});
+	return smallFrame(TALL_CARD, t, [first.color, first.color, first.color], label, html`${head(`Top language · ${number(first.repos)} of ${plural(all, "repository", "repositories")}`)}<text x="${left}" y="61" font-size="25" font-weight="700" fill="${t.text}">${clip(first.name, 18)}</text><text x="${right}" y="61" font-size="25" font-weight="700" text-anchor="end" fill="${t.text}">${first.share}</text>${squares}${legend}`);
+}
 
 /** The big card about what someone builds: a banner of their past year, who it is, and their top repositories. */
 async function projectsCard(user: UserDetail, theme: Theme): Promise<string> {
@@ -283,7 +330,7 @@ async function projectsCard(user: UserDetail, theme: Theme): Promise<string> {
 		// GitHub draws ":rocket:" as a picture, which a card has no room for.
 		const about = repo.description?.replace(/:[a-z0-9_+-]+:/g, "").replace(/\s+/g, " ").trim() || "No description";
 		const stars = number(repo.stars);
-		return html`<rect x="${x}" y="${y}" width="${w}" height="${high}" rx="14" fill="${t.tile}" stroke="${t.line}"/><rect class="busy" style="animation-delay:${(2.4 + i * 0.7).toFixed(1)}s" x="${x}" y="${y}" width="${w}" height="${high}" rx="14" pathLength="100" fill="none" stroke="${LANGUAGES[repo.language ?? ""] ?? t.accent}" stroke-width="2" stroke-linecap="round" stroke-dasharray="14 86"/><text x="${x + 16}" y="${middle - 5}" font-size="15" font-weight="600" fill="${t.text}">${clip(repo.name, alone ? 70 : 28)}</text><text x="${x + 16}" y="${middle + 16}" font-size="12.5" fill="${t.muted}">${clip(about, alone ? 90 : 36)}</text><text x="${x + w - 16}" y="${middle - 5}" font-size="13.5" font-weight="600" text-anchor="end" fill="${t.body}">★ ${stars}</text>${repo.language && html`<text x="${x + w - 16}" y="${middle + 16}" font-size="12.5" text-anchor="end" fill="${t.muted}"><tspan class="dot" style="animation-delay:${(2.4 + i * 0.7).toFixed(1)}s" fill="${LANGUAGES[repo.language] ?? t.accent}">●</tspan> ${clip(repo.language, 16)}</text>`}`;
+		return html`<rect x="${x}" y="${y}" width="${w}" height="${high}" rx="14" fill="${t.tile}" stroke="${t.line}"/><rect class="busy" style="animation-delay:${(2.4 + i * 0.7).toFixed(1)}s" x="${x}" y="${y}" width="${w}" height="${high}" rx="14" pathLength="100" fill="none" stroke="${COLORS[repo.language ?? ""] ?? t.accent}" stroke-width="2" stroke-linecap="round" stroke-dasharray="14 86"/><text x="${x + 16}" y="${middle - 5}" font-size="15" font-weight="600" fill="${t.text}">${clip(repo.name, alone ? 70 : 28)}</text><text x="${x + 16}" y="${middle + 16}" font-size="12.5" fill="${t.muted}">${clip(about, alone ? 90 : 36)}</text><text x="${x + w - 16}" y="${middle - 5}" font-size="13.5" font-weight="600" text-anchor="end" fill="${t.body}">★ ${stars}</text>${repo.language && html`<text x="${x + w - 16}" y="${middle + 16}" font-size="12.5" text-anchor="end" fill="${t.muted}"><tspan class="dot" style="animation-delay:${(2.4 + i * 0.7).toFixed(1)}s" fill="${COLORS[repo.language] ?? t.accent}">●</tspan> ${clip(repo.language, 16)}</text>`}`;
 	});
 	const none = html`<rect x="${left}" y="${top}" width="${right - left}" height="${high}" rx="14" fill="${t.tile}" stroke="${t.line}"/><text x="${width / 2}" y="${top + high / 2 + 5}" font-size="14" text-anchor="middle" fill="${t.muted}">${user.repos > 0 ? "Top repositories will show here soon." : "No public repositories yet."}</text>`;
 
@@ -1890,6 +1937,7 @@ async function activityCard(user: UserDetail, theme: Theme): Promise<string> {
 export async function smallCard(db: D1Database, login: string, id: string, theme: Theme): Promise<string> {
 	const user = await getUser(db, login);
 	if (user && id === ALL_PERIODS) return periodsCard(user, theme);
+	if (user && id === LANGUAGES) return languagesCard(user, theme);
 	if (user && id === ACTIVITY.id) return activityCard(user, theme);
 	if (user && id === PROJECTS.id) return projectsCard(user, theme);
 	if (user && id === NEON.id) return neonCard(user);

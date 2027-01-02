@@ -192,7 +192,7 @@ describe("saving database reads", () => {
 		accounts = [{ id: 1, login: "ann", days: [1] }];
 		await submit("ann");
 		await get("/api/users");
-		await env.DB.prepare("INSERT INTO users SELECT 2, 'n2', 'bob', name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials, 0, NULL FROM users").run();
+		await env.DB.prepare("INSERT INTO users SELECT 2, 'n2', 'bob', name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials, 0, NULL, languages FROM users").run();
 		const user: any = await (await ask("/api/users/bob")).json();
 		expect([user.tracked, user.periods[0].rank]).toEqual([2, 2]);
 	});
@@ -315,7 +315,7 @@ describe("leaderboard", () => {
 	});
 
 	it("pages through everyone", async () => {
-		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials, 0, NULL FROM users WHERE github_id = 1").bind(i).run();
+		for (let i = 0; i < 25; i++) await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 0, 0, 0, 0, years, 0, days, 0, 0, 0, country, 0, top_repos, socials, 0, NULL, languages FROM users WHERE github_id = 1").bind(i).run();
 		const [first, second, past] = [await get("/api/users?page=1"), await get("/api/users?page=2"), await get("/api/users?page=9")];
 		expect(first.matches).toBe(29);
 		expect(new Set([...logins(first), ...logins(second)]).size).toBe(29);
@@ -869,7 +869,7 @@ describe("pages", () => {
 
 	it("renders the podium on page 1 and paginates with crawlable links", async () => {
 		for (let i = 0; i < 26; i++)
-			await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 1, 0, 0, 0, years, 0, days, 0, refreshed_at, 0, country, 0, top_repos, socials, 0, NULL FROM users WHERE github_id = 1")
+			await env.DB.prepare("INSERT INTO users SELECT 100 + ?1, 'n' || ?1, 'user' || ?1, name, avatar_url, bio, company, location, website, followers, repos, joined_at, 0, 1, 0, 0, 0, years, 0, days, 0, refreshed_at, 0, country, 0, top_repos, socials, 0, NULL, languages FROM users WHERE github_id = 1")
 				.bind(i)
 				.run();
 		const first = await read("/");
@@ -2674,6 +2674,44 @@ describe("badges for READMEs", () => {
 		expect(page).toContain('<p class="h2">Top repositories</p><ul><li><a href="https://github.com/ann/one" rel="noopener nofollow ugc"><b>one</b></a>: About one · ★ 50 · Go</li>');
 		expect(page).toContain('<a href="https://www.linkedin.com/in/ann" rel="noopener nofollow ugc">LinkedIn</a>');
 		expect(page).toContain("## Contact\n\n[GitHub](https://github.com/ann) · [LinkedIn](https://www.linkedin.com/in/ann)");
+	});
+
+	it("draws a card of the languages of someone's repositories", async () => {
+		const inLanguages = (names: (string | null)[]) => ({ languages: { nodes: names.map((name) => ({ primaryLanguage: name ? { name } : null })) } });
+		accounts = [
+			{ id: 1, login: "ann", extra: inLanguages(["Go", "Rust", null, "Go", "Go"]) },
+			{ id: 2, login: "bob", extra: inLanguages(["A", "A", "A", "B", "B", "C", "D", "E", "F", "<b>"]) },
+			{ id: 3, login: "cy" },
+		];
+		for (const { login } of accounts) await submit(login);
+		expect((await get("/api/users/ann")).languages).toEqual([{ name: "Go", repos: 3 }, { name: "Rust", repos: 1 }]);
+		const response = await send("/users/ann/cards/languages.svg?theme=light");
+		expect(response.headers.get("Content-Security-Policy")).toBe("default-src 'none'; style-src 'unsafe-inline'");
+		const card = await response.text();
+		expect(card).toContain('width="390" height="212"');
+		expect(card).toContain("<title>Top languages of @ann: Go 75%, Rust 25%</title>");
+		expect(card).toContain(">Top language · 3 of 4 repositories</text>");
+		// A square for each repository, in GitHub's color for its language. Rust has one more in the legend.
+		const squares = (svg: string, color: string) => svg.split(`fill="${color}" stroke=`).length - 1;
+		expect([squares(card, "#00add8"), squares(card, "#dea584")]).toEqual([3, 2]);
+		// Five languages at most, and the last has the rest.
+		const many = await (await send("/users/bob/cards/languages.svg")).text();
+		expect(many).toContain("<title>Top languages of @bob: A 30%, B 20%, &lt;b&gt; 10%, C 10%, Other 30%</title>");
+		for (const one of [card, many]) expect(one).not.toMatch(/NaN|undefined|Infinity|false/);
+		// READMEs keep the address, so there is always a picture, but the studio only offers it with something on it.
+		expect(await text("/users/cy/cards/languages.svg")).toBe("Top languages of @cy: Languages will show here soon");
+		expect(await text("/users/nobody/cards/languages.svg")).toBe("@nobody: Not on the leaderboard yet");
+		const studio = await (await send("/users/ann/readme")).text();
+		expect(studio).toContain('<small>21</small></summary><ul class="whole">');
+		expect(studio).toMatch(/<b>Overview<\/b><small>[^<]*<\/small><\/li><li><img class="dark" src="\/users\/ann\/cards\/languages\.svg\?theme=dark" alt="" width="390" height="212" loading="lazy"><img class="light" [^>]*><b>Top languages<\/b><small>Go, Rust<\/small><\/li>/);
+		// Not among the stats as well.
+		expect(studio.match(/<b>Top languages<\/b>/g)).toHaveLength(1);
+		expect(await (await send("/users/cy/readme")).text()).not.toContain("Top languages");
+
+		// They follow what GitHub says.
+		accounts[0]!.extra = inLanguages(["Zig"]);
+		await refresh();
+		expect((await get("/api/users/ann")).languages).toEqual([{ name: "Zig", repos: 1 }]);
 	});
 
 	// The designs are in tests of their own, a few in each: every picture takes time, and a test has 5 seconds.

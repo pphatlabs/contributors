@@ -225,7 +225,7 @@ describe("what the Worker and the browser share", () => {
 	it("writes the README code: about me, the card in each of GitHub's modes, top repositories and contact links", () => {
 		const base = {
 			country: null, awards: [], followers: 1, repos: 12, tracked: 9, country_tracked: 0, country_rank: null, missing_years: 0, joined_at: "2020-02-01T00:00:00Z", refreshed_at: Date.UTC(2026, 11, 28),
-			years: {}, finishes: NO_FINISHES, days: { start: "2026-01-01", counts: [] as number[] }, best_streak: 0, country_places: [], nearby: { country: null, users: [] }, periods: [] as object[], company: null, location: null,
+			years: {}, finishes: NO_FINISHES, days: { start: "2026-01-01", counts: [] as number[] }, best_streak: 0, country_places: [], languages: [] as object[], nearby: { country: null, users: [] }, periods: [] as object[], company: null, location: null,
 		};
 		const codeOf = (user: object) => readmeCode({ ...base, ...user } as unknown as Parameters<typeof readmeCode>[0]);
 		const ann = {
@@ -294,6 +294,8 @@ describe("what the Worker and the browser share", () => {
 		expect(from(ann, "simple")).toContain(`# Hi, I’m Ann Lee\n\nBuilds compilers.\n\n- Based in Phnom Penh\n- On GitHub since February 2020\n- Languages: Rust\n\n${contact}`);
 		const idsOf = (code: string) => [...code.matchAll(/src="[^"]*\/cards\/([\w-]+)\.svg/g)].map(([, id]) => id);
 		expect(idsOf(from(ann, "stats"))).toEqual(["rank", "place", "year", "total", "current-streak", "contribution-stats"]);
+		// The two high ones are beside each other at the end.
+		expect(idsOf(from({ ...ann, languages: [{ name: "Rust", repos: 2 }] }, "stats"))).toEqual(["rank", "place", "year", "total", "current-streak", "contribution-stats", "languages"]);
 		expect(from(ann, "stats")).toContain(contact);
 		expect(idsOf(from(ann, "showcase"))).toEqual(["contributions"]);
 		expect(from(ann, "showcase")).toContain("/card.svg?theme=dark");
@@ -332,6 +334,7 @@ describe("what the Worker and the browser share", () => {
 		expect(md(a)).toContain("<a class=mini href=/users/ann data-card=streak><img class=dark src=/users/ann/cards/streak.svg?theme=dark");
 		expect(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" })).toContain('width="390"');
 		expect(md(smallCardCode("ann", { id: "contribution-stats", label: "Contribution stats" }))).toContain("width=390 height=212");
+		expect(md(smallCardCode("ann", { id: "languages", label: "Top languages" }))).toContain("width=390 height=212");
 		// The big ones, each in its own size. They stand alone.
 		for (const card of PROFILE_CARDS) {
 			const [big, ...others] = markdownView(cardCode("ann", card));
