@@ -12,6 +12,7 @@ export { desk } from "./desk";
 // Glass
 export { glass } from "./glass";
 // Neubrutalism
+export { neubrutalism } from "./neubrutalism";
 // Blocks
 // Bento
 // Magazine

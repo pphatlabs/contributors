@@ -628,6 +628,7 @@ const LANGUAGE_STYLES = {
   // Glass
   glass: "Frosted panes over color",
   // Neubrutalism
+  neubrutalism: "Loud blocks, hard shadows",
   // Blocks
   // Bento
   // Magazine
