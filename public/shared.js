@@ -636,6 +636,7 @@ const LANGUAGE_STYLES = {
   // Magazine
   magazine: "A headline and a table",
   // Retro
+  retro: "The space age of the 1970s",
   // Chaos
   // 3D product
   // Radar
