@@ -650,6 +650,7 @@ const LANGUAGE_STYLES = {
   // Flow
   flow: "One river, many arms",
   // Isometric
+  isometric: "A tower for each language",
 };
 /**
  * The languages card in each style: three of its own, then those that match a profile card, which `style` names. Only the

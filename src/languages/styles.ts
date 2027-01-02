@@ -34,5 +34,6 @@ export { diagram } from "./diagram";
 // Flow
 export { flow } from "./flow";
 // Isometric
+export { isometric } from "./isometric";
 
 export {};
