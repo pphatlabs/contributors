@@ -1,5 +1,6 @@
 import { countryName } from "../public/shared.js";
 import type { CountryPlace, Days, Finishes, RankDay, Winners } from "./api";
+import { VERIFIED } from "./board";
 
 /** Ties share a rank, as they do in the lists. ?2 holds [github_id, country, c_24h, c_7d, c_1m, c_1y, c_total] for each user. */
 const SAVE = `INSERT INTO rank_history (github_id, day, country, r_24h, r_7d, r_1m, r_1y, r_total, c_24h, c_7d, c_1m, c_1y, c_total)
@@ -162,8 +163,8 @@ export async function winnersOf(db: D1Database, year: string): Promise<Winners |
 	if (!/^\d{4}$/.test(year)) return null;
 	const [{ results: rows }, years] = await Promise.all([
 		db
-			.prepare(`SELECT p.period, p.country, p.rank, u.login, u.name, u.avatar_url, u.years ->> ?2 AS count, c.github_id IS NOT NULL AS claimed ${SHOWN}
-				LEFT JOIN claims c ON c.github_id = p.github_id
+			.prepare(`SELECT p.period, p.country, p.rank, u.login, u.name, u.avatar_url, u.years ->> ?2 AS count, ${VERIFIED} AS claimed ${SHOWN}
+				LEFT JOIN claims c ON c.github_id = p.github_id LEFT JOIN gift_mail m ON m.github_id = p.github_id
 				WHERE (p.period = ?1 OR (p.period LIKE ?1 || '-%' AND p.rank = 1)) ORDER BY p.period, p.rank, u.login COLLATE NOCASE`)
 			.bind(year, `$."${year}"`)
 			.all<{ period: string; country: string; rank: number; login: string; name: string | null; avatar_url: string; count: number | null; claimed: number }>(),

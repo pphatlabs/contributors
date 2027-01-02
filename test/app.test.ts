@@ -1449,6 +1449,11 @@ describe("claiming a profile", () => {
 		const response = await send(`/auth/github/callback?code=abc&state=${to.searchParams.get("state")}`, { redirect: "manual", headers: { Cookie: cookie } });
 		return { response, cookie: cookieIn(response, "session")!.split(";")[0]! };
 	};
+	/** Accepted the policy, which the verified badge needs. */
+	const shares = async (id: number) => {
+		await env.DB.prepare("INSERT INTO gift_mail VALUES (?1, 'x@example.com', ?1, 1)").bind(id).run();
+		forget();
+	};
 	const act = (action: string, cookie = "", fields: Record<string, string> = {}, Origin = "https://example.com") =>
 		send(`/claim/${action}`, { method: "POST", redirect: "manual", headers: { Cookie: cookie, Origin }, body: new URLSearchParams(fields) });
 	const account = async (cookie = ""): Promise<any> => (await send("/api/claim", { headers: { Cookie: cookie } })).json();
@@ -1469,6 +1474,7 @@ describe("claiming a profile", () => {
 		expect(cookieIn(response, "signin")).toMatch(/; Max-Age=600; Path=\/; HttpOnly; Secure; SameSite=Lax$/);
 
 		const { response: back, cookie } = await signIn(ann);
+		await shares(1);
 		expect(back.headers.get("Location")).toBe("/claim");
 		expect(cookieIn(back, "session")).toMatch(/HttpOnly; Secure; SameSite=Lax$/);
 		// What proves that the same browser started this.
@@ -1493,7 +1499,7 @@ describe("claiming a profile", () => {
 		const has = (email: string | null, more = {}) => void (emails = () => Response.json([{ email: "other@example.com", primary: false, verified: true }, { email, primary: true, verified: true, ...more }]));
 		const stored = async () => (await env.DB.prepare("SELECT github_id, email FROM gift_mail").all()).results;
 		const open = async (path: string, Cookie = "") => (await send(path, { headers: { Cookie } })).text();
-		const ASK = "May we email you?";
+		const ASK = "Share your email to be verified";
 
 		it("offers to sign in with and without it, and only asks GitHub who accepted", async () => {
 			has("Ann.Lee@gmail.com");
@@ -1512,7 +1518,7 @@ describe("claiming a profile", () => {
 			expect(await stored()).toEqual([{ github_id: 1, email: "AnnLee@gmail.com" }]);
 			expect((await account(cookie)).user).toMatchObject({ gift_mail: "AnnLee@gmail.com", ask_email: false });
 			const mine = await open("/users/ann?tab=manage&mail=on", cookie);
-			expect(mine).toContain("Thank you. We’ll email you");
+			expect(mine).toContain("Thank you. Your profile is verified");
 			expect(mine).toContain("AnnLee@gmail.com");
 			for (const text of [await open("/users/ann"), await open("/users/ann?claim"), JSON.stringify(await get("/api/users/ann"))]) expect(text).not.toMatch(/AnnLee|ask_email/);
 		});
@@ -1529,6 +1535,32 @@ describe("claiming a profile", () => {
 			expect(await stored()).toEqual([{ github_id: 1, email: null }]);
 			for (const path of ["/users/ann", "/users/ann?tab=manage"]) expect(await open(path, cookie)).not.toContain(ASK);
 			expect(await open("/users/ann?tab=manage", cookie)).toContain("Turn on");
+		});
+
+		it("verifies who shares it, and who claimed before it was asked until they answer", async () => {
+			const verified = async () => {
+				const marks = [(await get("/api/users/ann")).claimed, (await get("/api/users")).users.find((user: any) => user.login === "ann").claimed, (await open("/users/ann")).includes("<b>Claimed profile</b>")];
+				expect(new Set(marks).size).toBe(1);
+				return marks[0];
+			};
+			has("ann@example.com");
+			const { cookie } = await signIn(ann);
+			expect((await account(cookie)).user.listed).toBe(true);
+			expect(await verified()).toBe(false);
+			expect(await open("/users/ann?tab=manage", cookie)).toContain("Leave the leaderboard");
+			await signIn(ann, "?accept");
+			expect(await verified()).toBe(true);
+			// Signing in without it later takes nothing away.
+			await signIn(ann);
+			expect(await verified()).toBe(true);
+			await act("stop-gift-mail", cookie);
+			expect(await verified()).toBe(false);
+
+			await env.DB.batch([env.DB.prepare("DELETE FROM gift_mail"), env.DB.prepare("UPDATE claims SET claimed_at = ?").bind(Date.UTC(2027, 0, 1))]);
+			forget();
+			expect(await verified()).toBe(true);
+			await act("stop-gift-mail", cookie);
+			expect(await verified()).toBe(false);
 		});
 
 		it("stores nothing if GitHub gives no verified address", async () => {
@@ -1571,6 +1603,7 @@ describe("claiming a profile", () => {
 		expect(to.searchParams.get("login")).toBe("bob");
 		expect(to.searchParams.has("prompt")).toBe(false);
 		const { response: back, cookie: bob } = await signIn({ id: 2, login: "bob" }, "?login=bob");
+		await shares(2);
 		expect(back.headers.get("Location")).toBe("/users/bob?claim");
 		const moved = await send("/users/bob?claim&problem=signin", { redirect: "manual", headers: { Cookie: bob } });
 		expect(moved.headers.get("Location")).toBe("/users/bob?tab=manage&problem=signin");
@@ -1756,6 +1789,7 @@ describe("claiming a profile", () => {
 	it("lets an owner hide achievements and order them, and keeps both", async () => {
 		await env.DB.prepare("UPDATE users SET contributor = 1, best_streak = 120 WHERE github_id = 1").run();
 		const { cookie } = await signIn(ann);
+		await shares(1);
 		const names = async (path = "/users/ann", Cookie = "") => [...(await (await send(path, { headers: { Cookie } })).text()).matchAll(/<b>(Contributor|Claimed profile|100-day streak)<\/b>/g)].map(([, name]) => name);
 		const save = (badge: string[], show: string[], Cookie = cookie) =>
 			send("/claim/badges", { method: "POST", redirect: "manual", headers: { Cookie, Origin: "https://example.com" }, body: new URLSearchParams([...badge.map((id) => ["badge", id]), ...show.map((id) => ["show", id])]) });
@@ -1831,6 +1865,7 @@ describe("claiming a profile", () => {
 
 	it("lets an owner reset their cards and achievements, each on its own", async () => {
 		const { cookie } = await signIn(ann);
+		await shares(1);
 		const post = async (what: string, fields: string[][], Cookie = cookie) =>
 			(await send(`/claim/${what}`, { method: "POST", redirect: "manual", headers: { Cookie, Origin: "https://example.com" }, body: new URLSearchParams(fields) })).headers.get("Location");
 		const resets = async () => (await (await send("/users/ann?tab=manage", { headers: { Cookie: cookie } })).text()).match(/name="reset"/g)?.length ?? 0;
@@ -1860,6 +1895,7 @@ describe("claiming a profile", () => {
 	it("adds who isn't listed yet", async () => {
 		accounts.push({ id: 3, login: "cy", days: [1] });
 		await signIn({ id: 3, login: "cy" });
+		await shares(3);
 		expect((await get("/api/users/cy")).claimed).toBe(true);
 	});
 
@@ -2027,6 +2063,7 @@ describe("claiming a profile", () => {
 			await env.DB.prepare("UPDATE users SET country = 'KH' WHERE login IN ('ann', 'maker')").run();
 			await env.DB.prepare("UPDATE users SET c_1y = 100 WHERE login = 'ann'").run();
 			const everyone = { to: "several", username: "ann,bob,maker", gift: "early" };
+			await shares(creator.id);
 			expect((await give({ ...everyone, claimed: "1" })).get("skipped")).toBe("ann:claimed,bob:claimed");
 			expect((await give({ ...everyone, country: "KH" })).get("skipped")).toBe("bob:country");
 			const went = await give({ ...everyone, country: "KH", least: "100", gift: "sponsor" });
@@ -2179,6 +2216,7 @@ describe("claiming a profile", () => {
 		expect((await submit("ann")).status).toBe(403);
 
 		expect((await act("add", cookie)).headers.get("Location")).toBe("/claim");
+		await shares(1);
 		expect((await get("/api/users/ann")).claimed).toBe(true);
 	});
 
@@ -2201,6 +2239,7 @@ describe("claiming a profile", () => {
 
 			const mine = await signInFrom(ann);
 			expect(mine.to).toBe("/claim");
+			await shares(1);
 			expect((await get("/api/users/ann")).claimed).toBe(true);
 			expect(await actFrom("remove", mine.cookie)).toBe("/claim?removed");
 			expect(await actFrom("add", mine.cookie)).toBe("/claim?problem=country");

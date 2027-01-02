@@ -1343,8 +1343,8 @@ export function mailView(pathname, params) {
     return { title: "Confirm your rank by email", heading: "One last", em: "click.", text: "Confirm that you want this person’s rank in the weekly email to your address. If you aren’t subscribed yet, this also subscribes you.", form: { action: `/claim/email/confirm?token=${encodeURIComponent(token)}`, button: "Confirm" } };
   }
   if (pathname.startsWith("/unsubscribe")) {
-    if (params.has("gifts") && params.has("done")) return { title: "Unsubscribed", heading: "No more", em: "emails.", text: "The address is deleted, and we won’t email you about badges and borders. You can turn it on again on your profile." };
-    if (params.has("gifts") && token) return { title: "Unsubscribe", heading: "No more emails", em: "about gifts?", text: "This deletes the email address that GitHub gave us. You keep your badges and borders.", form: { action: `/unsubscribe?gifts&token=${encodeURIComponent(token)}`, button: "Unsubscribe" } };
+    if (params.has("gifts") && params.has("done")) return { title: "Unsubscribed", heading: "No more", em: "emails.", text: "The address is deleted, your profile isn’t verified any more, and we won’t email you about gifts. You can turn it on again on your profile." };
+    if (params.has("gifts") && token) return { title: "Unsubscribe", heading: "No more emails", em: "about gifts?", text: "This deletes the email address that GitHub gave us. Your profile then loses the verified badge. You keep what you were given.", form: { action: `/unsubscribe?gifts&token=${encodeURIComponent(token)}`, button: "Unsubscribe" } };
     if (params.has("done")) return { title: "Unsubscribed", heading: "You’re", em: "unsubscribed.", text: "Your email address is deleted. You won’t get the weekly top 10 anymore." };
     if (!token) return { title: "Unsubscribe", heading: "Which", em: "address?", text: "Open the unsubscribe link in one of our emails. It knows which address to delete." };
     return { title: "Unsubscribe", heading: "Leave the", em: "weekly top 10?", text: "This deletes your email address. You can subscribe again at any time.", form: { action: `/unsubscribe?token=${encodeURIComponent(token)}`, button: "Unsubscribe" } };
@@ -1400,7 +1400,7 @@ export const PRIVACY = [
     heading: "If you claim your profile",
     text: [
       "You sign in at GitHub, which tells us your account number and username. We get no access to your code or anything private, and don’t keep the key that GitHub gives us.",
-      "If you accept this policy when you sign in, or later on your profile, GitHub also tells us the main email address of your account. We store it with your account number and when you accepted, and use it only to tell you about a badge or border we gave you. You can turn that off at any time, on your Manage tab or with the link in those emails. That deletes the address, and we keep only your account number and that you said no, so that we don’t ask again. Signing in works without it too.",
+      "If you accept this policy when you sign in, or later on your profile, GitHub also tells us the main email address of your account. We store it with your account number and when you accepted, and use it only to show that your profile is verified, without showing the address, and to tell you about a badge or border we gave you. You can turn that off at any time, on your Manage tab or with the link in those emails. That deletes the address and takes the verified badge away, and we keep only your account number and that you said no, so that we don’t ask again. You can also sign in and manage your profile without it.",
       "We store that the profile is claimed, and when, and how you set up your profile: its border, its achievements and the order of its cards. To keep you signed in, we store your account number and username, and set one cookie. Both end after 7 days or when you sign out. Another cookie lasts up to 10 minutes while you sign in.",
       "If you ask for your rank in the weekly email, we store the email address with your GitHub account number, and write to the address to confirm it. A request that isn’t confirmed is deleted within 8 days. Once it is confirmed, you can undo the link at any time.",
     ],
@@ -1510,15 +1510,15 @@ export const CLAIM_TEXT = {
   offer: "A gift for you",
   /** Whether we may email them about gifts. `ask` is until they answer. */
   giftMail: {
-    ask: { note: "We updated our privacy policy", title: "May we email you?", text: ["We’d like to tell you when you get a badge or border. If you accept our ", ", GitHub gives us your email address for that. You can turn it off at any time."], yes: "Accept", no: "No, thanks" },
-    title: "Emails about gifts",
-    on: "We email you there when you get a badge or border.",
+    ask: { note: "We updated our privacy policy", title: "Share your email to be verified", text: ["If you accept our ", ", GitHub gives us your email address. Your profile then has the verified badge, and we tell you when you get a gift. You can turn it off at any time, which takes the badge away."], yes: "Accept", no: "No, thanks" },
+    title: "Verified by email",
+    on: "Your profile has the verified badge, and we email you there when you get a gift. Turning it off deletes the address and takes the badge away.",
     turnOn: "Turn on",
     turnOff: "Turn off",
   },
   policy: "privacy policy",
   accept: "Accept and sign in",
-  signIn: ["“Accept” means that you accept our ", ", and that GitHub gives us your email address, so that we can tell you when you get a badge or border. You can turn that off at any time. Without it, we only learn who you are. Either way, we get no access to your code."],
+  signIn: ["“Accept” means that you accept our ", ", and that GitHub gives us your email address. Your profile then gets the verified badge, and we tell you when you get a gift. You can turn that off at any time. Without your email, you can manage your profile, but it isn’t verified. Either way, we get no access to your code."],
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
@@ -1597,8 +1597,8 @@ export function manageView(params, creator = false) {
       accepted: "It’s yours. It shows on your profile now.",
       declined: "Gift declined.",
       reset: "Back to the default.",
-      "mail-on": "Thank you. We’ll email you when you get a badge or border.",
-      "mail-off": "OK, no emails about gifts. You can turn them on below at any time.",
+      "mail-on": "Thank you. Your profile is verified, and we’ll email you when you get a gift.",
+      "mail-off": "Your address isn’t stored, and your profile isn’t verified. You can change that below at any time.",
     }[done]) || undefined,
   };
 }
