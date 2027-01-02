@@ -18,6 +18,7 @@ export { blocks } from "./blocks";
 // Bento
 export { bento } from "./bento";
 // Magazine
+export { magazine } from "./magazine";
 // Retro
 // Chaos
 // 3D product

@@ -634,6 +634,7 @@ const LANGUAGE_STYLES = {
   // Bento
   bento: "Tidy tiles, one fact each",
   // Magazine
+  magazine: "A headline and a table",
   // Retro
   // Chaos
   // 3D product
