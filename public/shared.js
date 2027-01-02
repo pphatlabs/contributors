@@ -622,6 +622,7 @@ const LANGUAGE_STYLES = {
   // Cyberpunk
   // Tactile
   // Desk
+  desk: "Brass, paper and pencils",
   // Glass
   // Neubrutalism
   // Blocks
