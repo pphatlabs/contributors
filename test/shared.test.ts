@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UserDetail } from "../src/api";
 import zones from "../public/new-year/zones.json";
-import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, findCountries, isCardRow, levelText, listPath, longestStreak, markdownView, medalCount, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
+import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, dayAfter, findCountries, isCardRow, levelText, listPath, longestStreak, markdownView, medalCount, medalOf, midnightIn, monthDays, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
 const NO_FINISHES = Object.fromEntries(["24h", "7d", "1m", "1y"].map((period) => [period, { count: 0, best: null }]));
 
@@ -436,5 +436,18 @@ describe("what the Worker and the browser share", () => {
 		expect(codes("ni").slice(0, 3)).toEqual(["NI", "NE", "NG"]);
 		expect(codes("zzz")).toEqual([]);
 		expect(codes("").length).toBeGreaterThan(150);
+	});
+
+	it("counts days and months on, and lays out a month from Monday", () => {
+		expect(dayAfter("2027-01-31", { months: 1 })).toBe("2027-02-28");
+		expect(dayAfter("2027-12-31", { months: 2 })).toBe("2028-02-29");
+		expect(dayAfter("2027-01-31", { months: -2 })).toBe("2026-11-30");
+		expect(dayAfter("2027-01-02", { months: 12 })).toBe("2028-01-02");
+		expect(dayAfter("2026-12-28", { days: 7 })).toBe("2027-01-04");
+		expect(dayAfter("2027-03-01", { days: -1 })).toBe("2027-02-28");
+		// 1 January 2027 is a Friday, and 1 February a Monday.
+		const january = monthDays("2027-01-20");
+		expect([january.blanks, january.days.length, january.days[0], january.days.at(-1)]).toEqual([4, 31, "2027-01-01", "2027-01-31"]);
+		expect(monthDays("2027-02-01")).toMatchObject({ blanks: 0, days: { length: 28 } });
 	});
 });

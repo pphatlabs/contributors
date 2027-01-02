@@ -41,6 +41,22 @@ export const plural = (n, one, many = `${one}s`) => `${number(n)} ${n === 1 ? on
 export const day = (date, options = { day: "numeric", month: "short", year: "numeric" }) =>
   new Date(date).toLocaleDateString("en-GB", { timeZone: "UTC", ...options });
 
+const isoDay = (/** @type {number} */ time) => new Date(time).toISOString().slice(0, 10);
+/** Some days or months after a date such as 2027-01-31. A month without that day gives its last one. @param {string} date @param {{ days?: number, months?: number }} by */
+export function dayAfter(date, { days = 0, months = 0 }) {
+  const [year, month, dayOfMonth] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return isoDay(Date.UTC(year, month - 1 + months, (months ? Math.min(dayOfMonth, last) : dayOfMonth) + days));
+}
+/** The days of the month that a date is in, and how many come before the first in its week, which starts on Monday. @param {string} date */
+export function monthDays(date) {
+  const [year, month] = date.split("-").map(Number);
+  return {
+    blanks: (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7,
+    days: Array.from({ length: new Date(Date.UTC(year, month, 0)).getUTCDate() }, (_, i) => isoDay(Date.UTC(year, month - 1, i + 1))),
+  };
+}
+
 const and = new Intl.ListFormat("en-GB");
 /** "Ann, Bob and Cy" @param {{ name: string | null, login: string }[]} people */
 const namesOf = (people) => and.format(people.map(({ name, login }) => name ?? login));
@@ -1458,6 +1474,9 @@ export const CLAIM_TEXT = {
     least: "At least this many contributions in the past year",
     until: "Last day (UTC)",
     untilNote: "Leave it empty to give it forever.",
+    untilPicked: "The gift goes away by itself after it.",
+    forever: "Forever",
+    lasts: [{ text: "1 week", days: 7 }, { text: "1 month", months: 1 }, { text: "3 months", months: 3 }, { text: "1 year", months: 12 }],
     reason: "Reason",
     reasonNote: "Everyone can read it, in the badge’s pop-up.",
     accept: "They have to accept it",
@@ -1558,6 +1577,9 @@ export const ICONS = {
   envelope: "M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M2.5 7.5 12 13.5l9.5-6",
   grip: "M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01",
   left: "M19 12H5M12 19l-7-7 7-7",
+  chevron: "m6 9 6 6 6-6",
+  chevronLeft: "m15 6-6 6 6 6",
+  chevronRight: "m9 6 6 6-6 6",
   company: "M3 21h18M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M15 9h2a2 2 0 0 1 2 2v10M9 7h2M9 11h2M9 15h2",
   pin: "M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11M12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5",
   people: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
