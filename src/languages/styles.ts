@@ -10,6 +10,7 @@ export { tactile } from "./tactile";
 // Desk
 export { desk } from "./desk";
 // Glass
+export { glass } from "./glass";
 // Neubrutalism
 // Blocks
 // Bento
