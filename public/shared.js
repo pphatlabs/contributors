@@ -648,6 +648,7 @@ const LANGUAGE_STYLES = {
   // Diagram
   diagram: "Boxes at work, joined by arrows",
   // Flow
+  flow: "One river, many arms",
   // Isometric
 };
 /**
