@@ -7,7 +7,7 @@ import { asksToClaim, BANNED, claimPath, DEFAULT_PERIOD, GIVE_LIMIT, HOME, isGif
 import type { Account, MailProblem, UserDetail } from "./api";
 import { badge } from "./badge";
 import { cardOf, forgetCard, redrawCard } from "./card";
-import { accountOf, answerGift, claimOf, comeBack, devSignIn, finishSignIn, forgetEnded, giveAway, leave, linkEmail, ownsClaimedProfile, resetChoice, SESSION_DAYS, sessionOf, setBadges, setProfileBorder, setSections, signOut, startSignIn, takeAway, unlinkEmail } from "./claims";
+import { accountOf, answerGift, claimOf, comeBack, devSignIn, finishSignIn, forgetEnded, giveAway, leave, linkEmail, ownsClaimedProfile, resetChoice, SESSION_DAYS, sessionOf, setBadges, setProfileBorder, setSections, signOut, startSignIn, takeAway, takeFromAll, unlinkEmail } from "./claims";
 import { isBanned, isCountry, offsetsOf } from "./country";
 import { FEED, feed } from "./feed";
 import { NotFound, RateLimited } from "./github";
@@ -243,9 +243,11 @@ app.post("/claim/email/confirm", async (c) => c.redirect((await confirmLink(c.en
 function readGift(body: Record<string, unknown>) {
 	const all = (value: unknown) => [value].flat().filter((one) => typeof one === "string");
 	const text = (value: unknown) => (typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "");
-	const names = all(body.username).flatMap((value) => value.split(/[\s,;]+/)).filter(Boolean);
+	// Whatever is left in the field for names doesn't count then.
+	const everyone = body.to === "all";
+	const names = everyone ? [] : all(body.username).flatMap((value) => value.split(/[\s,;]+/)).filter(Boolean);
 	const gifts = [...new Set(all(body.gift))];
-	if (!names.length || !gifts.length || !gifts.every(isGift)) return "gift";
+	if ((!names.length && !everyone) || !gifts.length || !gifts.every(isGift)) return "gift";
 	const parsed = names.map(parseLogin);
 	if (!parsed.every((login) => login !== null)) return "name";
 	const logins = [...new Map(parsed.map((login) => [login.toLowerCase(), login])).values()];
@@ -256,7 +258,7 @@ function readGift(body: Record<string, unknown>) {
 	// Nothing to check when it is taken away.
 	if (!take && ((country && !isCountry(country)) || !/^\d{0,7}$/.test(least) || (until && !isDayToCome(until)))) return "terms";
 	const terms = { claimed: body.claimed !== undefined, country: country || null, least: Number(least), until: until || null, reason: [...text(body.reason)].slice(0, REASON_LIMIT).join("") || null, accept: body.accept !== undefined };
-	return { logins, gifts, take, terms };
+	return { logins: everyone ? null : logins, gifts, take, terms };
 }
 /** Such as 2027-01-31, and not before today. */
 const isDayToCome = (text: string) => /^\d{4}-\d\d-\d\d$/.test(text) && !Number.isNaN(Date.parse(text)) && dayOf(Date.parse(text)) === text && text >= dayOf(Date.now());
@@ -289,6 +291,11 @@ app.post("/claim/:action", async (c) => {
 			if (session.github_id !== CREATOR) return c.redirect("/claim", 303);
 			const form = readGift(await c.req.parseBody({ all: true }).catch(() => ({}) as Record<string, unknown>));
 			if (typeof form === "string") return c.redirect(`/claim?tab=give&problem=${form}`, 303);
+			if (!form.logins) {
+				if (form.take) return c.redirect(`/claim?tab=give&lost=${await takeFromAll(DB, session, form.gifts)}`, 303);
+				const { done, skipped } = await giveAway(DB, session, null, form.gifts, form.terms);
+				return c.redirect(`/claim?tab=give&all=${done.length}&unfit=${skipped.length}${done.length && form.terms.accept ? "&waits" : ""}`, 303);
+			}
 			const { done, skipped } = await (form.take ? takeAway(DB, session, form.logins, form.gifts) : giveAway(DB, session, form.logins, form.gifts, form.terms));
 			const params = new URLSearchParams({
 				tab: "give",

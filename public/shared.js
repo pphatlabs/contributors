@@ -1428,8 +1428,9 @@ export const CLAIM_TEXT = {
   creator: "Only you see this",
   give: "Give away",
   giveText: "A badge shows first on their profile. A border goes around their photo, and they can switch to another one they have.",
-  to: { one: "One person", several: "Several people" },
-  recipient: { one: "Anyone on the leaderboard.", several: `Up to ${GIVE_LIMIT}, separated by commas.` },
+  to: { one: "One person", several: "Several people", all: "Everyone" },
+  recipient: { one: "Anyone on the leaderboard.", several: `Up to ${GIVE_LIMIT}, separated by commas.`, all: "Everyone who is on the leaderboard now and fits the terms. Who joins later doesn’t get it." },
+  sure: { give: "Give this to everyone on the leaderboard who fits the terms?", take: "Take this away from everyone who has it?" },
   terms: {
     claimed: "Only who claimed their profile",
     country: "Only who is in this country",
@@ -1486,9 +1487,15 @@ const mention = (/** @type {string} */ login) => `@${login}`;
 function givenText(params) {
   const list = (/** @type {string} */ key) => (params.get(key) ?? "").split(",").filter((entry) => /^[a-z\d][a-z\d_-]{0,38}(:[a-z]+)?$/i.test(entry));
   const [given, taken] = [list("given"), list("taken")];
+  // To everyone, it is only how many.
+  const many = (/** @type {string} */ key) => (/^\d{1,9}$/.test(params.get(key) ?? "") ? Number(params.get(key)) : undefined);
+  const [all, unfitting, lost] = [many("all"), many("unfit"), many("lost")];
+  const waits = params.has("waits") ? " It shows once they accept it on their Manage tab, unless they had it already." : "";
+  if (all !== undefined) return `${all ? `Given to ${plural(all, "person", "people")}.${waits}` : "Nobody got it."}${unfitting ? ` ${plural(unfitting, "person doesn’t", "people don’t")} fit the terms.` : ""}`;
+  if (lost !== undefined) return lost ? `Taken away from ${plural(lost, "person", "people")}.` : "Nothing changed. Nobody had it.";
   const skipped = list("skipped").map((entry) => entry.split(":")).filter(([, why]) => Object.hasOwn(SKIPPED, why ?? ""));
   return [
-    given.length > 0 && `Given to ${and.format(given.map(mention))}.${params.has("waits") ? " It shows once they accept it on their Manage tab, unless they had it already." : ""}`,
+    given.length > 0 && `Given to ${and.format(given.map(mention))}.${waits}`,
     taken.length > 0 && `Taken away from ${and.format(taken.map(mention))}.`,
     skipped.length > 0 && `${given.length || taken.length ? "" : "Nothing changed. "}Skipped: ${skipped.map(([login, why]) => `${mention(login)} (${SKIPPED[/** @type {keyof typeof SKIPPED} */ (why)]})`).join(", ")}.`,
   ].filter(Boolean).join(" ");

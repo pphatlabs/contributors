@@ -433,6 +433,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 .segment label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .manage .give .who { grid-template-columns: minmax(0, 1fr); }
 .who > input { max-width: 420px; }
+.who:has([value="all"]:checked) > :is(input, .picked, .hits) { display: none; }
 /* Who is picked, and who can be. */
 .picked { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
 .picked:empty, .hits:empty { display: none; }
