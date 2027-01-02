@@ -642,6 +642,7 @@ const LANGUAGE_STYLES = {
   // 3D product
   product: "A box and its spec sheet",
   // Radar
+  radar: "A display from a spaceship",
   // Pixel art
   // Diagram
   // Flow
