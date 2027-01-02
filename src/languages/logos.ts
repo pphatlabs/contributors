@@ -19,22 +19,28 @@ const colorsOf = (dark: boolean) =>
 		? { bg: "#131417", line: "#2a2c31", edge: "#ffffff", other: "#2b2e35", text: "#ffffff", muted: "#a3a7b0" }
 		: { bg: "#ffffff", line: "#dfe2e7", edge: "#000000", other: "#e8ebef", text: "#15171b", muted: "#626873" };
 
-/** A language's logo on a tile of its color, or else its first letter. */
-function tile(name: string, x: number, y: number, side: number, c: ReturnType<typeof colorsOf>) {
-	const [color, path, large, letters] = LOGOS[name] ?? [name === "Other" ? c.other : (COLORS[name] ?? "#5b6475")];
-	const r = f(side * 0.22);
-	const ink = isPale(color) ? "#15171b" : "#ffffff";
+/**
+ * Only the logo, in the middle of its tile and `part` as wide, or else the first letter, and dots for the rest. Letters that
+ * stand on a logo have the color `under` it.
+ */
+export function glyph(name: string, x: number, y: number, side: number, part: number, ink: string, under: string) {
+	const [, path, large, letters] = LOGOS[name] ?? [];
 	const middle = [x + side / 2, y + side / 2] as const;
+	// Of the 48 about 26 are the logo, and the rest is the space around it.
+	const [units, whole] = large ? [48, part * 1.86] : [24, part];
+	if (path) return html`<g transform="translate(${f(x + (side * (1 - whole)) / 2)} ${f(y + (side * (1 - whole)) / 2)}) scale(${((side * whole) / units).toFixed(3)})" fill="${ink}"><path d="${path}"/>${letters && html`<path d="${letters}" fill="${under}"/>`}</g>`;
+	if (name === "Other") return [-1, 0, 1].map((i) => html`<circle cx="${f(middle[0] + i * side * 0.2)}" cy="${f(middle[1])}" r="${f(side * 0.06)}" fill="${ink}"/>`);
+	return text(f(middle[0]), f(middle[1] + side * 0.17), [...name].length < 4 ? name : [...name][0], ink, { size: f(side * 0.48), weight: 700, middle: true });
+}
+
+/** A language's logo on a tile of its color. */
+function tile(name: string, x: number, y: number, side: number, c: ReturnType<typeof colorsOf>) {
+	const [color, path] = LOGOS[name] ?? [name === "Other" ? c.other : (COLORS[name] ?? "#5b6475")];
+	const r = f(side * 0.22);
 	const square = SQUARES[name];
-	// About 24 of the 48 are the logo, and the rest is the space around it.
-	const [units, whole] = large ? [48, 1.12] : [24, 0.6];
 	const sign = square
 		? html`<svg x="${f(x)}" y="${f(y)}" width="${f(side)}" height="${f(side)}" viewBox="0 0 24 24"><clipPath id="${name}"><rect width="24" height="24" rx="5.28"/></clipPath><path d="${path}" fill="${color}" clip-path="url(#${name})"/></svg>`
-		: path
-			? html`<g transform="translate(${f(x + (side * (1 - whole)) / 2)} ${f(y + (side * (1 - whole)) / 2)}) scale(${((side * whole) / units).toFixed(3)})" fill="${ink}"><path d="${path}"/>${letters && html`<path d="${letters}" fill="${color}"/>`}</g>`
-			: name === "Other"
-				? [-1, 0, 1].map((i) => html`<circle cx="${f(middle[0] + i * side * 0.2)}" cy="${f(middle[1])}" r="${f(side * 0.06)}" fill="${c.muted}"/>`)
-				: text(f(middle[0]), f(middle[1] + side * 0.17), [...name].length < 4 ? name : [...name][0], ink, { size: f(side * 0.48), weight: 700, middle: true });
+		: glyph(name, x, y, side, 0.6, name === "Other" ? c.muted : isPale(color) ? "#15171b" : "#ffffff", color);
 	return html`${square ? box(x + 0.75, y + 0.75, side - 1.5, side - 1.5, square, r) : box(x, y, side, side, color, r)}${sign}${box(x + 0.5, y + 0.5, side - 1, side - 1, "none", r, `stroke="${c.edge}" stroke-opacity="0.14"`)}`;
 }
 

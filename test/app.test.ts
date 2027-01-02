@@ -2753,6 +2753,14 @@ describe("badges for READMEs", () => {
 		const letters = await (await send("/users/bob/language/logos.svg")).text();
 		expect(letters).toMatch(/text-anchor="middle" >A<\/text>/);
 		expect(letters.match(/<circle /g)).toHaveLength(3);
+		// As icons, with a line around each that is as long as its share.
+		const icons = await (await send("/users/ann/language/icons.svg")).text();
+		for (const name of ["Go", "Rust"]) expect(icons).toContain(`d="${LOGOS[name]![1]}"`);
+		const lines = [...icons.matchAll(/stroke-dasharray="([\d.]+) ([\d.]+)"/g)].map(([, long, all]) => Number(long) / (Number(all) - 1));
+		expect(lines.map((part) => part.toFixed(2))).toEqual(["0.75", "0.25"]);
+		// Rust is black, which can't be seen on the dark card.
+		expect(icons).not.toContain('"#000000"');
+		expect(await (await send("/users/ann/language/icons.svg?theme=light")).text()).toContain('"#000000"');
 		// Each on its own as well, also those that the other cards count as the rest.
 		const go = await send("/users/ann/language/logos/go.svg");
 		expect(go.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8");
