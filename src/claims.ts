@@ -44,17 +44,18 @@ export async function startSignIn(env: Env, origin: string, login: string | null
 	return { url: `https://github.com/login/oauth/authorize?${query}`, cookie: [state, verifier, login ?? "", accept ? "accept" : ""].join(".") };
 }
 
-/** The main address of an account, if it is verified. Null if GitHub doesn't tell, as they can refuse that there. */
-async function emailOf(headers: Record<string, string>) {
+/** The main address of an account. Null if it has none that is verified, and "refused" if GitHub doesn't tell us. */
+async function emailOf(headers: Record<string, string>): Promise<string | null> {
 	try {
 		const answer = await fetch("https://api.github.com/user/emails", { headers, signal: AbortSignal.timeout(15_000) });
-		if (!answer.ok) throw new Error(`GitHub answered ${answer.status}`);
+		// A GitHub App ignores the scope, and needs this permission instead.
+		if (!answer.ok) throw new Error(`GitHub answered ${answer.status}. Does the GitHub App have the account permission "Email addresses"?`);
 		const main = (await answer.json<{ email: unknown; primary: boolean; verified: boolean }[]>()).find(({ primary, verified }) => primary && verified);
 		const email = parseEmail(main?.email);
 		return email && !/@users\.noreply\.github\.com$/i.test(email) ? email : null;
 	} catch (error) {
 		console.error(JSON.stringify({ message: "no email from GitHub", error: String(error) }));
-		return null;
+		return "refused";
 	}
 }
 
@@ -98,20 +99,21 @@ export async function devSignIn(env: Env, hostname: string) {
 	return { token: await openSession(env.DB, user.github_id, user.login), login: user.login };
 }
 
-/** Signs someone in and claims their profile, adding it if it isn't there yet and `mayAdd` is set. With `accept`, also keeps their email address. Gives back the cookie, whether they weren't added for that reason, whether there is an address now, and whom to welcome. */
+/** Signs someone in and claims their profile, adding it if it isn't there yet and `mayAdd` is set. With `accept`, also keeps their email address. Gives back the cookie, whether they weren't added for that reason, what is wrong with the address if there is none, and whom to welcome. */
 export async function finishSignIn(env: Env, origin: string, code: string, verifier: string, mayAdd: boolean, accept: boolean) {
 	const { id, login, email } = await whoIs(env, origin, code, verifier, accept);
 	const token = await openSession(env.DB, id, login);
+	const address = email === "refused" ? null : email;
 	let fresh = false;
 	try {
 		await claim(env, { github_id: id, login }, mayAdd);
-		if (email) fresh = await answerGiftMail(env.DB, id, email);
+		if (address) fresh = await answerGiftMail(env.DB, id, address);
 	} catch (error) {
-		if (error instanceof Banned) return { token, banned: true, email: false, welcome: null };
+		if (error instanceof Banned) return { token, banned: true, problem: null, welcome: null };
 		// They left, and signing in alone doesn't bring them back. The page offers that.
 		if (!(error instanceof Removed)) console.error(JSON.stringify({ message: "claim failed", login, error: String(error) }));
 	}
-	return { token, banned: false, email: Boolean(email), welcome: fresh ? id : null };
+	return { token, banned: false, problem: !accept || address ? null : email ? ("emailoff" as const) : ("noemail" as const), welcome: fresh ? id : null };
 }
 
 /** Whether we may email someone about gifts: the address if so, and null if not. The verified badge comes and goes with it. True if they never answered before. */

@@ -1432,7 +1432,8 @@ export const BANNED = "Adding accounts isn’t available in your country. You ca
 const CLAIM_PROBLEMS = {
   ...MAIL_PROBLEMS,
   busy: "You asked for this a few times already. Try again tomorrow.",
-  noemail: "You’re signed in, but GitHub gave us no verified email address. Check that your account has one, and try again.",
+  noemail: "You’re signed in, but your main email address at GitHub isn’t verified. Verify it in GitHub’s settings, and try again.",
+  emailoff: "You’re signed in, but GitHub didn’t let us read your email address. That is most likely a problem on our side. Try again later.",
   signin: "The sign-in didn’t work or was cancelled. Try again.",
   github: "GitHub didn’t answer. Try again in a moment.",
   border: "That border isn’t unlocked. End a year first in your country to unlock it.",
