@@ -1,5 +1,5 @@
 import { api, avatar, claimedMark, flag, h, icon } from "./dom.js";
-import { CLAIM_TEXT, countryName, day, dayAfter, findCountries, giftName, GIVE_LIMIT, monthDays, number, SKIPPED } from "./shared.js";
+import { CLAIM_TEXT, countryName, day, dayAfter, findCountries, giftName, GIVE_LIMIT, monthDays, number, plural, SKIPPED } from "./shared.js";
 
 /**
  * @import { RankedUser, UserDetail, UserList } from "../src/api"
@@ -235,7 +235,7 @@ export function peoplePicker(changed) {
         if (hit) toggle(hit.login);
         else void pick([typed]);
       } else if (event.key === "Escape" && !panel.hidden) close();
-      else if (event.key === "Backspace" && !input.value && people.size) remove([...people.keys()].at(-1) ?? "");
+      else if (event.key === "Backspace" && !input.value && people.size) remove([...people.keys()].slice(-1));
       else return;
       event.preventDefault();
     },
@@ -280,23 +280,22 @@ export function peoplePicker(changed) {
   function options() {
     none.textContent = found.length ? "" : words.nobody;
     list.replaceChildren(...found.map((user) => h("li", { id: `person-${user.login}`, role: "option", "aria-selected": String(people.has(user.login)), onclick: () => toggle(user.login) },
+      mode === "several" && h("i", { class: "tick" }, icon("check")),
       avatar(user.avatar_url, 32, { alt: "", eager: true }),
       h("span", {}, h("b", {}, user.name ?? user.login, claimedMark(user)), h("small", {}, `@${user.login}`)),
       h("small", { title: words.year }, number(user.count)),
-      user.country && flag(user.country),
-      people.has(user.login) && icon("check"))));
+      user.country && flag(user.country))));
   }
   /** @param {string} login */
   function toggle(login) {
-    if (people.has(login)) remove(login);
+    if (people.has(login)) remove([login]);
     else void pick([login]);
   }
-  /** @param {string} login */
-  function remove(login) {
-    people.delete(login);
+  /** @param {string[]} logins */
+  function remove(logins) {
+    for (const login of logins) people.delete(login);
     changed();
     if (!panel.hidden) keepPlace();
-    input.focus();
   }
   /** Draws the list again, with the same one marked. */
   function keepPlace() {
@@ -309,15 +308,18 @@ export function peoplePicker(changed) {
     const typed = input.value;
     /** @type {string[]} */
     const missing = [];
+    let full = false;
     const users = await Promise.all(logins.map((login) => api(`/users/${encodeURIComponent(login)}`).catch(() => void missing.push(login))));
     for (const user of users) {
       if (!user) continue;
       if (mode === "one") people.clear();
-      if (people.size < GIVE_LIMIT) people.set(user.login, user);
+      if (people.size < GIVE_LIMIT || people.has(user.login)) people.set(user.login, user);
+      else full = true;
     }
     if (input.value === typed) input.value = "";
     changed();
     if (missing.length) hint.textContent = `Not found on the leaderboard: ${missing.join(", ")}`;
+    else if (full) hint.textContent = words.full;
     if (mode === "one" && people.size) {
       close();
       picked.querySelector("button")?.focus({ preventScroll: true });
@@ -335,30 +337,54 @@ export function peoplePicker(changed) {
       h("small", {}, user.gifts.length ? `${words.has} ${user.gifts.map(({ gift }) => giftName(gift)).join(", ")}` : words.hasNone),
       why && h("small", { class: "why" }, `${words.skipped} ${SKIPPED[why]}`)),
     h("input", { type: "hidden", name: "username", value: user.login, disabled: mode === "all" }),
-    h("button", { type: "button", class: "btn", onclick: () => remove(user.login) }, words.change));
+    h("button", { type: "button", class: "btn", onclick: () => { remove([user.login]); input.focus(); } }, words.change));
   /** One of several. @param {UserDetail} user @param {keyof typeof SKIPPED | null} why */
-  const chip = (user, why) => h("li", { class: why && "unfit" },
-    avatar(user.avatar_url, 28, { alt: "", eager: true }),
-    h("span", {}, h("b", {}, user.login), why && h("small", {}, SKIPPED[why])),
+  const line = (user, why) => h("li", { class: why && "unfit" },
+    avatar(user.avatar_url, 32, { alt: "", eager: true }),
+    h("span", {}, h("b", {}, user.name ?? user.login, claimedMark(user)), h("small", {}, why ? SKIPPED[why] : `@${user.login}`)),
     h("input", { type: "hidden", name: "username", value: user.login, disabled: mode === "all" }),
-    h("button", { type: "button", "aria-label": `Remove ${user.login}`, onclick: () => remove(user.login) }, icon("close")));
+    h("button", { type: "button", "aria-label": `Remove ${user.login}`, onclick: (/** @type {Event} */ event) => {
+      // The focus goes to who takes the place, to go on from there.
+      const place = [...picked.children].indexOf(/** @type {HTMLElement} */ (event.currentTarget).closest("li") ?? picked);
+      remove([user.login]);
+      const next = picked.children[Math.min(place, picked.children.length - 1)]?.querySelector("button");
+      if (next) next.focus({ preventScroll: true });
+    } }, icon("close")));
+  const count = h("b", { role: "status" });
+  const dropUnfit = h("button", { type: "button" });
+  const clear = h("button", { type: "button", onclick: () => { remove([...people.keys()]); input.focus(); } }, words.clear);
+  const group = h("div", { class: "crowd", hidden: true }, h("header", {}, count, dropUnfit, clear), picked);
+  let unfitting = /** @type {string[]} */ ([]);
+  dropUnfit.addEventListener("click", () => {
+    remove(unfitting);
+    (people.size ? clear : input).focus({ preventScroll: true });
+  });
 
   const box = h("div", {
     class: "finder",
     onfocusout: (/** @type {FocusEvent} */ event) => { if (!field.contains(/** @type {Node | null} */ (event.relatedTarget))) close(); },
     // A click in the list leaves the focus in the field.
     onmousedown: (/** @type {MouseEvent} */ event) => { if (panel.contains(/** @type {Node} */ (event.target))) event.preventDefault(); },
-  }, picked, field, hint);
+  }, field, hint, group);
   return {
     box,
     people,
     typed: () => input.value.trim() !== "",
     /** @param {(keyof typeof SKIPPED | null)[]} why In the order of `people`. */
     draw(why) {
-      picked.replaceChildren(...[...people.values()].map((user, i) => (mode === "one" ? card : chip)(user, why[i] ?? null)));
+      const all = [...people.values()].map((user, i) => ({ user, why: why[i] ?? null }));
+      unfitting = all.filter((one) => one.why).map(({ user }) => user.login);
+      // The newest first, where it shows.
+      picked.replaceChildren(...all.reverse().map((one) => (mode === "one" ? card : line)(one.user, one.why)));
+      group.hidden = !people.size;
+      group.classList.toggle("lone", mode === "one");
+      count.textContent = `${plural(people.size, "person", "people")}${people.size >= GIVE_LIMIT ? `, ${words.most}` : ""}`;
+      dropUnfit.hidden = !unfitting.length;
+      dropUnfit.textContent = words.drop(unfitting.length);
+      input.placeholder = mode === "several" && people.size ? words.another : words.find;
       field.hidden = mode === "one" && people.size > 0;
       input.required = !people.size;
-      hint.textContent = field.hidden ? "" : mode === "several" && people.size ? `${number(people.size)} of up to ${GIVE_LIMIT}` : recipient[mode];
+      hint.textContent = people.size ? "" : recipient[mode];
     },
     /** Who was picked stays when it is for everyone, for when it is for them again. @param {"one" | "several" | "all"} next */
     to(next) {
@@ -366,7 +392,8 @@ export function peoplePicker(changed) {
       if (mode === "one") for (const login of [...people.keys()].slice(1)) people.delete(login);
       input.disabled = mode === "all";
       for (const one of picked.querySelectorAll("input")) one.disabled = mode === "all";
-      field.hidden = picked.hidden = mode === "all";
+      field.hidden = mode === "all";
+      group.hidden = mode === "all" || !people.size;
       hint.textContent = recipient[mode];
       close();
     },
