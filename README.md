@@ -91,6 +91,7 @@ People subscribe at `/subscribe` or in the footer, and get the top 10 after they
 
 - The free plan sends 100 emails a day and 3,000 a month. `CONFIRMS` and `WEEKLY` in `src/subscribers.ts` split them: 25 a day for confirmations and 70 for the weekly email. Beyond 70 subscribers, the rest get it on the days after Monday, which works for up to 490.
 - When the creator gives a badge or border, `giftMail` tells who gets their rank by email, as nobody else’s address is known. These emails get what confirmations and the weekly email leave of the day: at least 5, and up to 75 when no weekly email is due. Beyond that, people get the gift without an email. The form has a switch for it, and says how many were sent.
+- Dots in the name of a Gmail address are removed, as Gmail ignores them: one inbox is one subscriber. Other providers don’t, so their addresses stay as they are.
 - Leave click and open tracking off in Resend. The privacy policy doesn't mention any.
 - Previews have no key, so they send nothing. Neither does `pnpm dev` without `RESEND_API_KEY` in `.dev.vars`: it prints the confirmation email in the terminal, with its link, and the email about a gift.
 - The privacy policy is in `public/shared.js`. If what the site stores changes, change it too.

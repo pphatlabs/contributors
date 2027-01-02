@@ -26,9 +26,12 @@ const midnight = (now: number) => now - (now % DAY);
 /** The Monday that this UTC week began with. */
 const mondayOf = (now: number) => new Date(now - ((new Date(now).getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10);
 
+/** Gmail ignores the dots in a name, so with and without them is one inbox. For other providers it is someone else's. */
+const undotted = (email: string) => email.replace(/^[^@]+(?=@(gmail|googlemail)\.com$)/i, (name) => name.replaceAll(".", ""));
+
 export function parseEmail(input: unknown): string | null {
 	if (typeof input !== "string") return null;
-	const email = input.trim();
+	const email = undotted(input.trim());
 	return email.length <= 254 && /^[\w.!#$%&'*+/=?^`{|}~-]{1,64}@([a-z\d]([a-z\d-]{0,61}[a-z\d])?\.)+[a-z][a-z\d-]{0,61}[a-z\d]$/i.test(email) ? email : null;
 }
 
@@ -183,6 +186,11 @@ export async function sendWeekly(env: Env, now: Date, origin: string) {
 	try {
 		await env.DB.prepare("DELETE FROM subscribers WHERE confirmed_at IS NULL AND asked_at < ?").bind(time - PATIENCE).run();
 		await env.DB.prepare("DELETE FROM email_links WHERE asked_at < ?").bind(time - PATIENCE).run();
+		// Addresses from before dots were removed. If the one without is there too, both stay: each was confirmed.
+		for (const table of ["subscribers", "email_links"]) {
+			await env.DB.prepare(`UPDATE OR IGNORE ${table} SET email = replace(substr(email, 1, instr(email, '@') - 1), '.', '') || substr(email, instr(email, '@'))
+				WHERE email LIKE '%.%@gmail.com' OR email LIKE '%.%@googlemail.com'`).run();
+		}
 		if (!env.RESEND_API_KEY) return;
 
 		const week = mondayOf(time);
