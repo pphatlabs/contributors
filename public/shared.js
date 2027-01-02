@@ -1370,6 +1370,8 @@ export const CLAIM_TEXT = {
   border: "The ring around your photo. Pick the default, always your newest, or any year you have.",
   defaultBorder: "Default border",
   editBorder: "Edit border",
+  reset: "Reset",
+  resetTitle: "Back to the default order, with everything on",
   weekly: "Your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
   weeklyState: { on: "On, every Monday", off: "Off" },
@@ -1418,7 +1420,7 @@ export const shownText = (shown, all) => `${number(shown)} of ${number(all)} sho
 /** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params */
 export function manageView(params) {
   const problem = params.get("problem") ?? "";
-  const done = ["sent", "border", "badges", "sections", "given", "taken", "border-given", "border-taken"].find((key) => params.has(key));
+  const done = ["sent", "border", "badges", "sections", "given", "taken", "border-given", "border-taken", "reset"].find((key) => params.has(key));
   return {
     error: Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : undefined,
     notice: done && {
@@ -1430,6 +1432,7 @@ export function manageView(params) {
       taken: "Badge removed.",
       "border-given": "Border added.",
       "border-taken": "Border removed.",
+      reset: "Back to the default.",
     }[done],
   };
 }

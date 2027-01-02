@@ -178,6 +178,11 @@ export async function setSections(db: D1Database, { github_id }: Session, order:
 	return Boolean(await db.prepare("UPDATE claims SET sections = ? WHERE github_id = ? RETURNING github_id").bind(JSON.stringify(order.map((id) => (shown.includes(id) ? id : `-${id}`))), github_id).first());
 }
 
+/** Forgets what the claimed user chose for their achievements or cards: the default order again, with all of them on. */
+export async function resetChoice(db: D1Database, { github_id }: Session, what: "badges" | "sections") {
+	await db.prepare(`UPDATE claims SET ${what} = NULL WHERE github_id = ?`).bind(github_id).run();
+}
+
 /** Takes someone off the leaderboard for good, with their history. They stay signed in, so that they can undo it. */
 export async function leave(db: D1Database, { github_id }: Session) {
 	await db.batch([
