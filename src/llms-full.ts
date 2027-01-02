@@ -68,7 +68,7 @@ Signing in with GitHub shows that a profile is yours. It asks GitHub for no acce
 - **Accept or decline a gift** from the creator of the site, if it has to be accepted. Nobody else sees it before that. A badge or border that was given can have a reason, and a last day after which it goes away.
 - **Show, hide and order achievements**, on the profile and on the README cards. New ones come last. The card of a single hidden achievement keeps working.
 - **Show, hide and order the cards** of the profile. At least one stays on.
-- **Get their own rank by email** every Monday, next to the top 10.
+- **Get their own rank by email** every Monday, next to the top 10, and an email when they are given a badge or border.
 - **Leave the leaderboard.** This deletes the profile and its rank history. Nobody can add them again, except they themselves by signing in.
 
 A sign-in lasts 7 days, or until signing out.

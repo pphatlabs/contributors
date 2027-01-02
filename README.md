@@ -90,8 +90,9 @@ People subscribe at `/subscribe` or in the footer, and get the top 10 after they
 3. `pnpm migrate`
 
 - The free plan sends 100 emails a day and 3,000 a month. `CONFIRMS` and `WEEKLY` in `src/subscribers.ts` split them: 25 a day for confirmations and 70 for the weekly email. Beyond 70 subscribers, the rest get it on the days after Monday, which works for up to 490.
+- When the creator gives a badge or border, `giftMail` tells who gets their rank by email, as nobody else’s address is known. These emails get what confirmations and the weekly email leave of the day: at least 5, and up to 75 when no weekly email is due. Beyond that, people get the gift without an email. The form has a switch for it, and says how many were sent.
 - Leave click and open tracking off in Resend. The privacy policy doesn't mention any.
-- Previews have no key, so they send nothing. Neither does `pnpm dev` without `RESEND_API_KEY` in `.dev.vars`: it prints the confirmation email in the terminal, with its link.
+- Previews have no key, so they send nothing. Neither does `pnpm dev` without `RESEND_API_KEY` in `.dev.vars`: it prints the confirmation email in the terminal, with its link, and the email about a gift.
 - The privacy policy is in `public/shared.js`. If what the site stores changes, change it too.
 
 ## Claiming a profile
@@ -145,7 +146,7 @@ The free plan allows 5 million rows read and 100,000 rows written a day, and D1 
 - `src/api.ts`: the types of what the API answers.
 - `src/pages.ts`: the pages without JavaScript, for search engines and link previews, and the sitemap.
 - `src/feed.ts`: the RSS feed at `/rss.xml`, with one entry a week from the ranks saved on Mondays.
-- `src/subscribers.ts`: subscribing, and sending the weekly email. `src/mail.ts` is what the emails look like.
+- `src/subscribers.ts`: subscribing, and sending the weekly email and the one about a gift. `src/mail.ts` is what the emails look like.
 - `src/claims.ts`: signing in with GitHub, and what people can do with their own profile. `public/claim.js` is the page.
 - `src/readme.ts`: the card for GitHub profile READMEs.
 - `src/icon.ts`: the icon of someone's website, for the button on their profile. The Worker gets it from the website and the edge cache keeps it for a day.

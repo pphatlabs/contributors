@@ -262,7 +262,7 @@ function giveAway() {
   const row = (title, note, control) => h("label", { class: "term" }, h("span", {}, h("b", {}, title), note && h("small", {}, note)), control);
   /** The same for what opens a panel. Not a label, which would pass each click in the panel on to the button. @param {string} id @param {string} title @param {string} note @param {(label: string) => HTMLElement} control */
   const choice = (id, title, note, control) => h("div", { class: "term" }, h("span", {}, h("b", { id: `${id}-label` }, title), note && h("small", {}, note)), control(`${id}-label`));
-  const toggle = (/** @type {string} */ name, /** @type {string} */ label) => h("span", { class: "toggle" }, h("input", { type: "checkbox", name, value: "1", "aria-label": label }), h("i"));
+  const toggle = (/** @type {string} */ name, /** @type {string} */ label, on = false) => h("span", { class: "toggle" }, h("input", { type: "checkbox", name, value: "1", "aria-label": label, checked: on }), h("i"));
   const body = form("give",
     h("fieldset", { class: "whom" }, h("legend", {}, "Who"), h("div", { class: "segment" }, target("one"), target("several"), target("all")), who.box),
     h("fieldset", {}, h("legend", {}, "Badges"), Object.entries(AWARDS).map(([id, { name, note, metal }]) => gift(id, metal, h("span", {}, h("b", {}, name), h("small", {}, note))))),
@@ -273,7 +273,8 @@ function giveAway() {
       row(terms.least, "", stepper("least", 9_999_999, 100)),
       choice("until", terms.until, terms.untilPicked, datePicker),
       row(terms.reason, terms.reasonNote, h("input", { name: "reason", maxlength: REASON_LIMIT, placeholder: "Winner of the New Year giveaway", autocomplete: "off" })),
-      row(terms.accept, terms.acceptNote, toggle("accept", terms.accept))),
+      row(terms.accept, terms.acceptNote, toggle("accept", terms.accept)),
+      row(terms.mail, terms.mailNote, toggle("mail", terms.mail, true))),
     h("div", { class: "acts" }, give, take, outcome));
   body.addEventListener("change", show);
   body.addEventListener("submit", (event) => {

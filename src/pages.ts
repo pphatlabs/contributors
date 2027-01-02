@@ -343,7 +343,7 @@ ${countries.map(([code, count]) => `- [${countryName(code)}](${origin}/?country=
 const arrange = (action: string, field: string, title: string, text: string, items: { id: string; name: string; note: string; icon: IconName; metal?: string; shown?: boolean }[], chosen: boolean) =>
 	html`<form method="post" action="/claim/${action}" class="card arrange"><header><div><h2>${title}${items.some(({ shown }) => shown !== undefined) && html` <span class="chip">${shownText(items.filter(({ shown }) => shown).length, items.length)}</span>`}</h2><p>${text}</p></div><div class="acts"><button class="btn primary">Save</button>${chosen && html`<button class="btn reset" name="reset" value="1" title="${CLAIM_TEXT.resetTitle}">${CLAIM_TEXT.reset}</button>`}</div></header><ol>${items.map(({ id, name, note, icon: sign, metal, shown }, i) => html`<li${metal ? raw(` class="${metal}"`) : ""}><input type="hidden" name="${field}" value="${id}"><span class="grip">${icon("grip")}</span><i class="${metal ? "medal" : "part"}">${icon(sign)}</i><span class="what"><b>${name}</b><small>${note}</small></span><button type="button" class="move" aria-label="Move ${name} up"${i === 0 ? raw(" disabled") : ""}>${icon("up")}</button><button type="button" class="move" aria-label="Move ${name} down"${i === items.length - 1 ? raw(" disabled") : ""}>${icon("down")}</button>${shown !== undefined && html`<span class="toggle"><input type="checkbox" name="show" value="${id}" aria-label="Show ${name}"${shown ? raw(" checked") : ""}><i></i></span>`}</li>`)}</ol></form>`;
 
-const toggle = (name: string, label: string) => html`<span class="toggle"><input type="checkbox" name="${name}" value="1" aria-label="${label}"><i></i></span>`;
+const toggle = (name: string, label: string, on = false) => html`<span class="toggle"><input type="checkbox" name="${name}" value="1" aria-label="${label}"${on ? raw(" checked") : ""}><i></i></span>`;
 /** What a gift looks like: the medal of a badge, or a ring in the color of a border. */
 const giftSign = (gift: string) => (isAward(gift) ? html`<i class="medal">${icon(AWARDS[gift].icon)}</i>` : html`<i class="border-preview ring yearly-winner" data-style="${Number(gift.slice(GIVEN_BORDER.length)) % 12}"></i>`);
 
@@ -366,7 +366,8 @@ ${row(terms.country, "", html`<select name="country"><option value="">${terms.an
 ${row(terms.least, "", html`<input type="number" name="least" min="0" max="9999999" step="1" inputmode="numeric" placeholder="0">`)}
 ${row(terms.until, terms.untilNote, html`<input type="date" name="until" min="${dayOf(Date.now())}">`)}
 ${row(terms.reason, terms.reasonNote, html`<input name="reason" maxlength="${REASON_LIMIT}" placeholder="Winner of the New Year giveaway" autocomplete="off">`)}
-${row(terms.accept, terms.acceptNote, toggle("accept", terms.accept))}</fieldset>
+${row(terms.accept, terms.acceptNote, toggle("accept", terms.accept))}
+${row(terms.mail, terms.mailNote, toggle("mail", terms.mail, true))}</fieldset>
 <div class="acts"><button class="btn primary">Give</button><button class="btn danger" name="take" value="1" formnovalidate>Take away</button></div></form></section>`;
 }
 
