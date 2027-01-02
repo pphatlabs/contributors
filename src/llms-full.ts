@@ -1,4 +1,4 @@
-import { ALL_PERIODS, AWARDS, day, FAQ, FAQ_PAGE, OVERVIEW, PERIODS, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, README_TEMPLATES, README_THEMES, REPO_URL, SECTIONS, SUBSCRIBE_PAGE } from "../public/shared.js";
+import { ALL_PERIODS, AWARDS, day, FAQ, FAQ_PAGE, LANGUAGES, OVERVIEW, PERIODS, PRIVACY, PRIVACY_PAGE, PROFILE_CARDS, README_TEMPLATES, README_THEMES, REPO_URL, SECTIONS, SUBSCRIBE_PAGE } from "../public/shared.js";
 import { FEED } from "./feed";
 import { SITE_DESCRIPTION } from "./pages";
 import { STORY } from "./story";
@@ -95,7 +95,7 @@ Ids of the big cards:
 
 ${PROFILE_CARDS.slice(1).map(({ id, name, note }) => `- \`${id}\`: ${name}. ${note}.`).join("\n")}
 
-Ids of the numbers: ${code([ALL_PERIODS, "rank", "place", "year", "total", "current-streak"])}. \`${ALL_PERIODS}\` has every period, and \`place\` is the rank in the country. The ids of the achievements are in the table above, and only those the person has earned show something.
+Ids of the numbers: ${code([ALL_PERIODS, LANGUAGES, "rank", "place", "year", "total", "current-streak"])}. \`${ALL_PERIODS}\` has every period, \`${LANGUAGES}\` has the main languages of the person's own public repositories, and \`place\` is the rank in the country. The ids of the achievements are in the table above, and only those the person has earned show something.
 
 To follow the reader's light or dark mode on GitHub:
 
@@ -132,7 +132,7 @@ A page of the leaderboard. Parameters, all optional: \`period\` (${code(Object.k
 
 One profile, or \`404\` if they aren't listed.
 
-- From GitHub: \`login\`, \`name\`, \`avatar_url\`, \`bio\`, \`company\`, \`location\`, \`website\`, \`followers\`, \`repos\`, \`top_repos\`, \`socials\`, \`joined_at\`.
+- From GitHub: \`login\`, \`name\`, \`avatar_url\`, \`bio\`, \`company\`, \`location\`, \`website\`, \`followers\`, \`repos\`, \`top_repos\`, \`languages\` (\`{ name, repos }\` for the main language of their own public repositories, without forks), \`socials\`, \`joined_at\`.
 - Counts: \`periods\` (\`{ period, count, rank }\` for each of the 5), \`years\`, \`days\` (a \`start\` date and one count per UTC day, oldest first), \`best_streak\`, \`missing_years\` (earlier years still to be counted).
 - Ranks: \`country\`, \`country_rank\`, \`country_tracked\`, \`country_active\`, \`tracked\`, \`history\` (the last 90 saved days), \`finishes\` (top 10 finishes), \`country_places\` (months and years ended in the top 3 of the country), \`nearby\`.
 - The profile here: \`role\`, \`project_contributor\`, \`project_lover\`, \`claimed\`, \`awards\`, \`given_borders\`, \`gifts\` (\`{ gift, reason, until }\` for each of those badges and borders; \`until\` is the last day in UTC, or null), \`refreshed_at\`, and what its owner chose: \`border_year\`, \`claim_border\`, \`badge_choice\`, \`sections\` and \`hidden_sections\`. \`badge_choice\` and \`sections\` are null until they choose.
