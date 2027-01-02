@@ -362,7 +362,7 @@ function giveAway() {
 <fieldset class="years"><legend>Borders</legend>${borderYears().map((year) => gift(GIVEN_BORDER + year, "", html`<b>${year}</b>`))}</fieldset>
 <fieldset class="terms"><legend>Terms</legend>
 ${row(terms.claimed, "", toggle("claimed", terms.claimed))}
-${row(terms.country, "", html`<select name="country"><option value="">Any country</option>${countryChoices().map(({ code, name }) => html`<option value="${code}" data-flag="${flagOf(code)}">${name}</option>`)}</select>`)}
+${row(terms.country, "", html`<select name="country"><option value="">${terms.anyCountry}</option>${countryChoices().map(({ code, name }) => html`<option value="${code}">${name}</option>`)}</select>`)}
 ${row(terms.least, "", html`<input type="number" name="least" min="0" max="9999999" step="1" inputmode="numeric" placeholder="0">`)}
 ${row(terms.until, terms.untilNote, html`<input type="date" name="until" min="${dayOf(Date.now())}">`)}
 ${row(terms.reason, terms.reasonNote, html`<input name="reason" maxlength="${REASON_LIMIT}" placeholder="Winner of the New Year giveaway" autocomplete="off">`)}

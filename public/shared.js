@@ -134,6 +134,24 @@ export const COUNTRY_CODES =
 /** Each with its name, by name. */
 export const countryChoices = () => COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name, "en"));
 
+/** Lower case, and without accents. @param {string} text */
+const plainText = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+/** What people type that is in neither the name nor the code. @type {Record<string, string>} */
+const COUNTRY_ALIASES = { AE: "uae", CD: "drc", CZ: "czech republic", GB: "uk great britain england scotland wales", KR: "south korea", NL: "holland", TR: "turkey", US: "usa america" };
+/** The countries whose name has a word that starts with what was typed, then those with it anywhere. Their code works too. @param {string} text */
+export function findCountries(text) {
+  const typed = plainText(text);
+  const all = countryChoices();
+  if (!typed) return all;
+  /** @param {{ code: string, name: string }} country */
+  const score = ({ code, name }) => {
+    const plain = plainText(name);
+    if (plain.startsWith(typed) || code.toLowerCase() === typed) return 0;
+    return ` ${plain} ${COUNTRY_ALIASES[code] ?? ""}`.includes(` ${typed}`) ? 1 : plain.includes(typed) ? 2 : 3;
+  };
+  return all.map((country) => ({ country, score: score(country) })).filter((one) => one.score < 3).sort((a, b) => a.score - b.score).map((one) => one.country);
+}
+
 /** What the creator of the site can give, best first. @type {Record<Award, { icon: "heart" | "star", metal: string, name: string, note: string }>} */
 export const AWARDS = {
   sponsor: { icon: "heart", metal: "rose", name: "Sponsor", note: "Supports this site" },
@@ -1434,6 +1452,9 @@ export const CLAIM_TEXT = {
   terms: {
     claimed: "Only who claimed their profile",
     country: "Only who is in this country",
+    anyCountry: "Any country",
+    findCountry: "Search countries",
+    noCountry: "No country with that name",
     least: "At least this many contributions in the past year",
     until: "Last day (UTC)",
     untilNote: "Leave it empty to give it forever.",

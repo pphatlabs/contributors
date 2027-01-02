@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryChoices, countryName, flagOf, giftName, GIVE_LIMIT, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, README_CRUMB, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, SKIPPED, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, findCountries, giftName, GIVE_LIMIT, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, README_CRUMB, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, SKIPPED, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
 
 /**
  * @import { Account, Gift, RankedUser, UserDetail, UserList } from "../src/api"
@@ -214,6 +214,80 @@ const offered = (offer) =>
     h("div", {}, h("small", {}, CLAIM_TEXT.offer), h("h2", {}, giftName(offer.gift)), h("p", {}, offerText(offer))),
     form("gift", h("input", { type: "hidden", name: "gift", value: offer.gift }), h("button", { class: "btn primary" }, "Accept"), h("button", { class: "btn", name: "decline", value: "1" }, "Decline")));
 
+/** A country to choose, with a field to search for it. A form sends its code as `country`, which is empty for any. @param {string} label The id of what says what it is for. */
+function countryPicker(label) {
+  const { anyCountry, findCountry, noCountry } = CLAIM_TEXT.terms;
+  const value = /** @type {HTMLInputElement} */ (h("input", { type: "hidden", name: "country", value: "" }));
+  const chosen = h("span", { id: "country-chosen" }, anyCountry);
+  const button = h("button", { type: "button", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-labelledby": `${label} country-chosen`, onclick: () => (panel.hidden ? open() : close()) }, chosen, icon("down"));
+  const list = h("ul", { id: "country-list", role: "listbox", tabindex: -1, "aria-labelledby": label });
+  const none = h("p", { role: "status" });
+  const search = /** @type {HTMLInputElement} */ (h("input", {
+    type: "text", role: "combobox", "aria-expanded": "true", "aria-controls": "country-list", "aria-autocomplete": "list", "aria-label": findCountry, placeholder: findCountry, autocomplete: "off", spellcheck: "false", maxlength: 60,
+    oninput: () => draw(),
+    onkeydown: (/** @type {KeyboardEvent} */ event) => {
+      if (event.isComposing) return;
+      const to = { ArrowDown: at + 1, ArrowUp: at - 1, PageDown: at + 7, PageUp: at - 7 }[event.key];
+      if (to !== undefined) move(Math.max(0, Math.min(list.children.length - 1, to)));
+      else if (event.key === "Enter") /** @type {HTMLElement | undefined} */ (list.children[at])?.click();
+      else if (event.key === "Escape") close();
+      else return;
+      // Enter would send the form.
+      event.preventDefault();
+    },
+  }));
+  const panel = h("div", { class: "options", hidden: true }, h("div", { class: "find-option" }, icon("search"), search), list, none);
+  /** Which one Enter takes. */
+  let at = 0;
+
+  /** @param {number} to */
+  function move(to) {
+    list.children[at]?.classList.remove("at");
+    at = to;
+    const option = list.children[at];
+    option?.classList.add("at");
+    option?.scrollIntoView({ block: "nearest" });
+    if (option) search.setAttribute("aria-activedescendant", option.id);
+    else search.removeAttribute("aria-activedescendant");
+  }
+  function draw() {
+    const found = findCountries(search.value);
+    const all = search.value.trim() ? found : [{ code: "", name: anyCountry }, ...found];
+    list.replaceChildren(...all.map(({ code, name }) => h("li", {
+      id: `country-option-${code || "any"}`, role: "option", "aria-selected": String(code === value.value),
+      onclick: () => {
+        value.value = code;
+        chosen.replaceChildren(...(code ? [flag(code), ` ${name}`] : [name]));
+        value.dispatchEvent(new Event("change", { bubbles: true }));
+        close();
+      },
+    }, code ? flag(code) : icon("globe"), h("span", {}, name), code === value.value && icon("check"))));
+    none.textContent = all.length ? "" : noCountry;
+    move(search.value.trim() ? 0 : Math.max(0, all.findIndex(({ code }) => code === value.value)));
+  }
+  function open() {
+    panel.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    search.value = "";
+    draw();
+    search.focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "nearest" });
+  }
+  function close(focus = true) {
+    panel.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    if (focus) button.focus({ preventScroll: true });
+  }
+  const picker = h("div", {
+    class: "picker",
+    // The focus went elsewhere, with Tab or a click.
+    onfocusout: (/** @type {FocusEvent} */ event) => { if (!panel.hidden && !picker.contains(/** @type {Node | null} */ (event.relatedTarget))) close(false); },
+    // A click in the list keeps the focus in the field.
+    onmousedown: (/** @type {MouseEvent} */ event) => { if (event.target !== search && panel.contains(/** @type {Node} */ (event.target))) event.preventDefault(); },
+  }, value, button, panel);
+  return picker;
+}
+
 /** What the creator of the site can give people, and on what terms. Typing finds people to pick, and each one picked says if they don't fit the terms. */
 function giveAway() {
   const { terms, to, recipient } = CLAIM_TEXT;
@@ -341,7 +415,8 @@ function giveAway() {
     h("fieldset", { class: "years" }, h("legend", {}, "Borders"), borderYears().map((year) => gift(GIVEN_BORDER + year, "", h("b", {}, year)))),
     h("fieldset", { class: "terms" }, h("legend", {}, "Terms"),
       row(terms.claimed, "", toggle("claimed", terms.claimed)),
-      row(terms.country, "", h("select", { name: "country" }, h("option", { value: "" }, "Any country"), countryChoices().map(({ code, name }) => h("option", { value: code, "data-flag": flagOf(code) }, name)))),
+      // Not a label, which would pass each click in the list on to the button.
+      h("div", { class: "term" }, h("span", { id: "country-label" }, h("b", {}, terms.country)), countryPicker("country-label")),
       row(terms.least, "", h("input", { type: "number", name: "least", min: 0, max: 9999999, step: 1, inputmode: "numeric", placeholder: "0" })),
       row(terms.until, terms.untilNote, h("input", { type: "date", name: "until", min: new Date().toISOString().slice(0, 10) })),
       row(terms.reason, terms.reasonNote, h("input", { name: "reason", maxlength: REASON_LIMIT, placeholder: "Winner of the New Year giveaway", autocomplete: "off" })),
