@@ -625,6 +625,7 @@ const LANGUAGE_STYLES = {
   // Glass
   // Neubrutalism
   // Blocks
+  blocks: "A bright, bold mosaic",
   // Bento
   // Magazine
   // Retro

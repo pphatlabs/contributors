@@ -9,6 +9,7 @@
 // Glass
 // Neubrutalism
 // Blocks
+export { blocks } from "./blocks";
 // Bento
 // Magazine
 // Retro
