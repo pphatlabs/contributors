@@ -1,7 +1,10 @@
-import { flag, h, icon } from "./dom.js";
-import { CLAIM_TEXT, day, dayAfter, findCountries, monthDays, number } from "./shared.js";
+import { api, avatar, claimedMark, flag, h, icon } from "./dom.js";
+import { CLAIM_TEXT, countryName, day, dayAfter, findCountries, giftName, GIVE_LIMIT, monthDays, number, SKIPPED } from "./shared.js";
 
-/** @import { Child, IconName } from "./dom.js" */
+/**
+ * @import { RankedUser, UserDetail, UserList } from "../src/api"
+ * @import { Child, IconName } from "./dom.js"
+ */
 
 /** Fields that the browser has no good one for. Each sends its value with the form, and says when it changed. */
 
@@ -179,4 +182,193 @@ export function stepper(name, max, step) {
   };
   show();
   return h("span", { class: "stepper" }, input, less, more);
+}
+
+/** The contributions of the past year. @param {UserDetail} user */
+export const yearOf = (user) => user.periods.find(({ period }) => period === "1y")?.count ?? 0;
+
+/**
+ * One person or several from the leaderboard. The form sends their names as `username`, with what was typed and not picked, which the server looks up.
+ * @param {() => void} changed Draws it again, with why each of them doesn't fit.
+ */
+export function peoplePicker(changed) {
+  const { recipient, person: words } = CLAIM_TEXT;
+  /** Who is picked, by their name. @type {Map<string, UserDetail>} */
+  const people = new Map();
+  /** @type {"one" | "several" | "all"} */
+  let mode = "one";
+  /** @type {RankedUser[]} */
+  let found = [];
+  /** Which one Enter takes. None: what was typed. */
+  let at = -1;
+  let timer = 0;
+  const picked = h("ul", { class: "picked" });
+  const hint = h("p", { role: "status" }, recipient.one);
+  const list = h("ul", { id: "people-list", role: "listbox", tabindex: -1, "aria-label": words.list });
+  const none = h("p", { role: "status" });
+  const panel = h("div", { class: "options people", hidden: true }, list, none);
+
+  /** As the server reads it: a name, "@name" or a link to the profile. @param {string} text */
+  const nameIn = (text) => text.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+  const input = /** @type {HTMLInputElement} */ (h("input", {
+    name: "username", required: true, maxlength: 2500, placeholder: words.find, autocomplete: "off", autocapitalize: "none", spellcheck: "false",
+    role: "combobox", "aria-expanded": "false", "aria-controls": "people-list", "aria-autocomplete": "list", "aria-label": words.find,
+    onfocus: () => void search(),
+    onclick: () => { if (panel.hidden) void search(); },
+    oninput: () => {
+      clearTimeout(timer);
+      const names = input.value.split(/[,;]/).map(nameIn).filter(Boolean);
+      if (mode === "several" && /[,;]/.test(input.value) && names.length) return void pick(names);
+      timer = window.setTimeout(search, 200);
+      changed();
+    },
+    onkeydown: (/** @type {KeyboardEvent} */ event) => {
+      if (event.isComposing) return;
+      const typed = nameIn(input.value);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        if (panel.hidden) void search();
+        else move(Math.max(0, Math.min(found.length - 1, at + (event.key === "ArrowDown" ? 1 : -1))));
+      } else if (event.key === "Enter" && (typed || (!panel.hidden && at >= 0))) {
+        // The list may still be that of what was typed before. A name in full is always that person.
+        const fits = (/** @type {RankedUser | undefined} */ user) => user && (user.login.toLowerCase().includes(typed.toLowerCase()) || user.name?.toLowerCase().includes(typed.toLowerCase()));
+        const hit = found.find(({ login }) => login.toLowerCase() === typed.toLowerCase()) ?? (fits(found[at]) ? found[at] : undefined);
+        if (hit) toggle(hit.login);
+        else void pick([typed]);
+      } else if (event.key === "Escape" && !panel.hidden) close();
+      else if (event.key === "Backspace" && !input.value && people.size) remove([...people.keys()].at(-1) ?? "");
+      else return;
+      event.preventDefault();
+    },
+  }));
+  const field = h("div", { class: "find-person" }, icon("search"), input, panel);
+
+  function close() {
+    clearTimeout(timer);
+    panel.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  /** @param {number} to */
+  function move(to) {
+    list.children[at]?.classList.remove("at");
+    at = to;
+    const option = list.children[at];
+    option?.classList.add("at");
+    option?.scrollIntoView({ block: "nearest" });
+    if (option) input.setAttribute("aria-activedescendant", option.id);
+    else input.removeAttribute("aria-activedescendant");
+  }
+  /** Who fits what is typed, or the top of the past year before that. */
+  async function search() {
+    clearTimeout(timer);
+    const typed = input.value;
+    try {
+      /** @type {UserList} */
+      const { users } = await api(`/users?period=1y&q=${encodeURIComponent(nameIn(typed))}`);
+      // Something else was typed in the meantime, or the focus is gone.
+      if (input.value !== typed || document.activeElement !== input) return;
+      found = users;
+      options();
+      panel.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      panel.scrollIntoView({ block: "nearest" });
+      move(typed.trim() && found.length ? 0 : -1);
+    } catch {
+      // The name can still be sent as it is.
+    }
+  }
+  function options() {
+    none.textContent = found.length ? "" : words.nobody;
+    list.replaceChildren(...found.map((user) => h("li", { id: `person-${user.login}`, role: "option", "aria-selected": String(people.has(user.login)), onclick: () => toggle(user.login) },
+      avatar(user.avatar_url, 32, { alt: "", eager: true }),
+      h("span", {}, h("b", {}, user.name ?? user.login, claimedMark(user)), h("small", {}, `@${user.login}`)),
+      h("small", { title: words.year }, number(user.count)),
+      user.country && flag(user.country),
+      people.has(user.login) && icon("check"))));
+  }
+  /** @param {string} login */
+  function toggle(login) {
+    if (people.has(login)) remove(login);
+    else void pick([login]);
+  }
+  /** @param {string} login */
+  function remove(login) {
+    people.delete(login);
+    changed();
+    if (!panel.hidden) keepPlace();
+    input.focus();
+  }
+  /** Draws the list again, with the same one marked. */
+  function keepPlace() {
+    const place = at;
+    options();
+    move(place);
+  }
+  /** @param {string[]} logins */
+  async function pick(logins) {
+    const typed = input.value;
+    /** @type {string[]} */
+    const missing = [];
+    const users = await Promise.all(logins.map((login) => api(`/users/${encodeURIComponent(login)}`).catch(() => void missing.push(login))));
+    for (const user of users) {
+      if (!user) continue;
+      if (mode === "one") people.clear();
+      if (people.size < GIVE_LIMIT) people.set(user.login, user);
+    }
+    if (input.value === typed) input.value = "";
+    changed();
+    if (missing.length) hint.textContent = `Not found on the leaderboard: ${missing.join(", ")}`;
+    if (mode === "one" && people.size) {
+      close();
+      picked.querySelector("button")?.focus({ preventScroll: true });
+    } else if (typed) await search();
+    else if (!panel.hidden) keepPlace();
+  }
+
+  /** The one person, with what there is to know before giving them something. @param {UserDetail} user @param {keyof typeof SKIPPED | null} why */
+  const card = (user, why) => h("li", { class: `recipient ${why ? "unfit" : ""}` },
+    avatar(user.avatar_url, 48, { alt: "", eager: true }),
+    h("div", {},
+      h("b", {}, user.name ?? user.login, claimedMark(user)),
+      h("small", {}, `@${user.login}`, user.country && [" · ", flag(user.country), ` ${countryName(user.country)}`]),
+      h("small", {}, `${number(yearOf(user))} ${words.year}`),
+      h("small", {}, user.gifts.length ? `${words.has} ${user.gifts.map(({ gift }) => giftName(gift)).join(", ")}` : words.hasNone),
+      why && h("small", { class: "why" }, `${words.skipped} ${SKIPPED[why]}`)),
+    h("input", { type: "hidden", name: "username", value: user.login, disabled: mode === "all" }),
+    h("button", { type: "button", class: "btn", onclick: () => remove(user.login) }, words.change));
+  /** One of several. @param {UserDetail} user @param {keyof typeof SKIPPED | null} why */
+  const chip = (user, why) => h("li", { class: why && "unfit" },
+    avatar(user.avatar_url, 28, { alt: "", eager: true }),
+    h("span", {}, h("b", {}, user.login), why && h("small", {}, SKIPPED[why])),
+    h("input", { type: "hidden", name: "username", value: user.login, disabled: mode === "all" }),
+    h("button", { type: "button", "aria-label": `Remove ${user.login}`, onclick: () => remove(user.login) }, icon("close")));
+
+  const box = h("div", {
+    class: "finder",
+    onfocusout: (/** @type {FocusEvent} */ event) => { if (!field.contains(/** @type {Node | null} */ (event.relatedTarget))) close(); },
+    // A click in the list leaves the focus in the field.
+    onmousedown: (/** @type {MouseEvent} */ event) => { if (panel.contains(/** @type {Node} */ (event.target))) event.preventDefault(); },
+  }, picked, field, hint);
+  return {
+    box,
+    people,
+    typed: () => input.value.trim() !== "",
+    /** @param {(keyof typeof SKIPPED | null)[]} why In the order of `people`. */
+    draw(why) {
+      picked.replaceChildren(...[...people.values()].map((user, i) => (mode === "one" ? card : chip)(user, why[i] ?? null)));
+      field.hidden = mode === "one" && people.size > 0;
+      input.required = !people.size;
+      hint.textContent = field.hidden ? "" : mode === "several" && people.size ? `${number(people.size)} of up to ${GIVE_LIMIT}` : recipient[mode];
+    },
+    /** Who was picked stays when it is for everyone, for when it is for them again. @param {"one" | "several" | "all"} next */
+    to(next) {
+      mode = next;
+      if (mode === "one") for (const login of [...people.keys()].slice(1)) people.delete(login);
+      input.disabled = mode === "all";
+      for (const one of picked.querySelectorAll("input")) one.disabled = mode === "all";
+      field.hidden = picked.hidden = mode === "all";
+      hint.textContent = recipient[mode];
+      close();
+    },
+  };
 }

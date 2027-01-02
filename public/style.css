@@ -482,24 +482,42 @@ h1 + .claimed { width: 18px; height: 18px; }
 .manage .segment input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; opacity: 0; }
 .segment label:has(:checked) { background: var(--card); box-shadow: var(--ring); color: var(--text); }
 .segment label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-.manage .give .who { grid-template-columns: minmax(0, 1fr); }
-.who > input { max-width: 420px; }
-.who:has([value="all"]:checked) > :is(input, .picked, .hits) { display: none; }
+.manage .give .whom { grid-template-columns: minmax(0, 1fr); }
+.whom > input, .find-person { max-width: 460px; }
+.whom:has([value="all"]:checked) > input { display: none; }
+.finder { display: grid; gap: 10px; }
+.finder > p:empty { display: none; }
 /* Who is picked, and who can be. */
 .picked { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
-.picked:empty, .hits:empty { display: none; }
+.picked:empty { display: none; }
 .picked li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-left: 6px; border-radius: 20px; background: rgb(var(--ink) / 0.05); box-shadow: inset 0 0 0 1px var(--line); }
 .picked .unfit { background: rgb(255 154 144 / 0.1); }
 .picked .unfit small { color: var(--bad); }
 .picked button { display: grid; place-items: center; width: var(--target); height: 40px; border: 0; border-radius: 20px; background: none; color: var(--muted); cursor: pointer; }
 .picked button .icon { width: 14px; height: 14px; }
-.hits { display: grid; max-width: 420px; padding: 4px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
-.hits button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.hits button:hover { background: var(--raised); }
-.hits span { min-width: 0; }
-.give :is(.picked, .hits) .avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; }
-:is(.picked, .hits, .term) :is(b, small) { display: block; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 18px; text-overflow: ellipsis; }
-:is(.picked, .hits, .term) small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.find-person { position: relative; }
+.find-person > .icon { position: absolute; top: 50%; left: 15px; translate: 0 -50%; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.manage .find-person input { width: 100%; padding-left: 40px; }
+.give .picked .avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; }
+:is(.picked, .term) :is(b, small) { display: block; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 18px; text-overflow: ellipsis; }
+:is(.picked, .term) small { color: var(--muted); font-size: 12px; font-weight: 400; }
+/* One person, in full. */
+.picked:has(.recipient) { display: grid; max-width: 460px; }
+.manage .picked .recipient { gap: 14px; padding: 12px 12px 12px 14px; border-radius: 18px; }
+.recipient > div { flex: 1; min-width: 0; }
+.picked .recipient b { font-size: 14px; line-height: 20px; }
+.picked .recipient small { overflow-wrap: anywhere; }
+.picked .recipient.unfit small:not(.why) { color: var(--muted); }
+.recipient .flag { font-size: 13px; }
+.picked .recipient .btn { width: auto; height: auto; min-height: var(--target); padding: 0 14px; background: rgb(var(--ink) / 0.08); color: var(--text); }
+.give .picked .recipient .avatar { width: 48px; height: 48px; }
+.give .options.people li { gap: 10px; min-height: 48px; }
+.give .options.people li > .avatar { width: 32px; height: 32px; border-radius: 50%; }
+.options.people li > span:not(.flag) :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.options.people b { font-weight: 500; }
+.options.people small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.options.people .flag { font-size: 15px; }
+:is(.recipient, .people) .claimed { width: 14px; height: 14px; margin-left: 5px; vertical-align: -2px; }
 /* A line for each of the terms, with what sets it at the end. */
 .manage .give .terms { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .manage .term { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 6px 0; cursor: pointer; }
