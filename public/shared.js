@@ -998,7 +998,12 @@ export function listView(list, q) {
   };
 }
 
-/** Whether they ended the year first in their country. The other way to a border is the claim. @param {UserDetail} user @param {string | null} year */
+/** The years whose border the creator of the site can give, newest first: since GitHub began. */
+export const borderYears = () => Array.from({ length: new Date().getUTCFullYear() - 2007 }, (_, i) => String(new Date().getUTCFullYear() - i));
+/** @param {unknown} value @returns {value is string} */
+export const isBorderYear = (value) => typeof value === "string" && borderYears().includes(value);
+
+/** Whether they ended the year first in their country. Other ways to a border are the claim and the creator of the site. @param {UserDetail} user @param {string | null} year */
 export const wonYear = (user, year) => user.country_places.some(({ period, country, rank }) => period === year && country === user.country && rank === 1);
 
 /** What a user's page says, and where it is. @param {UserDetail} user */
@@ -1006,7 +1011,7 @@ export function userView(user) {
   const name = user.name ?? user.login;
   const place = user.country ? countryName(user.country) : "";
   const wins = user.country_places.map(({ period }) => period).filter((period) => /^\d{4}$/.test(period) && wonYear(user, period));
-  const yearlyBorderYears = [...new Set(user.claim_border ? [...wins, user.claim_border] : wins)].sort();
+  const yearlyBorderYears = [...new Set([...wins, ...(user.claim_border ? [user.claim_border] : []), ...(user.given_borders ?? [])])].sort();
   const yearlyBorder = user.border_year === "default" ? null : user.border_year && yearlyBorderYears.includes(user.border_year) ? user.border_year : yearlyBorderYears.at(-1) ?? null;
   const yearlyStyle = yearlyBorder === null ? null : Number(yearlyBorder) % 12;
   const { counts } = user.days;
@@ -1044,7 +1049,7 @@ export function userView(user) {
     crown: MEDALS.find((metal) => user.periods.some((place) => medalOf(place) === metal)),
     yearlyBorder,
     yearlyStyle,
-    yearlyTitle: `${wonYear(user, yearlyBorder) ? "Country Yearly #1 ·" : "Claimed in"} ${yearlyBorder}`,
+    yearlyTitle: `${wonYear(user, yearlyBorder) ? "Country Yearly #1 ·" : yearlyBorder === user.claim_border ? "Claimed in" : "Given by TopContributor ·"} ${yearlyBorder}`,
     yearlyBorderYears,
     title: `${user.name ? `${user.name} (@${user.login})` : `@${user.login}`} · GitHub Commits, Contributions & Rank`,
     description: `${name} made ${plural(year.count, "GitHub commit and contribution", "GitHub commits and contributions")} in the past year, rank ${number(year.rank)} of ${number(user.tracked)} top contributors${place && user.country_rank ? ` (#${number(user.country_rank)} in ${place})` : ""}, and ${number(total.count)} in total${first < 0 ? "" : ` since ${years[first][0]}`}.`,
@@ -1362,11 +1367,12 @@ export const CLAIM_TEXT = {
   badges: "Choose what everyone sees on your profile and README cards, and in what order. New ones come last.",
   sections: "Put them in the order everyone sees. One with nothing to show is left out.",
   tabs: { overview: "Overview", manage: "Manage" },
-  border: "Use the default border, always the newest one you have, or any year you’ve earned.",
+  border: "Use the default border, always the newest one you have, or any year you’ve earned or were given.",
   editBorder: "Edit border",
   weekly: "Get your own rank and count every Monday, next to the top 10. We ask the address to confirm first.",
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
   award: "Only you see this. The badge shows first on their profile.",
+  giveBorder: "Only you see this. The year sets the color and shows on the border. They can switch to another one they have.",
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
@@ -1406,7 +1412,7 @@ export function claimView({ available, user, profile }, params) {
 /** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params */
 export function manageView(params) {
   const problem = params.get("problem") ?? "";
-  const done = ["sent", "border", "badges", "sections", "given", "taken"].find((key) => params.has(key));
+  const done = ["sent", "border", "badges", "sections", "given", "taken", "border-given", "border-taken"].find((key) => params.has(key));
   return {
     error: Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : undefined,
     notice: done && {
@@ -1416,6 +1422,8 @@ export function manageView(params) {
       sections: "Order of the cards saved.",
       given: "Badge added.",
       taken: "Badge removed.",
+      "border-given": "Border added.",
+      "border-taken": "Border removed.",
     }[done],
   };
 }

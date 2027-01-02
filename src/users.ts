@@ -1,5 +1,5 @@
 import type { Award, Period, Role, UserDetail, UserList } from "./api";
-import { currentStreak, isAward, longestStreak } from "../public/shared.js";
+import { currentStreak, isAward, isBorderYear, longestStreak } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf, isBanned } from "./country";
 import { fetchContributors, fetchStargazers, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
@@ -135,16 +135,18 @@ export async function standingOf(db: D1Database, id: number): Promise<Pick<UserD
 
 /** In the table `awards` too, but not in AWARDS, as GitHub's list of stars decides who has it and nobody can give it. */
 const LOVER = "lover";
+/** Before the year of a border that the creator gave, also in `awards`. */
+export const GIVEN_BORDER = "border-";
 
 /** Only badges, so a profile works without. */
-async function awardsOf(db: D1Database, id: number): Promise<{ awards: Award[]; project_lover: boolean }> {
+async function awardsOf(db: D1Database, id: number): Promise<{ awards: Award[]; project_lover: boolean; given_borders: string[] }> {
 	try {
 		const { results } = await db.prepare("SELECT award FROM awards WHERE github_id = ?").bind(id).all<{ award: string }>();
 		const given = results.map(({ award }) => award);
-		return { awards: given.filter(isAward), project_lover: given.includes(LOVER) };
+		return { awards: given.filter(isAward), project_lover: given.includes(LOVER), given_borders: given.filter((award) => award.startsWith(GIVEN_BORDER)).map((award) => award.slice(GIVEN_BORDER.length)).filter(isBorderYear).sort() };
 	} catch (error) {
 		console.error(JSON.stringify({ message: "awards not read", error: String(error) }));
-		return { awards: [], project_lover: false };
+		return { awards: [], project_lover: false, given_borders: [] };
 	}
 }
 
@@ -160,13 +162,13 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		db.prepare("SELECT * FROM claims WHERE github_id = ?").bind(row.github_id).first<{ claimed_at: number; border_year: string | null; badges?: string | null; sections?: string | null }>(),
 	]);
 	const all = await everyoneWith(db, row.github_id);
-	const [history, finishes, country_places, { awards, project_lover }, profile] = await reading;
+	const [history, finishes, country_places, { awards, project_lover, given_borders }, profile] = await reading;
 	const countryUsers = row.country ? all.filter((user) => user.country === row.country) : [];
 	const selectedBorder = profile?.border_year;
 	const claim_border = profile && profile.claimed_at < CLAIM_BORDER.before ? CLAIM_BORDER.year : null;
 	const border_year = selectedBorder === "default"
 		? "default"
-		: selectedBorder && (selectedBorder === claim_border || country_places.some(({ period, country, rank }) => period === selectedBorder && country === row.country && rank === 1 && /^\d{4}$/.test(period)))
+		: selectedBorder && (selectedBorder === claim_border || given_borders.includes(selectedBorder) || country_places.some(({ period, country, rank }) => period === selectedBorder && country === row.country && rank === 1 && /^\d{4}$/.test(period)))
 			? selectedBorder
 			: null;
 	return {
@@ -201,6 +203,7 @@ export async function getUser(db: D1Database, login: string): Promise<UserDetail
 		awards,
 		border_year,
 		claim_border,
+		given_borders,
 		badge_choice: profile?.badges ? JSON.parse(profile.badges) : null,
 		sections: profile?.sections ? JSON.parse(profile.sections) : null,
 		history,

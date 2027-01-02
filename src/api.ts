@@ -138,6 +138,8 @@ export interface UserDetail extends Person {
 	border_year: string | null;
 	/** The year of the border that came with the claim, if it was early enough. */
 	claim_border: string | null;
+	/** The years of the borders that the creator of the site gave them. */
+	given_borders: string[];
 	/** Which badges the owner hides, and the order they chose, by id. Null if they never chose. */
 	badge_choice: BadgeChoice | null;
 	/** The order of the cards on the profile, by the ids in SECTIONS. Null if the owner never chose. */

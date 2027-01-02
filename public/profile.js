@@ -2,7 +2,7 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, readmePageView, SITE, siteIconPath, tabPath, userPath, userView, wonYear } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, readmePageView, SITE, siteIconPath, tabPath, userPath, userView, wonYear } from "./shared.js";
 
 /**
  * @import { Account, UserDetail } from "../src/api"
@@ -198,6 +198,13 @@ function manage({ weekly, creator }, user, editBorder) {
           h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" }),
           h("select", { name: "award", "aria-label": "Badge" }, Object.entries(AWARDS).map(([award, { name }]) => h("option", { value: award }, name))),
           h("button", { class: "btn outline" }, "Give"),
+          h("button", { class: "btn danger", name: "take", value: "1" }, "Take away"))),
+      creator && h("section", { class: "stacked award" },
+        h("div", {}, h("h2", {}, "Give a border"), h("p", {}, CLAIM_TEXT.giveBorder)),
+        form("give-border",
+          h("input", { name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username" }),
+          h("select", { name: "year", "aria-label": "Year of the border" }, borderYears().map((year) => h("option", { value: year }, year))),
+          h("button", { class: "btn outline" }, "Give"),
           h("button", { class: "btn danger", name: "take", value: "1" }, "Take away")))),
     h("div", { class: "card settings danger-zone" },
       h("h2", {}, "Danger zone"),
@@ -320,7 +327,9 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
         : {
               ...(wonYear(user, value)
                 ? { title: `Yearly #1 · ${value}`, note: `For ending ${value} first in ${place}.` }
-                : { title: `Claimed in ${value}`, note: `For claiming your profile in ${value}.` }),
+                : value === user.claim_border
+                  ? { title: `Claimed in ${value}`, note: `For claiming your profile in ${value}.` }
+                  : { title: `Given · ${value}`, note: "Given to you by TopContributor." }),
               year: value,
               style: Number(value) % 12,
             };
