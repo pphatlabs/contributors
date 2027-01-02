@@ -2,7 +2,7 @@
  * What the Worker (src/pages.ts) and the scripts here both need, so that a page says the same before and
  * after they draw it. It runs in both, so nothing in it may touch the document or the Worker's own things.
  *
- * @import { Account, Award, Days, MailProblem, Period, RankDay, Role, UserDetail, UserList, Winner, Winners } from "../src/api"
+ * @import { Account, Award, Days, Gift, MailProblem, Period, RankDay, Role, UserDetail, UserList, Winner, Winners } from "../src/api"
  */
 
 export const SITE = "GitHub Top Contributors & Top Commits Leaderboard";
@@ -65,7 +65,7 @@ export const claimPath = (login, problem) =>
   login ? `${userPath(login)}?claim${problem ? `&problem=${problem}` : ""}` : `/claim${problem ? `?problem=${problem}` : ""}`;
 /**
  * A tab of someone's own profile. What became of a form goes along in `params`.
- * @param {string} login @param {"overview" | "manage"} tab @param {URLSearchParams} [params]
+ * @param {string} login @param {"overview" | "manage" | "give"} tab @param {URLSearchParams} [params]
  */
 export function tabPath(login, tab, params) {
   const rest = new URLSearchParams(params);
@@ -74,7 +74,9 @@ export function tabPath(login, tab, params) {
   return `${userPath(login)}?tab=${tab}${rest.size ? `&${rest}` : ""}`;
 }
 /** Whether a profile's address asks to claim or manage it. To those it isn't theirs, both are the page that claims it. @param {URLSearchParams} params */
-export const asksToClaim = (params) => params.has("claim") || params.get("tab") === "manage";
+export const asksToClaim = (params) => params.has("claim") || ["manage", "give"].includes(params.get("tab") ?? "");
+/** Which of those tabs it is. Only the creator of the site has the one to give things away. @param {URLSearchParams} params @param {boolean} [creator] @returns {"manage" | "give"} */
+export const ownTab = (params, creator) => (creator && params.get("tab") === "give" ? "give" : "manage");
 /** The icon of their website, from src/icon.ts. @param {string} login */
 export const siteIconPath = (login) => `${userPath(login)}/website-icon`;
 /** @param {{ period?: Period, country?: string | null, q?: string, page?: number }} list */
@@ -124,6 +126,13 @@ export function longestStreak(counts) {
   for (const count of counts) longest = Math.max(longest, (now = count ? now + 1 : 0));
   return longest;
 }
+
+/** Those that someone on the leaderboard can be in. Their names are in countryName. */
+export const COUNTRY_CODES =
+  "AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI BJ BM BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FR GA GB GD GE GH GM GN GQ GR GT GW GY HK HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MK ML MM MN MO MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NZ OM PA PE PG PH PK PL PR PS PT PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW".split(" ");
+
+/** Each with its name, by name. */
+export const countryChoices = () => COUNTRY_CODES.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name, "en"));
 
 /** What the creator of the site can give, best first. @type {Record<Award, { icon: "heart" | "star", metal: string, name: string, note: string }>} */
 export const AWARDS = {
@@ -303,6 +312,7 @@ const TIERS = /** @type {Record<string, string>} */ ({ gold: "Gold", silver: "Si
 export function badgeDetail(user, badge) {
   const tier = badge.given ? "Special" : (TIERS[badge.metal] ?? "Earned");
   const lead = badge.given ? "Special badge" : badge.next ? `${tier} unlocked` : "100% unlocked";
+  const terms = badge.given ? user.gifts?.find(({ gift }) => gift === badge.id) : undefined;
   if (badge.id === "claimed") {
     return {
       tier: "Claimed",
@@ -435,8 +445,8 @@ export function badgeDetail(user, badge) {
   return {
     tier,
     summary: badge.id === "sponsor" ? `@${user.login} supports TopContributor as a sponsor.` : `@${user.login} has been on TopContributor from the start.`,
-    unlocked: { lead, note: "Awarded by TopContributor" },
-    history: [{ label: badge.name, note: badge.note, done: true }],
+    unlocked: { lead, note: terms?.reason ?? "Awarded by TopContributor" },
+    history: [{ label: badge.name, note: badge.note, done: true }, ...(terms?.until ? [{ label: untilText(terms.until), note: "It goes away after that day", done: false }] : [])],
   };
 }
 
@@ -998,6 +1008,36 @@ export function listView(list, q) {
   };
 }
 
+/** The most people that the creator can give something to at once. */
+export const GIVE_LIMIT = 50;
+/** The longest reason, in characters. */
+export const REASON_LIMIT = 120;
+/** Such as "Until 31 Jan 2027". @param {string} until */
+export const untilText = (until) => `Until ${day(until)}`;
+/** Under the name of a gift that waits: why, and until when. @param {Gift} gift */
+export const offerText = ({ reason, until }) => [reason, until && untilText(until)].filter(Boolean).join(" · ") || "From TopContributor";
+/** What a gift is called. @param {string} gift */
+export const giftName = (gift) => (isAward(gift) ? AWARDS[gift].name : `Border of ${gift.slice(GIVEN_BORDER.length)}`);
+
+/**
+ * Who a gift is for. Without any of these, it is for everyone.
+ * @typedef {{ claimed: boolean, country: string | null, least: number }} Terms
+ */
+/**
+ * Why someone doesn't get it, by the keys of SKIPPED. Null if they do. The server decides, and the form says so before.
+ * @param {{ claimed: boolean, country: string | null, year: number }} person `year` has the contributions of the past year. @param {Terms} terms
+ */
+export const unfit = (person, { claimed, country, least }) =>
+  claimed && !person.claimed ? "claimed" : country && person.country !== country ? "country" : person.year < least ? "year" : null;
+/** Why someone was skipped. */
+export const SKIPPED = {
+  nobody: "not on the leaderboard",
+  claimed: "hasn’t claimed their profile",
+  country: "not in that country",
+  year: "too few contributions",
+  none: "didn’t have it",
+};
+
 /** The years whose border the creator of the site can give, newest first: since GitHub began. */
 export const borderYears = () => Array.from({ length: new Date().getUTCFullYear() - 2007 }, (_, i) => String(new Date().getUTCFullYear() - i));
 /** @param {unknown} value @returns {value is string} */
@@ -1312,7 +1352,7 @@ export const PRIVACY = [
   {
     heading: "If you are on the leaderboard",
     text: [
-      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge we gave you, including the one for starring this project on GitHub. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile. To show the icon of their website, our server gets it from there and keeps it for a day. The website doesn’t learn who looks at the profile.",
+      "Anyone can add a GitHub user. We then store what their GitHub profile shows to everyone: account number, username, name, photo address, bio, company, location, website, social accounts, followers, number of repositories, their 4 most-starred repositories, join date and contribution counts. We also store any badge or border we gave you, with the reason and until when, including the badge for starring this project on GitHub. We work out a country from the location, save ranks once a day, and draw a picture from these for links to the profile. To show the icon of their website, our server gets it from there and keeps it for a day. The website doesn’t learn who looks at the profile.",
       "It updates from GitHub, usually about once an hour. If the GitHub account is deleted, we delete its profile, picture, badges and rank history too.",
       "To be taken off the leaderboard while keeping your account, claim your profile and choose to leave. That deletes your profile, picture, badges and rank history here. Apps where a link was shared may keep their own copy of the picture. We keep your GitHub account number, so that nobody can add you again, and your sign-in with your username until you sign out, or for 7 days after you signed in.",
       "Leaving doesn’t end the weekly email. If you subscribed, you still get the top 10, without your own rank, until you unsubscribe.",
@@ -1358,7 +1398,12 @@ const CLAIM_PROBLEMS = {
   border: "That border isn’t unlocked. End a year first in your country to unlock it.",
   sections: "The cards weren’t saved. Keep at least one on, or reload the page and try again.",
   badges: "The achievements weren’t saved. Reload the page and try again.",
-  nobody: "Nobody with that name is on the leaderboard.",
+  gift: "Nothing was given. Choose who gets it, and at least one badge or border.",
+  name: "Nothing was given, as one of those isn’t a GitHub username.",
+  one: "Nothing was given. Choose one person, or switch to several people.",
+  many: `Nothing was given. That is more than ${GIVE_LIMIT} people at once.`,
+  terms: "Nothing was given. The last day can’t be in the past, and the contributions have to be a whole number.",
+  gone: "That gift isn’t there any more.",
   country: BANNED,
   off: "Signing in isn’t available right now. Try again later.",
 };
@@ -1371,7 +1416,7 @@ export const CLAIM_TEXT = {
   manage: "Manage your profile",
   badges: "Choose what everyone sees on your profile and README cards, and in what order. New ones come last.",
   sections: "Choose which ones everyone sees, and in what order. At least one stays on. One with nothing to show is left out.",
-  tabs: { overview: "Overview", manage: "Manage" },
+  tabs: { overview: "Overview", manage: "Manage", give: "Give away" },
   border: "The ring around your photo. Pick the default, always your newest, or any year you have.",
   defaultBorder: "Default border",
   editBorder: "Edit border",
@@ -1383,7 +1428,20 @@ export const CLAIM_TEXT = {
   creator: "Only you see this",
   give: "Give away",
   giveText: "A badge shows first on their profile. A border goes around their photo, and they can switch to another one they have.",
-  recipient: "Anyone on the leaderboard.",
+  to: { one: "One person", several: "Several people" },
+  recipient: { one: "Anyone on the leaderboard.", several: `Up to ${GIVE_LIMIT}, separated by commas.` },
+  terms: {
+    claimed: "Only who claimed their profile",
+    country: "Only who is in this country",
+    least: "At least this many contributions in the past year",
+    until: "Last day (UTC)",
+    untilNote: "Leave it empty to give it forever.",
+    reason: "Reason",
+    reasonNote: "Everyone can read it, in the badge’s pop-up.",
+    accept: "They have to accept it",
+    acceptNote: "It waits on their Manage tab, and shows nowhere until they do.",
+  },
+  offer: "A gift for you",
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 
@@ -1423,23 +1481,34 @@ export function claimView({ available, user, profile }, params) {
 /** Beside the title of a list with switches. @param {number} shown @param {number} all */
 export const shownText = (shown, all) => `${number(shown)} of ${number(all)} shown`;
 
-/** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params */
-export function manageView(params) {
+const mention = (/** @type {string} */ login) => `@${login}`;
+/** What became of giving something to people, from the address that src/index.ts goes on to. Empty if that isn't it. @param {URLSearchParams} params */
+function givenText(params) {
+  const list = (/** @type {string} */ key) => (params.get(key) ?? "").split(",").filter((entry) => /^[a-z\d][a-z\d_-]{0,38}(:[a-z]+)?$/i.test(entry));
+  const [given, taken] = [list("given"), list("taken")];
+  const skipped = list("skipped").map((entry) => entry.split(":")).filter(([, why]) => Object.hasOwn(SKIPPED, why ?? ""));
+  return [
+    given.length > 0 && `Given to ${and.format(given.map(mention))}.${params.has("waits") ? " It shows once they accept it on their Manage tab, unless they had it already." : ""}`,
+    taken.length > 0 && `Taken away from ${and.format(taken.map(mention))}.`,
+    skipped.length > 0 && `${given.length || taken.length ? "" : "Nothing changed. "}Skipped: ${skipped.map(([login, why]) => `${mention(login)} (${SKIPPED[/** @type {keyof typeof SKIPPED} */ (why)]})`).join(", ")}.`,
+  ].filter(Boolean).join(" ");
+}
+
+/** What became of the last form on the Manage tab of someone's own profile. @param {URLSearchParams} params @param {boolean} [creator] */
+export function manageView(params, creator = false) {
   const problem = params.get("problem") ?? "";
-  const done = ["sent", "border", "badges", "sections", "given", "taken", "border-given", "border-taken", "reset"].find((key) => params.has(key));
+  const done = ["sent", "border", "badges", "sections", "accepted", "declined", "reset"].find((key) => params.has(key));
   return {
     error: Object.hasOwn(CLAIM_PROBLEMS, problem) ? CLAIM_PROBLEMS[problem] : undefined,
-    notice: done && {
+    notice: (creator && givenText(params)) || (done && {
       sent: "Check your inbox and confirm. If there is no email, look in the spam folder. We send at most one email a day.",
       border: "Profile border saved.",
       badges: "Achievements saved.",
       sections: "Cards saved.",
-      given: "Badge added.",
-      taken: "Badge removed.",
-      "border-given": "Border added.",
-      "border-taken": "Border removed.",
+      accepted: "It’s yours. It shows on your profile now.",
+      declined: "Gift declined.",
       reset: "Back to the default.",
-    }[done],
+    }[done]) || undefined,
   };
 }
 

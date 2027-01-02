@@ -2,10 +2,10 @@ import { calendar } from "./calendar.js";
 import { api, avatar, badgeTimes, claimedMark, flag, form, h, icon, kpi, roleBadge } from "./dom.js";
 import { rankChart } from "./ranks.js";
 import { readme } from "./readme.js";
-import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryName, GIVEN_BORDER, listPath, manageView, medalCount, missingUser, number, plural, README_BUTTON, README_CRUMB, readmePath, sectionsOf, shownText, readmePageView, SITE, siteIconPath, tabPath, userPath, userView, wonYear } from "./shared.js";
+import { arrangedBadges, AWARDS, badgeDetail, borderYears, CLAIM_TEXT, claimPath, countryChoices, countryName, giftName, GIVE_LIMIT, GIVEN_BORDER, isAward, listPath, manageView, medalCount, missingUser, number, offerText, ownTab, plural, README_BUTTON, README_CRUMB, readmePath, REASON_LIMIT, sectionsOf, shownText, readmePageView, SITE, siteIconPath, SKIPPED, tabPath, unfit, untilText, userPath, userView, wonYear } from "./shared.js";
 
 /**
- * @import { Account, UserDetail } from "../src/api"
+ * @import { Account, Gift, RankedUser, UserDetail, UserList } from "../src/api"
  * @import { Child, IconName, OpenAdd, Page } from "./dom.js"
  */
 
@@ -65,6 +65,8 @@ export const readmePage = (login, openAdd) => about(login, openAdd, (user) => ({
 function profileOf(user, profileOwner, managed) {
   const { name, place, title, description, path, website, active, streak, years, months, badges, crown, yearlyBorder, yearlyStyle, yearlyTitle, yearlyBorderYears, ...text } = userView(user);
   const year = calendar(user.days);
+  const at = managed ? ownTab(new URLSearchParams(location.search), managed.creator) : "overview";
+  const tabs = /** @type {const} */ (["overview", "manage", ...(user.role === "creator" ? /** @type {const} */ (["give"]) : [])]);
   const facts = /** @type {[IconName, Child][]} */ ([
     user.company && ["company", user.company],
     text.location && ["pin", text.location],
@@ -112,7 +114,7 @@ function profileOf(user, profileOwner, managed) {
   };
 
   return {
-    title: managed ? CLAIM_TEXT.manage : title,
+    title: at === "overview" ? title : at === "give" ? CLAIM_TEXT.give : CLAIM_TEXT.manage,
     description: managed ? SITE : description,
     path: managed ? undefined : path,
     ready() {
@@ -157,8 +159,7 @@ function profileOf(user, profileOwner, managed) {
         h("div", { class: "work" },
           profileOwner && h("div", { class: "views" },
             h("nav", { "aria-label": "Your profile" },
-              h("a", { href: tabPath(user.login, "overview"), "data-stay": true, "aria-current": !managed && "page" }, CLAIM_TEXT.tabs.overview),
-              h("a", { href: tabPath(user.login, "manage"), "data-stay": true, "aria-current": managed && "page" }, CLAIM_TEXT.tabs.manage)),
+              tabs.map((tab) => h("a", { href: tabPath(user.login, tab), "data-stay": true, "aria-current": tab === at && "page" }, CLAIM_TEXT.tabs[tab]))),
             form("sign-out", h("button", { class: "btn" }, "Sign out"))),
           managed ? manage(managed, user, () => openBorderCollection(user, yearlyBorderYears, yearlyBorder, yearlyStyle)) : [
             h("div", { class: "sections" }, sectionsOf(user).filter(({ shown }) => shown).map(({ id }) => cards[id]())),
@@ -169,13 +170,16 @@ function profileOf(user, profileOwner, managed) {
 }
 
 /** What only the owner can do. @param {NonNullable<Account["user"]>} account @param {UserDetail} user @param {() => void} editBorder */
-function manage({ weekly, creator }, user, editBorder) {
+function manage({ weekly, creator, offers }, user, editBorder) {
   const badges = arrangedBadges(user);
-  const { error, notice } = manageView(new URLSearchParams(location.search));
+  const params = new URLSearchParams(location.search);
+  const { error, notice } = manageView(params, creator);
   const { yearlyBorder, yearlyStyle, yearlyTitle } = userView(user);
+  const said = [error && h("p", { class: "error", role: "alert" }, error), notice && h("p", { class: "notice", role: "status" }, notice)];
+  if (ownTab(params, creator) === "give") return h("div", { class: "manage" }, said, giveAway());
   return h("div", { class: "manage" },
-    error && h("p", { class: "error", role: "alert" }, error),
-    notice && h("p", { class: "notice", role: "status" }, notice),
+    said,
+    offers.map(offered),
     h("section", { class: "card tile" },
       h("header", {},
         ringed(user, yearlyBorder ?? undefined, yearlyStyle ?? undefined, 48),
@@ -194,73 +198,145 @@ function manage({ weekly, creator }, user, editBorder) {
           h("button", { class: "btn outline" }, "Get it"))),
     badges.length > 0 && arrange("badges", "badge", "Achievements", CLAIM_TEXT.badges, badges.map(({ badge, shown }) => ({ ...badge, shown })), user.badge_choice !== null),
     arrange("sections", "section", "Cards on your profile", CLAIM_TEXT.sections, sectionsOf(user), user.sections !== null),
-    creator && giveAway(),
     h("section", { class: "card danger-zone" },
       h("div", {}, h("h2", {}, "Leave the leaderboard"), h("p", {}, CLAIM_TEXT.leave)),
       form("remove", h("label", {}, h("input", { type: "checkbox", required: true }), " I want to leave"), h("button", { class: "btn danger" }, "Remove me"))));
 }
 
-/** What the creator of the site can give people, or take away. Once the name is one on the leaderboard, it shows who that is and what they have. */
+/** What a gift looks like: the medal of a badge, or a ring in the color of a border. @param {string} gift */
+const giftSign = (gift) =>
+  isAward(gift) ? h("i", { class: "medal" }, icon(AWARDS[gift].icon)) : h("i", { class: "border-preview ring yearly-winner", "data-style": Number(gift.slice(GIVEN_BORDER.length)) % 12 });
+
+/** Something the owner was given and has yet to accept. @param {Gift} offer */
+const offered = (offer) =>
+  h("section", { class: `card offer ${isAward(offer.gift) ? AWARDS[offer.gift].metal : ""}` },
+    giftSign(offer.gift),
+    h("div", {}, h("small", {}, CLAIM_TEXT.offer), h("h2", {}, giftName(offer.gift)), h("p", {}, offerText(offer))),
+    form("gift", h("input", { type: "hidden", name: "gift", value: offer.gift }), h("button", { class: "btn primary" }, "Accept"), h("button", { class: "btn", name: "decline", value: "1" }, "Decline")));
+
+/** What the creator of the site can give people, and on what terms. Typing finds people to pick, and each one picked says if they don't fit the terms. */
 function giveAway() {
-  const face = h("span", { class: "face" }, icon("people"));
-  const status = h("p", { role: "status" }, CLAIM_TEXT.recipient);
-  const give = /** @type {HTMLButtonElement} */ (h("button", { class: "btn primary" }, "Give"));
-  const take = /** @type {HTMLButtonElement} */ (h("button", { class: "btn danger", name: "take", value: "1" }, "Take away"));
-  /** @type {UserDetail | null} */
-  let person = null;
+  const { terms, to, recipient } = CLAIM_TEXT;
+  /** Who is picked, by their name. @type {Map<string, UserDetail>} */
+  const people = new Map();
+  /** @type {RankedUser[]} */
+  let found = [];
   let timer = 0;
-  const has = () => (person ? [...person.awards, ...person.given_borders.map((year) => GIVEN_BORDER + year)] : []);
-  const gifts = () => /** @type {NodeListOf<HTMLInputElement>} */ (body.querySelectorAll('[name="gift"]'));
+  const picked = h("ul", { class: "picked" });
+  const hits = h("div", { class: "hits" });
+  const hint = h("p", { role: "status" }, recipient.one);
+  const outcome = h("p", { role: "status" });
+  const give = /** @type {HTMLButtonElement} */ (h("button", { class: "btn primary", disabled: true }, "Give"));
+  const take = /** @type {HTMLButtonElement} */ (h("button", { class: "btn danger", name: "take", value: "1", formnovalidate: true, disabled: true }, "Take away"));
+  const field = (/** @type {string} */ name) => /** @type {HTMLInputElement} */ (body.elements.namedItem(name));
+  const several = () => /** @type {RadioNodeList} */ (body.elements.namedItem("to")).value === "several";
+  const gifts = () => /** @type {HTMLInputElement[]} */ ([...body.querySelectorAll('[name="gift"]')]);
+
+  /** Draws who is picked again, and what would happen to them. */
   const show = () => {
-    const owned = has();
-    const chosen = [...gifts()].find(({ checked }) => checked)?.value ?? "";
-    for (const input of gifts()) input.parentElement?.classList.toggle("owned", owned.includes(input.value));
-    // Without an answer about the person, both can be tried. The server says if there is nobody with that name.
-    give.disabled = person !== null && owned.includes(chosen);
-    take.disabled = person !== null && !owned.includes(chosen);
-    if (!person) return face.replaceChildren(icon("people"));
-    const year = chosen.startsWith(GIVEN_BORDER) ? chosen.slice(GIVEN_BORDER.length) : undefined;
-    face.replaceChildren(ringed(person, year, year ? Number(year) % 12 : undefined, 48));
+    const rules = { claimed: field("claimed").checked, country: field("country").value || null, least: Number(field("least").value) };
+    const why = [...people.values()].map((user) => unfit({ claimed: user.claimed, country: user.country, year: user.periods.find(({ period }) => period === "1y")?.count ?? 0 }, rules));
+    picked.replaceChildren(...[...people.values()].map((user, i) => h("li", { class: why[i] && "unfit" },
+      avatar(user.avatar_url, 28, { alt: "", eager: true }),
+      h("span", {}, h("b", {}, user.login), why[i] && h("small", {}, SKIPPED[why[i]])),
+      h("input", { type: "hidden", name: "username", value: user.login }),
+      h("button", { type: "button", "aria-label": `Remove ${user.login}`, onclick: () => { people.delete(user.login); show(); name.focus(); } }, icon("close")))));
+    name.required = !people.size;
+    const typed = name.value.trim() !== "";
+    const chosen = gifts().some(({ checked }) => checked);
+    const fit = why.filter((reason) => !reason).length;
+    for (const input of gifts()) input.parentElement?.classList.toggle("owned", people.size > 0 && [...people.values()].every((user) => user.gifts.some(({ gift }) => gift === input.value)));
+    // A name that was typed and not picked goes along too. The server looks it up.
+    give.disabled = !chosen || !(fit || typed);
+    take.disabled = !chosen || !(people.size || typed);
+    outcome.textContent = people.size > fit ? `${number(fit)} of ${number(people.size)} can get it` : "";
   };
-  const name = /** @type {HTMLInputElement} */ (h("input", {
-    name: "username", required: true, maxlength: 100, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username",
-    oninput: () => {
-      clearTimeout(timer);
-      person = null;
-      status.textContent = CLAIM_TEXT.recipient;
-      show();
-      timer = window.setTimeout(find, 350);
-    },
-  }));
-  async function find() {
-    const typed = name.value;
-    // As the server reads it: a name, "@name" or a link to the profile.
-    const login = typed.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
-    if (!login) return;
-    /** @type {UserDetail | null} */
-    let found = null;
-    let text = "";
-    try {
-      found = await api(`/users/${encodeURIComponent(login)}`);
-    } catch (error) {
-      text = /** @type {{ status?: number }} */ (error).status === 404 ? "Nobody with that name is on the leaderboard." : "";
+
+  /** @param {string[]} logins */
+  async function pick(logins) {
+    name.value = "";
+    found = [];
+    hits.replaceChildren();
+    clearTimeout(timer);
+    hint.textContent = several() ? recipient.several : recipient.one;
+    /** @type {string[]} */
+    const missing = [];
+    const users = await Promise.all(logins.map((login) => api(`/users/${encodeURIComponent(login)}`).catch(() => void missing.push(login))));
+    for (const user of users) {
+      if (!user) continue;
+      if (!several()) people.clear();
+      if (people.size < GIVE_LIMIT) people.set(user.login, user);
     }
-    // Something else was typed in the meantime.
-    if (name.value !== typed) return;
-    person = found;
-    const things = found ? [...found.awards.map((award) => AWARDS[award].name), ...found.given_borders.map((year) => `border ${year}`)] : [];
-    status.textContent = found ? `${found.name ?? found.login} · ${things.length ? `Has ${things.join(", ")}` : "Has none of these yet"}` : text || CLAIM_TEXT.recipient;
+    if (missing.length) hint.textContent = `Not found on the leaderboard: ${missing.join(", ")}`;
     show();
   }
-  /** @param {string} value @param {string} look @param {boolean} checked @param {Child[]} children */
-  const gift = (value, look, checked, ...children) => h("label", { class: `gift ${look}` }, h("input", { type: "radio", name: "gift", value, required: true, checked, onchange: show }), ...children);
+
+  async function search() {
+    const typed = name.value;
+    try {
+      /** @type {UserList} */
+      const list = await api(`/users?period=1y&q=${encodeURIComponent(nameIn(typed))}`);
+      // Something else was typed in the meantime.
+      if (name.value !== typed) return;
+      found = list.users.filter(({ login }) => !people.has(login)).slice(0, 6);
+      hint.textContent = list.users.length ? (several() ? recipient.several : recipient.one) : "Nobody with that name is on the leaderboard.";
+      hits.replaceChildren(...found.map((user) => h("button", { type: "button", onclick: () => { void pick([user.login]); name.focus(); } },
+        avatar(user.avatar_url, 28, { alt: "", eager: true }), h("span", {}, h("b", {}, user.name ?? user.login), h("small", {}, `@${user.login}`)))));
+    } catch {
+      // The name can still be sent as it is.
+    }
+  }
+  /** As the server reads it: a name, "@name" or a link to the profile. @param {string} text */
+  const nameIn = (text) => text.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
+
+  const name = /** @type {HTMLInputElement} */ (h("input", {
+    name: "username", required: true, maxlength: 2500, placeholder: "GitHub username", autocomplete: "off", autocapitalize: "none", spellcheck: "false", "aria-label": "GitHub username",
+    oninput: () => {
+      clearTimeout(timer);
+      const names = name.value.split(/[,;]/).map(nameIn).filter(Boolean);
+      if (several() && /[,;]/.test(name.value) && names.length) return void pick(names);
+      if (names.length) timer = window.setTimeout(search, 250);
+      else {
+        found = [];
+        hits.replaceChildren();
+      }
+      show();
+    },
+    onkeydown: (/** @type {KeyboardEvent} */ event) => {
+      const typed = nameIn(name.value);
+      if (event.key !== "Enter" || event.isComposing || !typed) return;
+      event.preventDefault();
+      const hit = found.find(({ login }) => login.toLowerCase() === typed.toLowerCase()) ?? found.find(({ login, name }) => login.toLowerCase().includes(typed.toLowerCase()) || name?.toLowerCase().includes(typed.toLowerCase()));
+      void pick([hit?.login ?? typed]);
+    },
+  }));
+
+  const target = (/** @type {"one" | "several"} */ value) => h("label", {}, h("input", {
+    type: "radio", name: "to", value, checked: value === "one",
+    onchange: () => {
+      hint.textContent = recipient[value];
+      if (value === "one") for (const login of [...people.keys()].slice(1)) people.delete(login);
+      show();
+    },
+  }), to[value]);
+  /** @param {string} id @param {string} look @param {Child[]} children */
+  const gift = (id, look, ...children) => h("label", { class: `gift ${look}` }, h("input", { type: "checkbox", name: "gift", value: id }), giftSign(id), ...children);
+  /** @param {string} title @param {string} note @param {Child} control */
+  const row = (title, note, control) => h("label", { class: "term" }, h("span", {}, h("b", {}, title), note && h("small", {}, note)), control);
+  const toggle = (/** @type {string} */ name, /** @type {string} */ label) => h("span", { class: "toggle" }, h("input", { type: "checkbox", name, value: "1", "aria-label": label }), h("i"));
   const body = form("give",
-    h("div", { class: "to" }, face, name, status),
-    h("fieldset", {}, h("legend", {}, "Badges"), Object.entries(AWARDS).map(([id, { name, note, icon: sign, metal }], i) =>
-      gift(id, metal, i === 0, h("i", { class: "medal" }, icon(sign)), h("span", {}, h("b", {}, name), h("small", {}, note))))),
-    h("fieldset", { class: "years" }, h("legend", {}, "Borders"), borderYears().map((year) =>
-      gift(GIVEN_BORDER + year, "", false, h("i", { class: "border-preview ring yearly-winner", "data-style": Number(year) % 12 }), h("b", {}, year)))),
-    h("div", { class: "acts" }, give, take));
+    h("fieldset", { class: "who" }, h("legend", {}, "Who"), h("div", { class: "segment" }, target("one"), target("several")), picked, name, hits, hint),
+    h("fieldset", {}, h("legend", {}, "Badges"), Object.entries(AWARDS).map(([id, { name, note, metal }]) => gift(id, metal, h("span", {}, h("b", {}, name), h("small", {}, note))))),
+    h("fieldset", { class: "years" }, h("legend", {}, "Borders"), borderYears().map((year) => gift(GIVEN_BORDER + year, "", h("b", {}, year)))),
+    h("fieldset", { class: "terms" }, h("legend", {}, "Terms"),
+      row(terms.claimed, "", toggle("claimed", terms.claimed)),
+      row(terms.country, "", h("select", { name: "country" }, h("option", { value: "" }, "Any country"), countryChoices().map(({ code, name }) => h("option", { value: code }, name)))),
+      row(terms.least, "", h("input", { type: "number", name: "least", min: 0, max: 9999999, step: 1, inputmode: "numeric", placeholder: "0" })),
+      row(terms.until, terms.untilNote, h("input", { type: "date", name: "until", min: new Date().toISOString().slice(0, 10) })),
+      row(terms.reason, terms.reasonNote, h("input", { name: "reason", maxlength: REASON_LIMIT, placeholder: "Winner of the New Year giveaway", autocomplete: "off" })),
+      row(terms.accept, terms.acceptNote, toggle("accept", terms.accept))),
+    h("div", { class: "acts" }, give, take, outcome));
+  body.addEventListener("change", show);
   return h("section", { class: "card give" },
     h("header", {}, h("h2", {}, CLAIM_TEXT.give), h("span", { class: "chip" }, CLAIM_TEXT.creator)),
     h("p", {}, CLAIM_TEXT.giveText),
@@ -394,6 +470,10 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
   const place = user.country ? countryName(user.country) : "your country";
   // What is saved now, as the value of its choice: "default", "" for the newest one, or a year.
   const saved = user.border_year === "default" || (user.border_year === null && years.length === 0) ? "default" : user.border_year ?? "";
+  const givenNote = (/** @type {string} */ year) => {
+    const terms = user.gifts.find(({ gift }) => gift === GIVEN_BORDER + year);
+    return [terms?.reason ?? "Given to you by TopContributor", terms?.until && untilText(terms.until)].filter(Boolean).join(" · ");
+  };
   /** @param {string} value */
   const describe = (value) =>
     value === "default"
@@ -405,7 +485,7 @@ function openBorderCollection(user, years, newestYear, newestStyle) {
                 ? { title: `Yearly #1 · ${value}`, note: `For ending ${value} first in ${place}.` }
                 : value === user.claim_border
                   ? { title: `Claimed in ${value}`, note: `For claiming your profile in ${value}.` }
-                  : { title: `Given · ${value}`, note: "Given to you by TopContributor." }),
+                  : { title: `Given · ${value}`, note: givenNote(value) }),
               year: value,
               style: Number(value) % 12,
             };

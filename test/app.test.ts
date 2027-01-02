@@ -400,7 +400,7 @@ describe("the Lover badge", () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		accounts = [{ id: 1, login: "ann" }, { id: 2, login: "bob" }];
 		for (const { login } of accounts) await submit(login);
-		await env.DB.prepare("INSERT INTO awards VALUES (2, 'sponsor', 0)").run();
+		await env.DB.prepare("INSERT INTO awards (github_id, award, given_at) VALUES (2, 'sponsor', 0)").run();
 		// 9 isn't on the leaderboard.
 		stars = () => starsOf([9, 1]);
 		await refresh(5);
@@ -652,7 +652,7 @@ describe("rank history", () => {
 		expect(linesOf(few)).toEqual(["204", "204", "204", "204"]);
 		// Three more: a long streak, 5 years and one that was given.
 		await env.DB.prepare("UPDATE users SET days = ?1, years = ?2 WHERE login = 'ann'").bind(JSON.stringify({ start: "2026-01-01", counts: Array(120).fill(10) }), JSON.stringify(Object.fromEntries([2022, 2023, 2024, 2025, 2026].map((year) => [year, 1000])))).run();
-		await env.DB.prepare("INSERT INTO awards VALUES (1, 'sponsor', 0)").run();
+		await env.DB.prepare("INSERT INTO awards (github_id, award, given_at) VALUES (1, 'sponsor', 0)").run();
 		const many = await card();
 		expect(many).toContain(">7 achievements</text>");
 		expect(linesOf(many)).toEqual(["177", "177", "177", "177", "213", "213", "213"]);
@@ -1593,14 +1593,14 @@ describe("claiming a profile", () => {
 		const creator = { id: 65520537, login: "maker" };
 		accounts.push(creator);
 		const { cookie } = await signIn(creator);
-		const manage = await (await send("/users/maker?tab=manage", { headers: { Cookie: cookie } })).text();
+		const manage = await (await send("/users/maker?tab=give", { headers: { Cookie: cookie } })).text();
 		expect(manage).toContain("Give away");
 		expect(manage).toContain('name="gift" value="border-2008"');
 		const give = async (fields: Record<string, string>) => (await act("give", cookie, fields)).headers.get("Location");
-		for (const gift of ["border-2007", "border-9999", "border-", "2025", "lover", ""]) expect(await give({ username: "bob", gift })).toBe("/claim?problem=nobody");
-		expect(await give({ username: "nobody", gift: "border-2025" })).toBe("/claim?problem=nobody");
-		expect(await give({ username: "@BOB", gift: "border-2025" })).toBe("/claim?border-given");
-		expect(await give({ username: "bob", gift: "border-2020" })).toBe("/claim?border-given");
+		for (const gift of ["border-2007", "border-9999", "border-", "2025", "lover", ""]) expect(await give({ username: "bob", gift })).toBe("/claim?tab=give&problem=gift");
+		expect(await give({ username: "nobody", gift: "border-2025" })).toBe("/claim?tab=give&skipped=nobody%3Anobody");
+		expect(await give({ username: "@BOB", gift: "border-2025" })).toBe("/claim?tab=give&given=bob");
+		expect(await give({ username: "bob", gift: "border-2020" })).toBe("/claim?tab=give&given=bob");
 		expect(await bob()).toMatchObject({ given_borders: ["2020", "2025"], awards: [], border_year: null });
 		expect(await page()).toContain('data-year="2025" data-style="9" title="Given by TopContributor · 2025"');
 
@@ -1608,7 +1608,7 @@ describe("claiming a profile", () => {
 		expect(await page()).toContain('data-year="2020"');
 		expect((await act("border", other, { border_year: "2021" })).headers.get("Location")).toBe("/claim?problem=border");
 		// Without it, the newest one left shows.
-		expect(await give({ username: "bob", gift: "border-2020", take: "1" })).toBe("/claim?border-taken");
+		expect(await give({ username: "bob", gift: "border-2020", take: "1" })).toBe("/claim?tab=give&taken=bob");
 		expect(await bob()).toMatchObject({ given_borders: ["2025"], border_year: null });
 		expect(await page()).toContain('data-year="2025"');
 	});
@@ -1813,21 +1813,21 @@ describe("claiming a profile", () => {
 		expect(await awards()).toEqual([]);
 
 		const { cookie } = await signIn(creator);
-		const creatorPage = await (await send("/claim", { headers: { Cookie: cookie } })).text();
+		const creatorPage = await (await send("/claim?tab=give", { headers: { Cookie: cookie } })).text();
 		expect(creatorPage).toContain("<h1>maker</h1>");
 		expect(creatorPage).toContain("Give away");
 		expect(creatorPage).toContain('<section class="card give">');
 		expect(creatorPage).toContain('<button class="btn primary">Give</button>');
 		expect(creatorPage).not.toContain('value="project-contributor"');
-		expect((await act("give", cookie, { username: "@BOB", gift: "sponsor" })).headers.get("Location")).toBe("/claim?given");
-		expect((await act("give", cookie, { username: "bob", gift: "sponsor" })).headers.get("Location")).toBe("/claim?given");
+		expect((await act("give", cookie, { username: "@BOB", gift: "sponsor" })).headers.get("Location")).toBe("/claim?tab=give&given=bob");
+		expect((await act("give", cookie, { username: "bob", gift: "sponsor" })).headers.get("Location")).toBe("/claim?tab=give&given=bob");
 		expect(await awards()).toEqual(["sponsor"]);
 		const sponsorProfile = await (await send("/users/bob")).text();
 		expect(sponsorProfile).toContain("<b>Sponsor</b>");
 		expect(sponsorProfile).toContain('class="rose special-medal"');
-		for (const fields of [{ username: "bob", gift: "king" }, { username: "nobody", gift: "sponsor" }, {}]) expect((await act("give", cookie, fields as Record<string, string>)).headers.get("Location")).toBe("/claim?problem=nobody");
+		for (const fields of [{ username: "bob", gift: "king" }, { username: "nobody", gift: "sponsor" }, {}]) expect((await act("give", cookie, fields as Record<string, string>)).headers.get("Location")).toMatch(/^\/claim\?tab=give&(problem=gift|skipped=nobody%3Anobody)$/);
 		expect((await act("give", cookie, { username: "bob", gift: "sponsor", take: "1" }, "https://evil.example")).status).toBe(403);
-		expect((await act("give", cookie, { username: "bob", gift: "sponsor", take: "1" })).headers.get("Location")).toBe("/claim?taken");
+		expect((await act("give", cookie, { username: "bob", gift: "sponsor", take: "1" })).headers.get("Location")).toBe("/claim?tab=give&taken=bob");
 		expect(await awards()).toEqual([]);
 
 		// Gone with the profile.
@@ -1835,6 +1835,121 @@ describe("claiming a profile", () => {
 		expect(await count("awards")).toBe(1);
 		await act("remove", other);
 		expect(await count("awards")).toBe(0);
+	});
+
+	describe("giving with terms", () => {
+		const creator = { id: 65520537, login: "maker" };
+		const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+		const bob = async () => get("/api/users/bob");
+		const pageOf = async (path: string, cookie = "") => (await send(path, { headers: { Cookie: cookie } })).text();
+		let cookie = "";
+		const give = async (fields: Record<string, string | string[]>) => {
+			const body = new URLSearchParams(Object.entries(fields).flatMap(([key, value]) => [value].flat().map((one) => [key, one])));
+			const response = await send("/claim/give", { method: "POST", redirect: "manual", headers: { Cookie: cookie, Origin: "https://example.com" }, body });
+			return new URL(response.headers.get("Location")!, "https://example.com").searchParams;
+		};
+
+		beforeEach(async () => {
+			accounts.push(creator);
+			({ cookie } = await signIn(creator));
+		});
+
+		it("has a tab of its own, that only the creator gets", async () => {
+			const { cookie: other } = await signIn(ann);
+			const mine = await pageOf("/users/maker?tab=manage", cookie);
+			expect(mine).toContain('<a href="/users/maker?tab=give">Give away</a>');
+			expect(mine).not.toContain('action="/claim/give"');
+			const tab = await pageOf("/users/maker?tab=give", cookie);
+			expect(tab).toContain('<a href="/users/maker?tab=give" aria-current="page">Give away</a>');
+			expect(tab).toContain('action="/claim/give"');
+			expect(tab).not.toContain("Leave the leaderboard");
+			const theirs = await pageOf("/users/ann?tab=give&given=bob", other);
+			expect(theirs).not.toContain('action="/claim/give"');
+			expect(theirs).not.toContain("Given to");
+			expect(theirs).toContain("Leave the leaderboard");
+			expect(await pageOf("/users/maker?tab=give")).not.toContain('action="/claim/give"');
+		});
+
+		it("gives several things to several people, once each", async () => {
+			const went = await give({ to: "several", username: ["ann, @BOB", "bob", "nobody"], gift: ["sponsor", "early", "border-2025"] });
+			expect([went.get("given"), went.get("skipped")]).toEqual(["ann,bob", "nobody:nobody"]);
+			for (const login of ["ann", "bob"]) expect(await get(`/api/users/${login}`)).toMatchObject({ awards: ["sponsor", "early"].sort(), given_borders: ["2025"] });
+			const page = await pageOf(`/users/maker?${went}`, cookie);
+			expect(page).toContain("Given to @ann and @bob.");
+			expect(page).toContain("@nobody (not on the leaderboard)");
+
+			const gone = await give({ to: "several", username: "ann,maker", gift: ["sponsor", "early"], take: "1" });
+			expect([gone.get("taken"), gone.get("skipped")]).toEqual(["ann", "maker:none"]);
+			expect(await get("/api/users/ann")).toMatchObject({ awards: [], given_borders: ["2025"] });
+		});
+
+		it("refuses a form that doesn't add up, and gives nothing", async () => {
+			const fine = { to: "one", username: "bob", gift: "sponsor" };
+			for (const [fields, problem] of [
+				[{ username: "" }, "gift"], [{ gift: ["sponsor", "lover"] }, "gift"], [{ username: "ann,bob" }, "one"], [{ username: "b@d!" }, "name"],
+				[{ to: "several", username: Array.from({ length: 51 }, (_, i) => `u${i}`).join() }, "many"],
+				[{ country: "XX" }, "terms"], [{ least: "-1" }, "terms"], [{ until: day(-1) }, "terms"], [{ until: "2099-02-31" }, "terms"], [{ until: "soon" }, "terms"],
+			] as const) expect((await give({ ...fine, ...(fields as Record<string, string | string[]>) })).get("problem")).toBe(problem);
+			expect(await count("awards")).toBe(0);
+		});
+
+		it("skips who doesn't fit the terms, and says why", async () => {
+			await env.DB.prepare("UPDATE users SET country = 'KH' WHERE login IN ('ann', 'maker')").run();
+			await env.DB.prepare("UPDATE users SET c_1y = 100 WHERE login = 'ann'").run();
+			const everyone = { to: "several", username: "ann,bob,maker", gift: "early" };
+			expect((await give({ ...everyone, claimed: "1" })).get("skipped")).toBe("ann:claimed,bob:claimed");
+			expect((await give({ ...everyone, country: "KH" })).get("skipped")).toBe("bob:country");
+			const went = await give({ ...everyone, country: "KH", least: "100", gift: "sponsor" });
+			expect([went.get("given"), went.get("skipped")]).toEqual(["ann", "bob:country,maker:year"]);
+			expect((await bob()).awards).toEqual([]);
+			expect(await pageOf(`/users/maker?${went}`, cookie)).toContain("@maker (too few contributions)");
+		});
+
+		it("shows the reason and ends after the last day", async () => {
+			await give({ username: "bob", gift: ["sponsor", "border-2025"], until: day(0), reason: "  Winner <b>of</b>\n2027 " });
+			expect(await bob()).toMatchObject({ awards: ["sponsor"], given_borders: ["2025"], gifts: [{ gift: "border-2025", reason: "Winner <b>of</b> 2027", until: day(0) }, { gift: "sponsor" }] });
+			const { cookie: his } = await signIn({ id: 2, login: "bob" });
+			expect((await act("border", his, { border_year: "2025" })).headers.get("Location")).toBe("/claim?border");
+
+			await env.DB.prepare("UPDATE awards SET until = ?").bind(day(-1)).run();
+			expect(await bob()).toMatchObject({ awards: [], given_borders: [], gifts: [], border_year: null });
+			expect((await act("border", his, { border_year: "2025" })).headers.get("Location")).toBe("/claim?problem=border");
+			expect(await count("awards")).toBe(2);
+			const hour = new Date();
+			hour.setUTCMinutes(0);
+			await worker.scheduled({ scheduledTime: hour.getTime() } as ScheduledController, env);
+			expect((await env.DB.prepare("SELECT award FROM awards WHERE award <> 'lover'").all()).results).toEqual([]);
+		});
+
+		it("waits until they accept it, and only they see that", async () => {
+			const went = await give({ username: "bob", gift: ["sponsor", "early"], reason: "<i>Thanks", accept: "1" });
+			expect(went.has("waits")).toBe(true);
+			expect(await bob()).toMatchObject({ awards: [], gifts: [] });
+			expect(JSON.stringify(await bob())).not.toContain("Thanks");
+			const { cookie: hers } = await signIn(ann);
+			const { cookie: his } = await signIn({ id: 2, login: "bob" });
+			expect((await account(his)).user.offers.map(({ gift }: { gift: string }) => gift)).toEqual(["early", "sponsor"]);
+			expect((await account(hers)).user.offers).toEqual([]);
+			const page = await pageOf("/users/bob?tab=manage", his);
+			expect(page).toContain("A gift for you");
+			expect(page).toContain("<p>&lt;i&gt;Thanks</p>");
+
+			const answer = async (who: string, fields: Record<string, string>) => (await act("gift", who, fields)).headers.get("Location");
+			expect(await answer(hers, { gift: "sponsor" })).toBe("/claim?problem=gone");
+			expect(await answer(his, { gift: "sponsor" })).toBe("/claim?accepted");
+			expect(await answer(his, { gift: "early", decline: "1" })).toBe("/claim?declined");
+			for (const gift of ["early", "sponsor", "lover"]) expect(await answer(his, { gift, decline: "1" })).toBe("/claim?problem=gone");
+			expect(await bob()).toMatchObject({ awards: ["sponsor"], gifts: [{ gift: "sponsor", reason: "<i>Thanks", until: null }] });
+
+			// What they have stays theirs, with the new terms.
+			await give({ username: "bob", gift: "sponsor", reason: "Again", accept: "1" });
+			expect((await bob()).gifts).toEqual([{ gift: "sponsor", reason: "Again", until: null }]);
+			// One that ended while it waited can't be accepted, and one that waits can be taken back.
+			await give({ username: "bob", gift: ["early", "border-2020"], accept: "1", until: day(3) });
+			expect((await give({ username: "bob", gift: "border-2020", take: "1" })).get("taken")).toBe("bob");
+			await env.DB.prepare("UPDATE awards SET until = ? WHERE award = 'early'").bind(day(-1)).run();
+			expect(await answer(his, { gift: "early" })).toBe("/claim?problem=gone");
+		});
 	});
 
 	it("never lets a page about one person be kept for another", async () => {

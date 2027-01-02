@@ -65,6 +65,7 @@ Address: \`${origin}/claim\`, or the link on a profile, \`${origin}/users/{usern
 Signing in with GitHub shows that a profile is yours. It asks GitHub for no access to code or email. If the account isn't on the leaderboard yet, signing in adds it. The owner then has a Manage tab on the profile (\`?tab=manage\`, next to \`?tab=overview\`) to:
 
 - **Choose a border** for the photo: the default, always the newest one they have, or that of a year. Ending a year first in the country earns the border of that year, and everyone who claimed before ${day(CLAIM_BORDER.before)} (UTC) has the one of ${CLAIM_BORDER.year}. The creator of the site can also give someone the border of any year.
+- **Accept or decline a gift** from the creator of the site, if it has to be accepted. Nobody else sees it before that. A badge or border that was given can have a reason, and a last day after which it goes away.
 - **Show, hide and order achievements**, on the profile and on the README cards. New ones come last. The card of a single hidden achievement keeps working.
 - **Show, hide and order the cards** of the profile. At least one stays on.
 - **Get their own rank by email** every Monday, next to the top 10.
@@ -133,7 +134,7 @@ One profile, or \`404\` if they aren't listed.
 - From GitHub: \`login\`, \`name\`, \`avatar_url\`, \`bio\`, \`company\`, \`location\`, \`website\`, \`followers\`, \`repos\`, \`top_repos\`, \`socials\`, \`joined_at\`.
 - Counts: \`periods\` (\`{ period, count, rank }\` for each of the 5), \`years\`, \`days\` (a \`start\` date and one count per UTC day, oldest first), \`best_streak\`, \`missing_years\` (earlier years still to be counted).
 - Ranks: \`country\`, \`country_rank\`, \`country_tracked\`, \`country_active\`, \`tracked\`, \`history\` (the last 90 saved days), \`finishes\` (top 10 finishes), \`country_places\` (months and years ended in the top 3 of the country), \`nearby\`.
-- The profile here: \`role\`, \`project_contributor\`, \`project_lover\`, \`claimed\`, \`awards\`, \`given_borders\`, \`refreshed_at\`, and what its owner chose: \`border_year\`, \`claim_border\`, \`badge_choice\`, \`sections\` and \`hidden_sections\`. \`badge_choice\` and \`sections\` are null until they choose.
+- The profile here: \`role\`, \`project_contributor\`, \`project_lover\`, \`claimed\`, \`awards\`, \`given_borders\`, \`gifts\` (\`{ gift, reason, until }\` for each of those badges and borders; \`until\` is the last day in UTC, or null), \`refreshed_at\`, and what its owner chose: \`border_year\`, \`claim_border\`, \`badge_choice\`, \`sections\` and \`hidden_sections\`. \`badge_choice\` and \`sections\` are null until they choose.
 
 ### POST ${origin}/api/users
 

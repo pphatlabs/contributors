@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { UserDetail } from "../src/api";
 import zones from "../public/new-year/zones.json";
 import { ACTIVITY, badgeDetail, badgesOf, badgeTitle, bestRank, cardCode, currentStreak, isCardRow, levelText, listPath, longestStreak, markdownView, medalCount, medalOf, midnightIn, monthsOf, NEW_YEAR, PROFILE_CARDS, rankNote, README_TEMPLATES, README_THEMES, readmeCode, safeLink, smallCardCode, timeLeft, userView, utcOffset } from "../public/shared.js";
 
@@ -411,5 +412,14 @@ describe("what the Worker and the browser share", () => {
 	it("gives medals to the first three who did something", () => {
 		expect([1, 2, 3, 4].map((rank) => medalOf({ count: 5, rank }))).toEqual(["gold", "silver", "bronze", undefined]);
 		expect(medalOf({ count: 0, rank: 1 })).toBeUndefined();
+	});
+
+	it("says why someone has a given badge, and until when", () => {
+		const badge = { id: "sponsor", label: "Sponsor", icon: "heart", metal: "rose", name: "Sponsor", note: "Supports this site", given: true } as const;
+		const detail = (gifts: object[]) => badgeDetail({ login: "ann", gifts } as unknown as UserDetail, badge);
+		expect(detail([]).unlocked.note).toBe("Awarded by TopContributor");
+		const terms = detail([{ gift: "sponsor", reason: "Winner of 2027", until: "2027-01-31" }]);
+		expect(terms.unlocked.note).toBe("Winner of 2027");
+		expect(terms.history.at(-1)).toMatchObject({ label: "Until 31 Jan 2027", done: false });
 	});
 });

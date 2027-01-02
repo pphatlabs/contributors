@@ -425,11 +425,42 @@ h1 + .claimed { width: 18px; height: 18px; }
 .give header { display: flex; align-items: center; gap: 10px; }
 .give header + p { margin-top: 2px; }
 .manage .give form { display: grid; gap: 18px; margin-top: 18px; }
-.to { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 14px; }
-.face { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: rgb(var(--ink) / 0.05); }
-.face .icon { width: 20px; height: 20px; }
-.face .border-preview { display: grid; place-items: center; width: 56px; height: 56px; margin: 0; padding: 3px; }
-.face .avatar { width: 50px; height: 50px; border-radius: 50%; }
+/* One person, or several. */
+.segment { display: flex; gap: 2px; justify-self: start; padding: 4px; border-radius: 12px; background: var(--raised); }
+.manage .segment label { position: relative; min-height: calc(var(--target) - 4px); padding: 0 14px; border-radius: 8px; color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; }
+.manage .segment input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; opacity: 0; }
+.segment label:has(:checked) { background: var(--card); box-shadow: var(--ring); color: var(--text); }
+.segment label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.manage .give .who { grid-template-columns: minmax(0, 1fr); }
+.who > input { max-width: 420px; }
+/* Who is picked, and who can be. */
+.picked { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; }
+.picked:empty, .hits:empty { display: none; }
+.picked li { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-left: 6px; border-radius: 20px; background: rgb(var(--ink) / 0.05); box-shadow: inset 0 0 0 1px var(--line); }
+.picked .unfit { background: rgb(255 154 144 / 0.1); }
+.picked .unfit small { color: var(--bad); }
+.picked button { display: grid; place-items: center; width: var(--target); height: 40px; border: 0; border-radius: 20px; background: none; color: var(--muted); cursor: pointer; }
+.picked button .icon { width: 14px; height: 14px; }
+.hits { display: grid; max-width: 420px; padding: 4px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.hits button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.hits button:hover { background: var(--raised); }
+.hits span { min-width: 0; }
+.give :is(.picked, .hits) .avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; }
+:is(.picked, .hits, .term) :is(b, small) { display: block; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 18px; text-overflow: ellipsis; }
+:is(.picked, .hits, .term) small { color: var(--muted); font-size: 12px; font-weight: 400; }
+/* A line for each of the terms, with what sets it at the end. */
+.manage .give .terms { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.manage .term { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 6px 0; cursor: pointer; }
+.term + .term { box-shadow: inset 0 1px 0 0 var(--line); }
+.term > :is(input, select) { flex: 0 0 240px; width: 240px; }
+.term > [name="reason"] { flex-basis: 320px; }
+/* What waits to be accepted. */
+.manage .offer { display: flex; align-items: center; gap: 14px; box-shadow: inset 0 0 0 1px var(--accent); }
+.offer > div { flex: 1; min-width: 0; }
+.offer small { color: var(--accent); font-size: 12px; line-height: 16px; }
+.offer p { overflow-wrap: anywhere; }
+.offer .btn { min-height: max(40px, var(--target)); }
+.offer > .border-preview { box-sizing: border-box; flex: none; width: 32px; height: 32px; margin: 0; box-shadow: none; animation: none; mask: radial-gradient(circle, transparent 11px, #000 11.5px); }
 .give fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .give .years { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 .give legend { margin-bottom: 8px; padding: 0; color: var(--faint); font-size: 12px; font-weight: 500; line-height: 16px; }
@@ -444,7 +475,7 @@ h1 + .claimed { width: 18px; height: 18px; }
 /* They have it already. */
 .gift.owned::after { content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #3fb950; }
 .give .btn:disabled { opacity: 0.4; cursor: default; }
-.give .acts { gap: 8px; }
+.give .acts { flex-wrap: wrap; align-items: center; gap: 8px; }
 .give .acts .btn { min-height: max(40px, var(--target)); }
 /* The badges to show and their order. */
 .manage .arrange { display: block; padding-bottom: 10px; }
@@ -1158,9 +1189,14 @@ dialog.badge-dialog { width: min(440px, calc(100vw - 24px)); padding: 0; overflo
   .signup input { flex: 1 1 180px; }
   .signup label { flex-basis: 100%; }
   /* Three periods, then the other two. */
+  .views { flex-wrap: wrap; gap: 4px; }
+  .views a { padding: 0 10px; white-space: nowrap; }
+  .views .btn { padding: 0 10px; white-space: nowrap; }
   .manage { grid-template-columns: minmax(0, 1fr); }
-  .to { grid-template-columns: 56px minmax(0, 1fr); }
-  .to p { grid-column: 1 / -1; }
+  .manage .term:has(> :is(input, select)) { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px 0; }
+  .term > :is(input, select, [name="reason"]) { flex: none; width: 100%; }
+  .manage .offer { flex-wrap: wrap; }
+  .offer form { flex-basis: 100%; }
   .give .years { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
   .manage .years .gift { gap: 8px; padding: 0 10px; }
   .manage > .card { padding: 20px; }
