@@ -207,7 +207,7 @@ export async function sendWeekly(env: Env, now: Date, origin: string) {
 			await Promise.all(
 				readers.map(async ({ email, token, github_id }) => ({
 					to: email,
-					...(await weeklyMail(origin, token, { places, before, me: github_id === null ? undefined : standings.get(github_id) })),
+					...(await weeklyMail(origin, token, { places, before, me: github_id === null ? undefined : standings.get(github_id), invite: github_id === null })),
 					headers: leaving(origin, token),
 				})),
 			),

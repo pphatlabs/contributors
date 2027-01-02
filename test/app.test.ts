@@ -2,6 +2,7 @@ import { applyD1Migrations } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { BANNED, FAQ, PRIVACY, PROFILE_CARDS, README_TEMPLATES, SECTIONS } from "../public/shared.js";
+import { weeklyMail } from "../src/mail";
 import { forget } from "../src/board";
 import { forgetFeed } from "../src/feed";
 import { isPublic } from "../src/icon";
@@ -1282,6 +1283,9 @@ describe("the weekly email", () => {
 		const [mail] = mails;
 		expect(mail!.subject).toBe("Top 2 GitHub contributors, 4 January 2027");
 		expect(mail!.text).toContain("1. bob (@bob): 1,200 contributions [▲ 1]\n2. <b>Ann</b> (@ann, Cambodia): 9 contributions [▼ 1]");
+		expect(mail!.text).toContain("Together they made 1,209 contributions in 7 days, 1,195 more than the top 2 the week before.\nbob climbed the most, by 1 place.\n");
+		for (const body of [mail!.text, mail!.html]) expect(body).toContain("Want your own rank in this email?");
+		expect(mail!.html).toContain("1,191 ahead of number 2");
 		expect(mail!.html).toContain("&lt;b&gt;Ann&lt;/b&gt;");
 		expect(mail!.html).not.toContain("<b>Ann");
 		expect(mail!.html).toContain('href="https://topcontributor.dev/users/bob"');
@@ -2170,6 +2174,9 @@ describe("claiming a profile", () => {
 		const to = (email: string) => mails.find((mail) => mail.to === email)!;
 		expect(to("ann@example.com").text).toContain("You: rank 2 of 2, 9 contributions [▼ 1]");
 		expect(to("ann@example.com").html).toContain("#2</span><br>of 2");
+		expect(to("ann@example.com").subject).toBe("You’re number 2 this week, down 1. Top 2 GitHub contributors, 4 January 2027");
+		expect(to("ann@example.com").text).not.toContain("Want your own rank");
+		expect(to("eve@example.com").text).toContain("Want your own rank in this email? Claim your profile: https://topcontributor.dev/claim");
 		expect(to("eve@example.com").text).not.toContain("You: rank");
 		expect(to("eve@example.com").html).not.toContain(">You<");
 
@@ -2178,6 +2185,21 @@ describe("claiming a profile", () => {
 		await act("stop-weekly", (await signIn(ann)).cookie);
 		await at("2027-01-11T00:00:00Z");
 		expect(mails.map((mail) => mail.text.includes("You: rank"))).toEqual([false, false]);
+	});
+
+	it("says how far the top 10 is, and what is new in it", async () => {
+		const place = (day: string, rank: number, login = `u${rank}`) => ({ day, rank, login, taken_at: 0, count: 200 - 10 * rank, name: null, avatar_url: "https://example.com/a", country: null });
+		const ten = (day: string, ...logins: string[]) => Array.from({ length: 10 }, (_, i) => place(day, i + 1, logins[i]));
+		const mail = async (rank: number, count: number, before = ten("2026-12-28")) =>
+			weeklyMail("https://example.com", "t", { places: ten("2027-01-04", "u1", "u5", "new"), before, me: { login: rank > 10 ? "me" : `u${rank}`, name: null, rank, count, last: rank, tracked: 20 } });
+		const { subject, html, text } = await mail(12, 90);
+		expect(subject).toBe("You’re number 12 this week. Top 10 GitHub contributors, 4 January 2027");
+		// The tenth has 100.
+		for (const body of [html, text]) expect(body).toContain("11 more contributions would have put you in the top 10.");
+		expect(text).toContain("new joined the top 10.");
+		expect(text).toContain("u5 climbed the most, by 3 places.");
+		expect((await mail(4, 160)).text).toContain("You’re in the top 10.");
+		expect((await mail(12, 90, [])).text).not.toMatch(/climbed|joined/);
 	});
 
 	it("subscribes a new address when it agrees, and limits how many one person can ask", async () => {
