@@ -1003,6 +1003,11 @@ export const borderYears = () => Array.from({ length: new Date().getUTCFullYear(
 /** @param {unknown} value @returns {value is string} */
 export const isBorderYear = (value) => typeof value === "string" && borderYears().includes(value);
 
+/** Before the year of a border that the creator gave, among what they can give. */
+export const GIVEN_BORDER = "border-";
+/** Whether the creator can give it: a badge, or the border of a year such as "border-2025". @param {unknown} value @returns {value is Award | `border-${string}`} */
+export const isGift = (value) => isAward(value) || (typeof value === "string" && value.startsWith(GIVEN_BORDER) && isBorderYear(value.slice(GIVEN_BORDER.length)));
+
 /** Whether they ended the year first in their country. Other ways to a border are the claim and the creator of the site. @param {UserDetail} user @param {string | null} year */
 export const wonYear = (user, year) => user.country_places.some(({ period, country, rank }) => period === year && country === user.country && rank === 1);
 
@@ -1376,8 +1381,9 @@ export const CLAIM_TEXT = {
   weeklyOn: "Your rank and count are in your email every Monday, next to the top 10.",
   weeklyState: { on: "On, every Monday", off: "Off" },
   creator: "Only you see this",
-  award: "Shows first on their profile.",
-  giveBorder: "The year sets its color. They can switch to another one they have.",
+  give: "Give away",
+  giveText: "A badge shows first on their profile. A border goes around their photo, and they can switch to another one they have.",
+  recipient: "Anyone on the leaderboard.",
   leave: "This deletes your profile and its rank history here. Nobody can add you again, except yourself.",
 };
 

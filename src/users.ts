@@ -1,5 +1,5 @@
 import type { Award, Period, Role, UserDetail, UserList } from "./api";
-import { currentStreak, isAward, isBorderYear, longestStreak } from "../public/shared.js";
+import { currentStreak, GIVEN_BORDER, isAward, isBorderYear, longestStreak } from "../public/shared.js";
 import { everyone, forget, type Entry } from "./board";
 import { countryOf, isBanned } from "./country";
 import { fetchContributors, fetchStargazers, fetchUser, NotFound, RateLimited, type Snapshot } from "./github";
@@ -135,8 +135,6 @@ export async function standingOf(db: D1Database, id: number): Promise<Pick<UserD
 
 /** In the table `awards` too, but not in AWARDS, as GitHub's list of stars decides who has it and nobody can give it. */
 const LOVER = "lover";
-/** Before the year of a border that the creator gave, also in `awards`. */
-export const GIVEN_BORDER = "border-";
 
 /** Only badges, so a profile works without. */
 async function awardsOf(db: D1Database, id: number): Promise<{ awards: Award[]; project_lover: boolean; given_borders: string[] }> {
